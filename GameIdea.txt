@@ -1,0 +1,94 @@
+GAME CONCEPT
+
+1. Core vision
+
+The game combines battle royale matches with extraction gameplay. Its main focus is responsive, satisfying gunplay and a punishing but rewarding loot loop. The intended inspirations are Escape from Tarkov and S.T.A.L.K.E.R.
+
+Players may bring equipment from their stash into a match. If they die, they lose the equipment they brought and the loot they collected, except for items covered by insurance or placed in safe slots. During a match, extraction points become available. Each extraction can be used only once, by one player team. A team that extracts keeps its items and receives experience or other rewards. Players who remain compete to be the last team standing. If one team extracts during a final 1v1, the other team wins.
+
+2. Development context and initial scope
+
+- Developer capacity: Solo developer, currently studying and working part time on the project.
+- Engine: Godot 4.7.
+- Initial match scale: Approximately 30 players per match or raid.
+- Team sizes: Solo through four-player teams.
+- Initial playable scope: One map, an always-available lobby for testing, and matches with players and basic bots.
+- Platform: PC only for now.
+- Networking: Server-authoritative. Client prediction may be added later.
+
+3. Design pillars
+
+- Gunplay: Make shooting and weapon handling the central gameplay focus.
+- Realism-inspired combat: Build coherent systems for weapons, ammunition, armor, health, and looting. The level of simulation versus simplification is undecided.
+- Risk and reward: Players risk carried equipment for the chance to extract with valuable loot or win the match. Insurance will be available at a very high cost, and a small number of safe slots will protect selected items.
+- No player indicators: Players will not have teammate markers or other player indicators. Armbands will be used to help identify teammates.
+- Meaningful choices: Players choose whether to extract or stay and fight for the match victory.
+
+4. Planned features
+
+Combat and equipment
+- Weapon customization, including scopes, foregrips, stocks, and lasers.
+- Multiple ammunition types for each weapon.
+- Armor with replaceable plates that deteriorate with use.
+- A health system with limb-specific damage, bleeding, and broken bones.
+- An incapacitated state. Any player can revive any incapacitated player.
+
+Match content
+- Basic bots and monsters, including scavenger-style enemies. More enemy types such as bosses and guards may be considered later.
+- Looting and item persistence between matches.
+- Extraction points with limited capacity: each point is available once to one team.
+- A shrinking ring that closes over approximately 15–25 minutes. Exact timing and extraction opening rules are still to be defined.
+
+Player and social systems
+- Player parties and clans are planned for later development stages.
+
+Possible survival and consumable systems
+- Hunger and thirst are not planned for the first releases.
+- Consumable items such as cigarettes and alcohol are undecided and not part of the first releases.
+
+5. Development roadmap
+
+Stages are development targets or milestones, not release versions. The month ranges are rough estimates from the start of development.
+
+Stage 1 — Test environment (estimated 1–2 months)
+- Build one map and a functional lobby that remains available for testing.
+- Allow players to join and fight.
+- Make basic bots available.
+
+Stage 2 — Basic battle royale (estimated 3–5 months)
+- Implement functional matches using a basic battle royale ruleset.
+
+Stage 3 — Extraction gameplay (estimated 6–8 months)
+- Add extraction points and let players leave a match with rewards or experience.
+
+Stage 4 — Persistent loot and progression (timeframe not specified)
+- Add a stash and persistent items.
+- Let players enter matches with stored equipment and keep loot when they successfully extract.
+- Add expensive insurance and a small number of safe slots.
+- Connect match wins to meaningful loot or progression rewards.
+
+Stage 5 — Additional game modes (timeframe not specified)
+- Explore a 16v16 mode (32 players total). Players may be in different parties and can queue as solos, duos, or other group sizes.
+
+Stage 6 — Competitive mode (timeframe not specified)
+- Add a separate ranked 5v5 mode inspired by Counter-Strike and Valorant, with different maps.
+
+Stage 7 — World progression (timeframe not specified)
+- Add quests, faction reputation, and traders.
+
+Stage 8 — Player item marketplace (timeframe not specified)
+- Explore a player marketplace for in-game items, inspired by Tarkov’s flea market. Scope and timing are undecided.
+
+Stage 9 — Cosmetic marketplace (timeframe not specified)
+- Explore a marketplace for weapon and character clothing skins. Cosmetics will be separate from in-game weapons and gameplay items. Tradability is undecided.
+
+6. Remaining design questions
+
+- Realism boundaries: Which combat systems should be simulation-heavy, and which should be simplified?
+- Match flow: At what point do extraction points open, and how should their opening relate to the 15–25 minute ring closure?
+- Extraction details: What is the extraction countdown, and can another team interrupt a team that has started extracting?
+- Incapacitation: How long does the revive window last, and can an incapacitated player be eliminated before revival?
+- Rewards: How should extraction rewards compare with last-team-standing rewards?
+- Bots and monsters: What behavior and difficulty should the basic bots and monsters have?
+- Item markets: Is the player marketplace a core goal, or an optional long-term feature? Are in-game items intended to be tradable?
+- Cosmetic markets: Should weapon and clothing skins be tradable between players?
