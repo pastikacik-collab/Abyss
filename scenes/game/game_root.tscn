@@ -9,6 +9,7 @@
 [ext_resource type="Script" uid="uid://dtulg54pgurt7" path="res://scripts/world/zone_controller.gd" id="7_zone"]
 [ext_resource type="Script" uid="uid://dnemfj8nsxej6" path="res://scripts/world/bot_director.gd" id="8_bots"]
 [ext_resource type="PackedScene" path="res://scenes/ui/connection_screen.tscn" id="9_connection"]
+[ext_resource type="Script" path="res://scripts/weapons/projectile_service.gd" id="10_projectiles"]
 
 [sub_resource type="StandardMaterial3D" id="Material_exit"]
 albedo_color = Color(0.1, 0.8, 0.6, 1)
@@ -47,6 +48,9 @@ script = ExtResource("8_bots")
 spawn_path = NodePath("..")
 
 [node name="Loot" type="Node3D" parent="World" unique_id=754630406]
+
+[node name="ProjectileService" type="Node3D" parent="World"]
+script = ExtResource("10_projectiles")
 
 [node name="WorldObjectives" type="Node3D" parent="World" unique_id=685786716]
 

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_definition.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/weapons/test_bullet.tres" id="2_bullet"]
+
+[resource]
+script = ExtResource("1_script")
+fire_rate_rpm = 600.0
+magazine_capacity = 30
+starting_reserve_magazines = 2
+bullet = ExtResource("2_bullet")

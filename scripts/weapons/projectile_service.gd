@@ -1,0 +1,345 @@
+class_name ProjectileService
+extends Node3D
+## Server simulates projectile motion and collision; peers render replicated flight events.
+
+signal bullet_whizzed(projectile_id: int, pass_position: Vector3, speed: float)
+signal projectile_impact(projectile_id: int, impact_position: Vector3)
+
+const STANDARD_GRAVITY := 9.81
+const MAX_ACTIVE_PROJECTILES := 512
+const WHIZZ_DISTANCE := 2.0
+const MIN_RICOCHET_INCIDENCE := 0.45
+const SURFACE_OFFSET := 0.015
+
+@export var bullet_whizz_stream: AudioStream
+
+@onready var combat_service: CombatService = get_node("/root/GameRoot/CombatService")
+@onready var players: PlayerRegistry = get_node("/root/GameRoot/World/Players")
+
+var active_projectiles: Dictionary[int, Dictionary] = {}
+var projectile_visuals: Dictionary[int, Dictionary] = {}
+var next_projectile_id := 1
+var random := RandomNumberGenerator.new()
+var projectile_mesh: BoxMesh
+var projectile_material: StandardMaterial3D
+
+
+func _ready() -> void:
+	random.randomize()
+	projectile_mesh = BoxMesh.new()
+	projectile_mesh.size = Vector3(0.025, 0.025, 0.18)
+	projectile_material = StandardMaterial3D.new()
+	projectile_material.albedo_color = Color(1.0, 0.72, 0.24, 1.0)
+	projectile_material.emission_enabled = true
+	projectile_material.emission = Color(1.0, 0.42, 0.08, 1.0)
+
+
+func _physics_process(delta: float) -> void:
+	update_projectile_visuals(delta)
+	if multiplayer.is_server():
+		simulate_projectiles(delta)
+
+
+func can_spawn_projectile() -> bool:
+	return multiplayer.is_server() and active_projectiles.size() < MAX_ACTIVE_PROJECTILES
+
+
+func spawn_projectile(
+	owner_peer_id: int,
+	bullet: BulletInstance,
+	origin: Vector3,
+	direction: Vector3,
+	excluded_rids: Array[RID]
+) -> int:
+	if not can_spawn_projectile() or bullet == null or bullet.definition == null:
+		return -1
+	if not origin.is_finite() or not direction.is_finite() or direction.length_squared() < 0.0001:
+		return -1
+	var projectile_id := next_projectile_id
+	next_projectile_id += 1
+	var initial_velocity := direction.normalized() * bullet.definition.muzzle_velocity
+	active_projectiles[projectile_id] = {
+		"owner_peer_id": owner_peer_id,
+		"bullet": bullet,
+		"position": origin,
+		"velocity": initial_velocity,
+		"gravity_scale": bullet.definition.gravity_scale,
+		"maximum_range": bullet.definition.maximum_range,
+		"distance_travelled": 0.0,
+		"ricochets": 0,
+		"damage_scale": 1.0,
+		"excluded_rids": excluded_rids.duplicate()
+	}
+	projectile_fired.rpc(
+		projectile_id,
+		owner_peer_id,
+		origin,
+		initial_velocity,
+		bullet.definition.gravity_scale,
+		bullet.definition.maximum_range
+	)
+	if DisplayServer.get_name() != "headless":
+		create_projectile_visual(
+			projectile_id,
+			owner_peer_id,
+			origin,
+			initial_velocity,
+			bullet.definition.gravity_scale,
+			bullet.definition.maximum_range
+		)
+	return projectile_id
+
+
+func simulate_projectiles(delta: float) -> void:
+	for projectile_id in active_projectiles.keys():
+		if not active_projectiles.has(projectile_id):
+			continue
+		var projectile: Dictionary = active_projectiles[projectile_id]
+		var velocity: Vector3 = apply_gravity(
+			projectile.velocity,
+			float(projectile.gravity_scale),
+			delta
+		)
+		var start_position: Vector3 = projectile.position
+		var displacement := velocity * delta
+		var remaining_range := float(projectile.maximum_range) - float(projectile.distance_travelled)
+		if displacement.length() > remaining_range:
+			displacement = displacement.normalized() * remaining_range
+		var end_position := start_position + displacement
+		var query := PhysicsRayQueryParameters3D.create(start_position, end_position)
+		query.collide_with_areas = true
+		var excluded_rids: Array[RID] = projectile.excluded_rids
+		query.exclude = excluded_rids
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		if hit.is_empty():
+			var step_distance := start_position.distance_to(end_position)
+			projectile.position = end_position
+			projectile.velocity = velocity
+			projectile.distance_travelled = float(projectile.distance_travelled) + step_distance
+			active_projectiles[projectile_id] = projectile
+			if float(projectile.distance_travelled) >= float(projectile.maximum_range):
+				projectile_expired.rpc(projectile_id)
+				remove_projectile(projectile_id)
+			continue
+
+		var impact_position: Vector3 = hit.position
+		var impact_normal: Vector3 = hit.normal
+		projectile.distance_travelled = float(projectile.distance_travelled) + start_position.distance_to(impact_position)
+		projectile.position = impact_position
+		projectile.velocity = velocity
+		active_projectiles[projectile_id] = projectile
+		if combat_service.apply_projectile_hit(
+			hit.collider,
+			projectile.bullet,
+			float(projectile.damage_scale)
+		):
+			projectile_impacted.rpc(projectile_id, impact_position)
+			projectile_impact.emit(projectile_id, impact_position)
+			remove_projectile(projectile_id)
+			continue
+		if float(projectile.distance_travelled) >= float(projectile.maximum_range):
+			projectile_expired.rpc(projectile_id)
+			remove_projectile(projectile_id)
+			continue
+
+		if can_ricochet(projectile, velocity, impact_normal):
+			projectile.ricochets = int(projectile.ricochets) + 1
+			projectile.damage_scale = (
+				float(projectile.damage_scale) * projectile.bullet.definition.ricochet_damage_retention
+			)
+			var retained_velocity := calculate_ricochet_velocity(
+				velocity,
+				impact_normal,
+				projectile.bullet.definition.ricochet_speed_retention
+			)
+			projectile.position = impact_position + impact_normal * SURFACE_OFFSET
+			projectile.velocity = retained_velocity
+			active_projectiles[projectile_id] = projectile
+			projectile_ricocheted.rpc(projectile_id, projectile.position, retained_velocity)
+			update_projectile_visual_ricochet(projectile_id, projectile.position, retained_velocity)
+		else:
+			projectile_impacted.rpc(projectile_id, impact_position)
+			projectile_impact.emit(projectile_id, impact_position)
+			remove_projectile(projectile_id)
+
+
+func can_ricochet(projectile: Dictionary, velocity: Vector3, surface_normal: Vector3) -> bool:
+	var bullet_definition: BulletDefinition = projectile.bullet.definition
+	if int(projectile.ricochets) >= bullet_definition.maximum_ricochets:
+		return false
+	if bullet_definition.ricochet_chance <= 0.0:
+		return false
+	var incidence := absf(velocity.normalized().dot(surface_normal))
+	return incidence <= MIN_RICOCHET_INCIDENCE and random.randf() <= bullet_definition.ricochet_chance
+
+
+func update_projectile_visuals(delta: float) -> void:
+	for projectile_id in projectile_visuals.keys():
+		if not projectile_visuals.has(projectile_id):
+			continue
+		var visual_state: Dictionary = projectile_visuals[projectile_id]
+		var previous_position: Vector3 = visual_state.position
+		var velocity: Vector3 = apply_gravity(
+			visual_state.velocity,
+			float(visual_state.gravity_scale),
+			delta
+		)
+		var displacement := velocity * delta
+		var remaining_range := float(visual_state.maximum_range) - float(visual_state.distance_travelled)
+		if displacement.length() > remaining_range:
+			displacement = displacement.normalized() * remaining_range
+		var position := previous_position + displacement
+		visual_state.position = position
+		visual_state.velocity = velocity
+		visual_state.distance_travelled = float(visual_state.distance_travelled) + previous_position.distance_to(position)
+		projectile_visuals[projectile_id] = visual_state
+		var visual: MeshInstance3D = visual_state.visual
+		visual.global_position = position
+		if velocity.length_squared() > 0.0001:
+			visual.look_at(position + velocity.normalized(), Vector3.UP)
+		check_for_bullet_whizz(projectile_id, visual_state, previous_position, position)
+		if float(visual_state.distance_travelled) >= float(visual_state.maximum_range):
+			remove_projectile_visual(projectile_id)
+
+
+func check_for_bullet_whizz(
+	projectile_id: int,
+	visual_state: Dictionary,
+	start_position: Vector3,
+	end_position: Vector3
+) -> void:
+	if bool(visual_state.whizz_played) or int(visual_state.owner_peer_id) == multiplayer.get_unique_id():
+		return
+	var local_player := players.get_player(multiplayer.get_unique_id())
+	if local_player == null:
+		return
+	var segment := end_position - start_position
+	var segment_length_squared := segment.length_squared()
+	if segment_length_squared <= 0.0001:
+		return
+	var closest_point := start_position + segment * clampf(
+		(local_player.global_position - start_position).dot(segment) / segment_length_squared,
+		0.0,
+		1.0
+	)
+	if local_player.global_position.distance_to(closest_point) <= WHIZZ_DISTANCE:
+		visual_state.whizz_played = true
+		projectile_visuals[projectile_id] = visual_state
+		var bullet_velocity: Vector3 = visual_state.velocity
+		bullet_whizzed.emit(projectile_id, closest_point, bullet_velocity.length())
+		play_bullet_whizz(closest_point)
+
+
+func play_bullet_whizz(pass_position: Vector3) -> void:
+	if bullet_whizz_stream == null:
+		return
+	var audio_player := AudioStreamPlayer3D.new()
+	audio_player.stream = bullet_whizz_stream
+	audio_player.max_distance = 24.0
+	add_child(audio_player)
+	audio_player.global_position = pass_position
+	audio_player.finished.connect(audio_player.queue_free)
+	audio_player.play()
+
+
+func create_projectile_visual(
+	projectile_id: int,
+	owner_peer_id: int,
+	origin: Vector3,
+	velocity: Vector3,
+	gravity_scale: float,
+	maximum_range: float
+) -> void:
+	if projectile_visuals.has(projectile_id):
+		return
+	var visual := MeshInstance3D.new()
+	visual.mesh = projectile_mesh
+	visual.material_override = projectile_material
+	add_child(visual)
+	visual.global_position = origin
+	if velocity.length_squared() > 0.0001:
+		visual.look_at(origin + velocity.normalized(), Vector3.UP)
+	projectile_visuals[projectile_id] = {
+		"owner_peer_id": owner_peer_id,
+		"position": origin,
+		"velocity": velocity,
+		"gravity_scale": gravity_scale,
+		"maximum_range": maximum_range,
+		"distance_travelled": 0.0,
+		"whizz_played": false,
+		"visual": visual
+	}
+
+
+func update_projectile_visual_ricochet(projectile_id: int, position: Vector3, velocity: Vector3) -> void:
+	if not projectile_visuals.has(projectile_id):
+		return
+	var visual_state: Dictionary = projectile_visuals[projectile_id]
+	visual_state.position = position
+	visual_state.velocity = velocity
+	visual_state.whizz_played = false
+	projectile_visuals[projectile_id] = visual_state
+	var visual: MeshInstance3D = visual_state.visual
+	visual.global_position = position
+	if velocity.length_squared() > 0.0001:
+		visual.look_at(position + velocity.normalized(), Vector3.UP)
+
+
+func remove_projectile(projectile_id: int) -> void:
+	active_projectiles.erase(projectile_id)
+	remove_projectile_visual(projectile_id)
+
+
+func remove_projectile_visual(projectile_id: int) -> void:
+	if not projectile_visuals.has(projectile_id):
+		return
+	var visual_state: Dictionary = projectile_visuals[projectile_id]
+	var visual: MeshInstance3D = visual_state.visual
+	if is_instance_valid(visual):
+		visual.queue_free()
+	projectile_visuals.erase(projectile_id)
+
+
+static func apply_gravity(velocity: Vector3, gravity_scale: float, delta: float) -> Vector3:
+	return velocity + Vector3.DOWN * STANDARD_GRAVITY * gravity_scale * delta
+
+
+static func calculate_ricochet_velocity(
+	velocity: Vector3,
+	surface_normal: Vector3,
+	speed_retention: float
+) -> Vector3:
+	return velocity.bounce(surface_normal) * maxf(speed_retention, 0.0)
+
+
+@rpc("authority", "call_remote", "reliable")
+func projectile_fired(
+	projectile_id: int,
+	owner_peer_id: int,
+	origin: Vector3,
+	velocity: Vector3,
+	gravity_scale: float,
+	maximum_range: float
+) -> void:
+	if not multiplayer.is_server():
+		create_projectile_visual(projectile_id, owner_peer_id, origin, velocity, gravity_scale, maximum_range)
+
+
+@rpc("authority", "call_remote", "reliable")
+func projectile_ricocheted(projectile_id: int, position: Vector3, velocity: Vector3) -> void:
+	if not multiplayer.is_server():
+		update_projectile_visual_ricochet(projectile_id, position, velocity)
+
+
+@rpc("authority", "call_remote", "reliable")
+func projectile_impacted(projectile_id: int, impact_position: Vector3) -> void:
+	if multiplayer.is_server():
+		return
+	projectile_impact.emit(projectile_id, impact_position)
+	remove_projectile_visual(projectile_id)
+
+
+@rpc("authority", "call_remote", "reliable")
+func projectile_expired(projectile_id: int) -> void:
+	if not multiplayer.is_server():
+		remove_projectile_visual(projectile_id)

@@ -21,6 +21,7 @@ const JUMP_VELOCITY := 8.0
 @onready var state: PlayerState = $State
 @onready var combat_service: CombatService = get_node("/root/GameRoot/CombatService")
 @onready var extraction_service: ExtractionService = get_node("/root/GameRoot/ExtractionService")
+@onready var weapon_controller: WeaponController = $Weapon
 
 var move_input := Vector2.ZERO
 var input_sequence := 0
@@ -29,6 +30,9 @@ var last_input_received_msec := 0
 var input_timer := 0.0
 var state_timer := 0.0
 var jump_queued := false
+var fire_queued := false
+var interact_queued := false
+var reload_queued := false
 var target_position := Vector3.ZERO
 var target_yaw := 0.0
 var target_pitch := 0.0
@@ -38,6 +42,8 @@ var server_aim_pitch := 0.0
 func _ready() -> void:
 	state.peer_id = peer_id
 	state.team_id = team_id
+	if multiplayer.is_server():
+		weapon_controller.initialize_starter_loadout()
 	var material := StandardMaterial3D.new()
 	material.albedo_color = player_color
 	visual.material_override = material
@@ -65,16 +71,30 @@ func _input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if peer_id == multiplayer.get_unique_id() and Input.is_action_just_pressed("jump"):
-		jump_queued = true
+	if peer_id == multiplayer.get_unique_id():
+		if Input.is_action_just_pressed("jump"):
+			jump_queued = true
+		if Input.is_action_just_pressed("fire"):
+			fire_queued = true
+		if Input.is_action_just_pressed("interact"):
+			interact_queued = true
+		if Input.is_action_just_pressed("reload"):
+			reload_queued = true
+		if Input.is_action_just_pressed("switch_perspective"):
+			switch_perspective()
 	if multiplayer.is_server():
 		if peer_id == multiplayer.get_unique_id():
 			move_input = read_local_movement()
 			server_aim_pitch = camera_pivot.rotation.x
-			if Input.is_action_just_pressed("fire"):
+			if fire_queued:
 				combat_service.fire_for_peer(peer_id)
-			if Input.is_action_just_pressed("interact"):
+				fire_queued = false
+			if interact_queued:
 				extraction_service.request_for_peer(peer_id, "test_exit")
+				interact_queued = false
+			if reload_queued:
+				weapon_controller.reload()
+				reload_queued = false
 		simulate_server_movement(delta)
 		state_timer += delta
 		if state_timer >= STATE_SEND_INTERVAL:
@@ -102,13 +122,15 @@ func read_and_send_client_input(delta: float) -> void:
 	var input_vector := read_local_movement()
 	submit_input.rpc_id(1, input_sequence, input_vector, rotation.y, camera_pivot.rotation.x, jump_queued)
 	jump_queued = false
-	if Input.is_action_just_pressed("fire"):
+	if fire_queued:
 		combat_service.request_fire.rpc_id(1)
-	if Input.is_action_just_pressed("interact"):
+		fire_queued = false
+	if interact_queued:
 		extraction_service.request_extraction.rpc_id(1, "test_exit")
-	if Input.is_action_just_pressed("switch_perspective"):
-		print("V")
-		switch_perspective()
+		interact_queued = false
+	if reload_queued:
+		combat_service.request_reload.rpc_id(1)
+		reload_queued = false
 
 
 func simulate_server_movement(delta: float) -> void:
