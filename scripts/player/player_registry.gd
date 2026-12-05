@@ -9,26 +9,26 @@ const PLAYER_COLORS: Array[Color] = [
 	Color("#b279c2"), Color("#e17c55"), Color("#72b7b2"), Color("#d45087")
 ]
 
-@onready var _spawner: MultiplayerSpawner = $MultiplayerSpawner
+@onready var spawner: MultiplayerSpawner = $MultiplayerSpawner
 
-var _players_by_peer: Dictionary[int, CharacterBody3D] = {}
+var players_by_peer: Dictionary[int, CharacterBody3D] = {}
 
 
 func _ready() -> void:
-	_spawner.spawn_function = _create_player_from_spawn_data
+	spawner.spawn_function = create_player_from_spawn_data
 
 
 func spawn_player(peer_id: int) -> bool:
-	if not multiplayer.is_server() or _players_by_peer.has(peer_id):
+	if not multiplayer.is_server() or players_by_peer.has(peer_id):
 		return false
-	if _players_by_peer.size() >= MAX_PLAYERS:
+	if players_by_peer.size() >= MAX_PLAYERS:
 		NetworkSession.disconnect_peer(peer_id)
 		return false
-	var slot := _players_by_peer.size()
+	var slot := players_by_peer.size()
 	var angle := TAU * float(slot) / float(MAX_PLAYERS)
 	var spawn_position := Vector3(cos(angle) * 3.0, 0.0, sin(angle) * 3.0)
 	var color := PLAYER_COLORS[absi(peer_id) % PLAYER_COLORS.size()]
-	_spawner.spawn({
+	spawner.spawn({
 		"peer_id": peer_id,
 		"team_id": floori(float(slot) / 4.0),
 		"color": color,
@@ -40,34 +40,34 @@ func spawn_player(peer_id: int) -> bool:
 func remove_player(peer_id: int) -> void:
 	if not multiplayer.is_server():
 		return
-	var player: CharacterBody3D = _players_by_peer.get(peer_id)
+	var player: CharacterBody3D = players_by_peer.get(peer_id)
 	if is_instance_valid(player):
-		_players_by_peer.erase(peer_id)
+		players_by_peer.erase(peer_id)
 		player.queue_free()
 
 
 func get_player(peer_id: int) -> CharacterBody3D:
-	return _players_by_peer.get(peer_id)
+	return players_by_peer.get(peer_id)
 
 
 func get_player_count() -> int:
-	return _players_by_peer.size()
+	return players_by_peer.size()
 
 
 func get_players() -> Array[CharacterBody3D]:
 	var result: Array[CharacterBody3D] = []
-	for player in _players_by_peer.values():
+	for player in players_by_peer.values():
 		if is_instance_valid(player):
 			result.append(player)
 	return result
 
 
-func _create_player_from_spawn_data(data: Variant) -> Node:
+func create_player_from_spawn_data(data: Variant) -> Node:
 	var player := PLAYER_SCENE.instantiate() as CharacterBody3D
 	player.name = "Player_%d" % int(data.peer_id)
 	player.set("peer_id", int(data.peer_id))
 	player.set("team_id", int(data.team_id))
 	player.set("player_color", data.color)
 	player.position = data.position
-	_players_by_peer[int(data.peer_id)] = player
+	players_by_peer[int(data.peer_id)] = player
 	return player

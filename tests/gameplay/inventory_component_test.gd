@@ -4,7 +4,7 @@ const INVENTORY_SCRIPT := preload("res://scripts/inventory/inventory_component.g
 
 
 func _initialize() -> void:
-	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	root.multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	var inventory := INVENTORY_SCRIPT.new()
 	root.add_child(inventory)
 	inventory.maximum_slots = 1

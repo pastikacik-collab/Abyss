@@ -6,36 +6,36 @@ const DAMAGE_PER_HIT := 25.0
 const FIRE_COOLDOWN_MSEC := 250
 const MAX_RANGE := 100.0
 
-@onready var _players: PlayerRegistry = get_node("../World/Players")
-@onready var _match_director: MatchDirector = get_node("../MatchDirector")
+@onready var players: PlayerRegistry = get_node("../World/Players")
+@onready var match_director: MatchDirector = get_node("../MatchDirector")
 
-var _last_fire_time: Dictionary[int, int] = {}
+var last_fire_time: Dictionary[int, int] = {}
 
 
 func fire_for_peer(peer_id: int) -> bool:
 	if not multiplayer.is_server():
 		return false
-	return _resolve_fire(peer_id)
+	return resolve_fire(peer_id)
 
 
 @rpc("any_peer", "call_remote", "reliable")
 func request_fire() -> void:
 	if not multiplayer.is_server():
 		return
-	_resolve_fire(multiplayer.get_remote_sender_id())
+	resolve_fire(multiplayer.get_remote_sender_id())
 
 
-func _resolve_fire(peer_id: int) -> bool:
+func resolve_fire(peer_id: int) -> bool:
 	var now := Time.get_ticks_msec()
-	if now - _last_fire_time.get(peer_id, -FIRE_COOLDOWN_MSEC) < FIRE_COOLDOWN_MSEC:
+	if now - last_fire_time.get(peer_id, -FIRE_COOLDOWN_MSEC) < FIRE_COOLDOWN_MSEC:
 		return false
-	var shooter := _players.get_player(peer_id)
+	var shooter := players.get_player(peer_id)
 	if shooter == null:
 		return false
 	var shooter_state := shooter.get_node("State") as PlayerState
 	if not shooter_state.is_active():
 		return false
-	_last_fire_time[peer_id] = now
+	last_fire_time[peer_id] = now
 	var ray_start: Vector3 = shooter.global_position + Vector3.UP * 1.4
 	var pitch := float(shooter.get("server_aim_pitch")) + deg_to_rad(-10.0)
 	var local_direction := Vector3(0.0, sin(pitch), -cos(pitch))
@@ -58,6 +58,6 @@ func _resolve_fire(peer_id: int) -> bool:
 			if target.is_in_group("bots"):
 				get_node("../World/Bots").remove_bot(int(target.get("bot_id")))
 			else:
-				_match_director.eliminate_player(target_state.peer_id)
-				_players.remove_player(target_state.peer_id)
+				match_director.eliminate_player(target_state.peer_id)
+				players.remove_player(target_state.peer_id)
 	return true
