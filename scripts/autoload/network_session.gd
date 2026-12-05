@@ -3,6 +3,7 @@ extends Node
 
 signal peer_connected(peer_id: int)
 signal peer_disconnected(peer_id: int)
+signal connected_to_server
 signal connection_failed(message: String)
 
 const DEFAULT_PORT := 2456
@@ -91,6 +92,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 
 func _on_connected_to_server() -> void:
 	print("Connected to server. Local peer ID: %d" % multiplayer.get_unique_id())
+	connected_to_server.emit()
 
 
 func _on_connection_failed() -> void:

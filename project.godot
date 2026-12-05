@@ -25,10 +25,6 @@ GameSettings="*res://scripts/autoload/game_settings.gd"
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
-[editor]
-
-run/main_run_args="-- --join=127.0.0.1"
-
 [input]
 
 move_forward={
