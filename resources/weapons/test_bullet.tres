@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_script")
-muzzle_velocity = 1.0
+muzzle_velocity = 100.0
 gravity_scale = 1.0
 ricochet_chance = 0.35
 maximum_ricochets = 2

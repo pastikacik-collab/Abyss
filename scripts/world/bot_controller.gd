@@ -34,30 +34,33 @@ func _physics_process(delta: float) -> void:
 	state_timer += delta
 	var target := nearest_player()
 	if target == null:
-		return
-	var offset: Vector3 = target.global_position - global_position
-	offset.y = 0.0
-	if offset.length() <= ATTACK_DISTANCE:
-		velocity = Vector3.ZERO
-		attack_timer += delta
-		if attack_timer >= 1.0:
-			attack_timer = 0.0
-			(target.get_node("Health") as HealthComponent).apply_damage(10.0)
-			var state := target.get_node("State") as PlayerState
-			if state.status == PlayerState.LifeStatus.ELIMINATED:
-				players.remove_player(state.peer_id)
-				match_director.eliminate_player(state.peer_id)
-	else:
+		velocity.x = 0.0
+		velocity.z = 0.0
 		attack_timer = 0.0
-		var direction := offset.normalized()
-		velocity.x = direction.x * MOVE_SPEED
-		velocity.z = direction.z * MOVE_SPEED
-		rotation.y = atan2(-direction.x, -direction.z)
-		if is_on_floor():
-			velocity.y = 0.0
+	else:
+		var offset: Vector3 = target.global_position - global_position
+		offset.y = 0.0
+		if offset.length() <= ATTACK_DISTANCE:
+			velocity = Vector3.ZERO
+			attack_timer += delta
+			if attack_timer >= 1.0:
+				attack_timer = 0.0
+				(target.get_node("Health") as HealthComponent).apply_damage(10.0)
+				var state := target.get_node("State") as PlayerState
+				if state.status == PlayerState.LifeStatus.ELIMINATED:
+					players.remove_player(state.peer_id)
+					match_director.eliminate_player(state.peer_id)
 		else:
-			velocity.y -= 24.0 * delta
-		move_and_slide()
+			attack_timer = 0.0
+			var direction := offset.normalized()
+			velocity.x = direction.x * MOVE_SPEED
+			velocity.z = direction.z * MOVE_SPEED
+			rotation.y = atan2(-direction.x, -direction.z)
+			if is_on_floor():
+				velocity.y = 0.0
+			else:
+				velocity.y -= 24.0 * delta
+			move_and_slide()
 	if state_timer >= 0.05:
 		state_timer = 0.0
 		replicate_state.rpc(global_position, rotation.y)

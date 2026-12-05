@@ -33,6 +33,8 @@ albedo_color = Color(0, 0, 0, 1)
 [sub_resource type="SphereShape3D" id="SphereShape3D_head_hitbox"]
 radius = 0.42
 
+[sub_resource type="SphereMesh" id="SphereMesh_1x3kl"]
+
 [node name="Player" type="CharacterBody3D" unique_id=922229581]
 script = ExtResource("1_player")
 
@@ -58,7 +60,7 @@ material_override = SubResource("StandardMaterial3D_weapon")
 mesh = SubResource("BoxMesh_weapon")
 
 [node name="muzzle" type="Node3D" parent="Head/Weapon" unique_id=712715583]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.49816105)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.38359082, -0.89767087)
 
 [node name="HeadVisual" type="MeshInstance3D" parent="Head" unique_id=281726660]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
@@ -90,6 +92,14 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
 [node name="Camera3D" type="Camera3D" parent="Head/CameraHolder" unique_id=1563387230]
 current = true
 fov = 80.0
+
+[node name="arm" type="MeshInstance3D" parent="Head" unique_id=1073027271]
+transform = Transform3D(0.2, 0, 0, 0, 0.2, 0, 0, 0, 0.2, 0.27694207, -0.42191994, -0.9931241)
+mesh = SubResource("SphereMesh_1x3kl")
+
+[node name="arm2" type="MeshInstance3D" parent="Head" unique_id=1221018598]
+transform = Transform3D(0.2, 0, 0, 0, 0.2, 0, 0, 0, 0.2, 0.41283333, -0.42191994, -0.52667624)
+mesh = SubResource("SphereMesh_1x3kl")
 
 [node name="State" type="Node" parent="." unique_id=1922302913]
 script = ExtResource("2_state")

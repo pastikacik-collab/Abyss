@@ -19,7 +19,10 @@ const JUMP_VELOCITY := 8.0
 @onready var visual: MeshInstance3D = $CapsuleVisual
 @onready var head: Node3D = $Head
 @onready var head_visual: MeshInstance3D = $Head/HeadVisual
+@onready var arm_visual: MeshInstance3D = $Head/arm
+@onready var arm_visual2: MeshInstance3D = $Head/arm2
 @onready var camera: Camera3D = $Head/CameraHolder/Camera3D
+@onready var weapon_muzzle: Node3D = $Head/Weapon/muzzle
 @onready var state: PlayerState = $State
 @onready var combat_service: CombatService = get_node("/root/GameRoot/CombatService")
 @onready var extraction_service: ExtractionService = get_node("/root/GameRoot/ExtractionService")
@@ -50,6 +53,8 @@ func _ready() -> void:
 	material.albedo_color = player_color
 	visual.material_override = material
 	head_visual.material_override = material
+	arm_visual.material_override = material
+	arm_visual2.material_override = material
 	camera.current = peer_id == multiplayer.get_unique_id() and DisplayServer.get_name() != "headless"
 	camera.position.z = 0.0
 	if camera.current:
@@ -128,7 +133,7 @@ func read_and_send_client_input(delta: float) -> void:
 	submit_input.rpc_id(1, input_sequence, input_vector, rotation.y, head.rotation.x, jump_queued)
 	jump_queued = false
 	if fire_queued:
-		combat_service.request_fire.rpc_id(1)
+		combat_service.request_fire.rpc_id(1, weapon_muzzle.global_position)
 		fire_queued = false
 	if interact_queued:
 		extraction_service.request_extraction.rpc_id(1, "test_exit")

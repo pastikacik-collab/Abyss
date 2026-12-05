@@ -2,6 +2,8 @@ class_name CombatService
 extends Node
 ## Resolves hits on the server; clients can request a shot but cannot report hits.
 
+const MAX_CLIENT_MUZZLE_OFFSET := 1.5
+
 @onready var players: PlayerRegistry = get_node("../World/Players")
 @onready var match_director: MatchDirector = get_node("../MatchDirector")
 @onready var projectile_service: ProjectileService = get_node("../World/ProjectileService")
@@ -14,10 +16,10 @@ func fire_for_peer(peer_id: int) -> bool:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func request_fire() -> void:
+func request_fire(client_muzzle_position: Vector3) -> void:
 	if not multiplayer.is_server():
 		return
-	resolve_fire(multiplayer.get_remote_sender_id())
+	resolve_fire(multiplayer.get_remote_sender_id(), client_muzzle_position, true)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -31,7 +33,11 @@ func request_reload() -> void:
 	weapon.reload()
 
 
-func resolve_fire(peer_id: int) -> bool:
+func resolve_fire(
+	peer_id: int,
+	client_muzzle_position: Vector3 = Vector3.ZERO,
+	use_client_muzzle_position: bool = false
+) -> bool:
 	var shooter := players.get_player(peer_id)
 	if shooter == null:
 		return false
@@ -41,11 +47,18 @@ func resolve_fire(peer_id: int) -> bool:
 	var weapon := shooter.get_node("Head/Weapon") as WeaponController
 	if not projectile_service.can_spawn_projectile():
 		return false
+	var muzzle := shooter.get_node("Head/Weapon/muzzle") as Node3D
+	var muzzle_position: Vector3 = muzzle.global_position
+	if use_client_muzzle_position:
+		if (
+			not client_muzzle_position.is_finite()
+			or client_muzzle_position.distance_to(muzzle_position) > MAX_CLIENT_MUZZLE_OFFSET
+		):
+			return false
+		muzzle_position = client_muzzle_position
 	var bullet := weapon.fire()
 	if bullet == null:
 		return false
-	var muzzle := shooter.get_node("Head/Weapon/muzzle") as Node3D
-	var muzzle_position: Vector3 = muzzle.global_position
 	var pitch := float(shooter.get("server_aim_pitch"))
 	var local_direction := Vector3(0.0, sin(pitch), -cos(pitch))
 	var aim_direction: Vector3 = shooter.global_transform.basis * local_direction

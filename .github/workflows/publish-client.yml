@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: itch-windows-beta
@@ -21,6 +21,21 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+
+      - name: Read and calculate client version
+        id: version
+        shell: bash
+        run: |
+          git fetch origin main
+          version="$(git show origin/main:.github/client-version)"
+          if [[ ! "$version" =~ ^v0\.([0-9]+)$ ]]; then
+            echo "Invalid client version: $version" >&2
+            exit 1
+          fi
+          minor=$((10#${BASH_REMATCH[1]}))
+          next_version="v0.$(printf '%02d' "$((minor + 1))")"
+          echo "client_version=$version" >> "$GITHUB_OUTPUT"
+          echo "next_client_version=$next_version" >> "$GITHUB_OUTPUT"
 
       - name: Install Godot and Windows export templates
         uses: chickensoft-games/setup-godot@v2.4.3
@@ -41,6 +56,13 @@ jobs:
       - name: Add server connection launcher
         run: cp deploy/connect_to_server.bat "builds/windows/Connect to server.bat"
 
+      - name: Create versioned Windows ZIP
+        env:
+          CLIENT_VERSION: ${{ steps.version.outputs.client_version }}
+        run: |
+          cd builds/windows
+          zip -qr "../Abyss-${CLIENT_VERSION}-windows.zip" .
+
       - name: Check itch settings
         shell: bash
         env:
@@ -51,6 +73,27 @@ jobs:
 
       - name: Install Butler
         uses: remarkablegames/setup-butler@v3.0.4
+
+      - name: Upload versioned Windows ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Abyss-${{ steps.version.outputs.client_version }}-windows
+          path: builds/Abyss-${{ steps.version.outputs.client_version }}-windows.zip
+          if-no-files-found: error
+
+      - name: Advance client version
+        shell: bash
+        env:
+          NEXT_CLIENT_VERSION: ${{ steps.version.outputs.next_client_version }}
+        run: |
+          git fetch origin main
+          git rebase origin/main
+          printf '%s\n' "$NEXT_CLIENT_VERSION" > .github/client-version
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/client-version
+          git commit -m "chore: advance client version to $NEXT_CLIENT_VERSION [skip ci]"
+          git push origin HEAD:main
 
       - name: Push Windows beta to itch.io
         shell: bash
