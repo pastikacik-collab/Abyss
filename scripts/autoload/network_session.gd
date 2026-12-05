@@ -1,0 +1,95 @@
+extends Node
+## Owns transport setup and emits peer lifecycle events to the game scene.
+
+signal peer_connected(peer_id: int)
+signal peer_disconnected(peer_id: int)
+signal connection_failed(message: String)
+
+const DEFAULT_PORT := 2456
+const MAX_REMOTE_PEERS := 30
+
+var _peer: ENetMultiplayerPeer
+
+
+func _ready() -> void:
+	multiplayer.peer_connected.connect(_on_peer_connected)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	multiplayer.connected_to_server.connect(_on_connected_to_server)
+	multiplayer.connection_failed.connect(_on_connection_failed)
+	multiplayer.server_disconnected.connect(_on_server_disconnected)
+
+
+func start_from_args() -> Error:
+	var address := ""
+	var port := DEFAULT_PORT
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--join="):
+			address = argument.trim_prefix("--join=")
+		elif argument.begins_with("--port="):
+			port = clampi(int(argument.trim_prefix("--port=")), 1, 65535)
+	if address.is_empty():
+		return host(port)
+	return join(address, port)
+
+
+func host(port: int = DEFAULT_PORT) -> Error:
+	_close_peer()
+	_peer = ENetMultiplayerPeer.new()
+	var error := _peer.create_server(port, MAX_REMOTE_PEERS)
+	if error != OK:
+		_peer = null
+		connection_failed.emit("Could not host on port %d (error %d)." % [port, error])
+		return error
+	multiplayer.multiplayer_peer = _peer
+	return OK
+
+
+func join(address: String, port: int = DEFAULT_PORT) -> Error:
+	_close_peer()
+	_peer = ENetMultiplayerPeer.new()
+	var error := _peer.create_client(address, port)
+	if error != OK:
+		_peer = null
+		connection_failed.emit("Could not connect to %s:%d (error %d)." % [address, port, error])
+		return error
+	multiplayer.multiplayer_peer = _peer
+	return OK
+
+
+func close_session() -> void:
+	_close_peer()
+
+
+func is_server() -> bool:
+	return multiplayer.has_multiplayer_peer() and multiplayer.is_server()
+
+
+func disconnect_peer(peer_id: int) -> void:
+	if is_server() and _peer != null:
+		_peer.disconnect_peer(peer_id)
+
+
+func _close_peer() -> void:
+	if multiplayer.has_multiplayer_peer():
+		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	_peer = null
+
+
+func _on_peer_connected(peer_id: int) -> void:
+	peer_connected.emit(peer_id)
+
+
+func _on_peer_disconnected(peer_id: int) -> void:
+	peer_disconnected.emit(peer_id)
+
+
+func _on_connected_to_server() -> void:
+	print("Connected to server. Local peer ID: %d" % multiplayer.get_unique_id())
+
+
+func _on_connection_failed() -> void:
+	connection_failed.emit("Connection failed.")
+
+
+func _on_server_disconnected() -> void:
+	connection_failed.emit("Server disconnected.")

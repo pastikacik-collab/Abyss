@@ -1,0 +1,93 @@
+[gd_scene load_steps=13 format=3 uid="uid://c5vi4jgnc3eyv"]
+
+[ext_resource type="Script" uid="uid://bm7cug5805wne" path="res://scripts/game/game_root.gd" id="1_root"]
+[ext_resource type="Script" uid="uid://b68m8k202c5ye" path="res://scripts/match/match_director.gd" id="2_match"]
+[ext_resource type="Script" uid="uid://dpcbtqbg0sl1u" path="res://scripts/player/player_registry.gd" id="3_players"]
+[ext_resource type="Script" path="res://scripts/combat/combat_service.gd" id="4_combat"]
+[ext_resource type="Script" path="res://scripts/inventory/loot_service.gd" id="5_loot"]
+[ext_resource type="Script" path="res://scripts/world/extraction_service.gd" id="6_extract"]
+[ext_resource type="Script" path="res://scripts/world/zone_controller.gd" id="7_zone"]
+[ext_resource type="Script" path="res://scripts/world/bot_director.gd" id="8_bots"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
+size = Vector3(80, 0.2, 80)
+
+[sub_resource type="BoxMesh" id="BoxMesh_floor"]
+size = Vector3(80, 0.2, 80)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_exit"]
+top_radius = 2.7
+bottom_radius = 2.7
+height = 0.15
+
+[sub_resource type="StandardMaterial3D" id="Material_exit"]
+albedo_color = Color(0.1, 0.8, 0.6, 1)
+emission_enabled = true
+emission = Color(0.1, 0.8, 0.6, 1)
+
+[node name="GameRoot" type="Node3D" unique_id=2021324390]
+script = ExtResource("1_root")
+
+[node name="MatchDirector" type="Node" parent="." unique_id=329378247]
+script = ExtResource("2_match")
+
+[node name="World" type="Node3D" parent="." unique_id=1047828715]
+
+[node name="Players" type="Node3D" parent="World" unique_id=682863435]
+script = ExtResource("3_players")
+
+[node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="World/Players"]
+spawn_path = NodePath("..")
+spawnable_scenes = PackedStringArray("res://scenes/player/player.tscn")
+
+[node name="Bots" type="Node3D" parent="World" unique_id=533863296]
+script = ExtResource("8_bots")
+
+[node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="World/Bots"]
+spawn_path = NodePath("..")
+spawnable_scenes = PackedStringArray("res://scenes/bot/bot.tscn")
+
+[node name="Loot" type="Node3D" parent="World" unique_id=754630406]
+
+[node name="WorldObjectives" type="Node3D" parent="World" unique_id=685786716]
+
+[node name="TestExtractionMarker" type="MeshInstance3D" parent="World/WorldObjectives"]
+position = Vector3(0, 0.05, -20)
+mesh = SubResource("CylinderMesh_exit")
+material_override = SubResource("Material_exit")
+
+[node name="NetworkReplication" type="Node" parent="." unique_id=2053527344]
+
+[node name="CombatService" type="Node" parent="."]
+script = ExtResource("4_combat")
+
+[node name="LootService" type="Node" parent="."]
+script = ExtResource("5_loot")
+
+[node name="ExtractionService" type="Node" parent="."]
+script = ExtResource("6_extract")
+
+[node name="ZoneController" type="Node" parent="."]
+script = ExtResource("7_zone")
+
+[node name="Floor" type="StaticBody3D" parent="World"]
+position = Vector3(0, -0.1, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="World/Floor"]
+shape = SubResource("BoxShape3D_floor")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="World/Floor"]
+mesh = SubResource("BoxMesh_floor")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.8, -0.5, 0)
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Status" type="Label" parent="HUD"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 560.0
+offset_bottom = 104.0
+text = "Starting network session…"
+
