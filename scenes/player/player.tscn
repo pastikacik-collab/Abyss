@@ -13,6 +13,18 @@ height = 1.8
 radius = 0.42
 height = 1.8
 
+[sub_resource type="SphereMesh" id="SphereMesh_head"]
+radius = 0.42
+height = 0.84
+
+[sub_resource type="SphereMesh" id="SphereMesh_ifeun"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1x3kl"]
+albedo_color = Color(0, 0, 0, 1)
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_head_hitbox"]
+radius = 0.42
+
 [node name="Player" type="CharacterBody3D" unique_id=922229581]
 script = ExtResource("1_player")
 
@@ -20,15 +32,42 @@ script = ExtResource("1_player")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
 shape = SubResource("CapsuleShape3D_player")
 
-[node name="Visual" type="MeshInstance3D" parent="." unique_id=418628007]
+[node name="CapsuleVisual" type="MeshInstance3D" parent="." unique_id=418628007]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
 mesh = SubResource("CapsuleMesh_player")
 
-[node name="CameraPivot" type="Node3D" parent="." unique_id=1044929627]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
+[node name="Head" type="Node3D" parent="." unique_id=1044929627]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8950833, 0)
 
-[node name="Camera3D" type="Camera3D" parent="CameraPivot" unique_id=1563387230]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 4.5)
+[node name="HeadVisual" type="MeshInstance3D" parent="Head" unique_id=281726660]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+mesh = SubResource("SphereMesh_head")
+
+[node name="eye" type="MeshInstance3D" parent="Head/HeadVisual" unique_id=1965277050]
+transform = Transform3D(0.1, 0, 0, 0, 0.1, 0, 0, 0, 0.1, 0.13, 0.06, -0.2)
+visibility_range_begin = 0.3
+mesh = SubResource("SphereMesh_ifeun")
+surface_material_override/0 = SubResource("StandardMaterial3D_1x3kl")
+
+[node name="eye2" type="MeshInstance3D" parent="Head/HeadVisual" unique_id=1058932370]
+transform = Transform3D(0.1, 0, 0, 0, 0.1, 0, 0, 0, 0.1, -0.137, 0.05, -0.205)
+visibility_range_begin = 0.3
+mesh = SubResource("SphereMesh_ifeun")
+surface_material_override/0 = SubResource("StandardMaterial3D_1x3kl")
+
+[node name="HeadHitbox" type="Area3D" parent="Head" unique_id=1736904584 groups=["head_hitboxes"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+collision_layer = 2
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Head/HeadHitbox" unique_id=133237515]
+shape = SubResource("SphereShape3D_head_hitbox")
+
+[node name="CameraPivot" type="Node3D" parent="Head" unique_id=982614748]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+
+[node name="Camera3D" type="Camera3D" parent="Head/CameraPivot" unique_id=1563387230]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4.5)
 current = true
 fov = 80.0
 

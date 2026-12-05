@@ -18,11 +18,11 @@ var elapsed := 0.0
 var damage_timer := 0.0
 
 
-func start_zone(zone_center: Vector3, start_radius: float, end_radius: float, duration: float) -> bool:
-	if not multiplayer.is_server() or start_radius <= 0.0 or end_radius <= 0.0 or duration <= 0.0:
+func start_zone(zone_center: Vector3, start_radius_p: float, end_radius: float, duration: float) -> bool:
+	if not multiplayer.is_server() or start_radius_p <= 0.0 or end_radius <= 0.0 or duration <= 0.0:
 		return false
 	center = zone_center
-	start_radius = start_radius
+	start_radius = start_radius_p
 	current_radius = start_radius
 	final_radius = minf(end_radius, start_radius)
 	shrink_duration = duration

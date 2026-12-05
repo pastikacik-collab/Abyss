@@ -52,7 +52,7 @@ func get_join_address_from_args() -> String:
 	return ""
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if NetworkSession.is_server():
 		update_status("Host on :%d | %d players" % [NetworkSession.DEFAULT_PORT, players.get_player_count()])
 
@@ -87,4 +87,4 @@ func on_connected_to_server() -> void:
 
 func update_status(message: String) -> void:
 	if is_instance_valid(status_label):
-		status_label.text = "%s\nWASD move | Mouse look | Left click fire | E extract\nSecond instance: --join=127.0.0.1" % message
+		status_label.text = "%s\nWASD move | Space jump | Mouse look | Left click fire | E extract\nSecond instance: --join=127.0.0.1" % message

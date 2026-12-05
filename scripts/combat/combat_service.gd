@@ -42,13 +42,18 @@ func resolve_fire(peer_id: int) -> bool:
 	var aim_direction: Vector3 = shooter.global_transform.basis * local_direction
 	var ray_end: Vector3 = ray_start + aim_direction * MAX_RANGE
 	var query := PhysicsRayQueryParameters3D.create(ray_start, ray_end)
-	query.exclude = [shooter.get_rid()]
+	query.collide_with_areas = true
+	var shooter_head_hitbox := shooter.get_node("Head/HeadHitbox") as Area3D
+	query.exclude = [shooter.get_rid(), shooter_head_hitbox.get_rid()]
 	var hit := shooter.get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return true
-	var target := hit.collider as Node3D
-	if target == null:
+	var hitbox := hit.collider as Node3D
+	if hitbox == null:
 		return true
+	var target := hitbox
+	if hitbox.is_in_group("head_hitboxes"):
+		target = hitbox.get_parent().get_parent() as Node3D
 	var health := target.get_node_or_null("Health") as HealthComponent
 	if health == null:
 		return true
