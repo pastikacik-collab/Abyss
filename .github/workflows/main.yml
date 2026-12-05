@@ -1,0 +1,59 @@
+name: Build and publish Windows client
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: itch-windows-beta
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Godot and Windows export templates
+        uses: chickensoft-games/setup-godot@v2.4.3
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: true
+
+      - name: Import and validate project
+        run: godot --headless --path . --editor --quit
+
+      - name: Export Windows client
+        shell: bash
+        run: |
+          mkdir -p builds/windows
+          godot --headless --path . --export-release "Windows Client" "builds/windows/gameska.exe"
+
+      - name: Check itch settings
+        shell: bash
+        env:
+          ITCHIO_TARGET: ${{ vars.ITCHIO_TARGET }}
+        run: |
+          test -n "$ITCHIO_TARGET" || { echo "Set the GitHub Actions variable ITCHIO_TARGET to your itch target, e.g. username/game:windows-beta." >&2; exit 1; }
+          test -f "builds/windows/gameska.exe" || { echo "Windows export did not create builds/windows/gameska.exe." >&2; exit 1; }
+
+      - name: Install Butler
+        uses: remarkablegames/setup-butler@v3.0.4
+
+      - name: Push Windows beta to itch.io
+        shell: bash
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCHIO_TARGET: ${{ vars.ITCHIO_TARGET }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          butler push "builds/windows" "$ITCHIO_TARGET" --userversion "$BUILD_NUMBER"
