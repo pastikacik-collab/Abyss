@@ -100,6 +100,6 @@ jobs:
         env:
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
           ITCHIO_TARGET: ${{ vars.ITCHIO_TARGET }}
-          BUILD_NUMBER: ${{ github.run_number }}
+          CLIENT_VERSION: ${{ steps.version.outputs.client_version }}
         run: |
-          butler push "builds/windows" "$ITCHIO_TARGET" --userversion "$BUILD_NUMBER"
+          butler push "builds/windows" "$ITCHIO_TARGET" --userversion "$CLIENT_VERSION"
