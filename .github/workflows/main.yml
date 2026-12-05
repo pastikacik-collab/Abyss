@@ -1,4 +1,4 @@
-name: Build and publish Windows client
+name: Build clients and deploy server
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: itch-windows-beta
+  group: abyss-main-build-and-deploy
   cancel-in-progress: false
 
 jobs:
@@ -25,7 +25,7 @@ jobs:
       - name: Install Godot and Windows export templates
         uses: chickensoft-games/setup-godot@v2.4.3
         with:
-          version: 4.7.2
+          version: 4.7.0
           use-dotnet: false
           include-templates: true
 
@@ -37,6 +37,9 @@ jobs:
         run: |
           mkdir -p builds/windows
           godot --headless --path . --export-release "Windows Client" "builds/windows/gameska.exe"
+
+      - name: Add server connection launcher
+        run: cp deploy/connect_to_server.bat "builds/windows/Connect to server.bat"
 
       - name: Check itch settings
         shell: bash
@@ -57,3 +60,104 @@ jobs:
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
           butler push "builds/windows" "$ITCHIO_TARGET" --userversion "$BUILD_NUMBER"
+
+  deploy-hetzner-server:
+    if: github.ref == 'refs/heads/main' && vars.HETZNER_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Godot and Linux export templates
+        uses: chickensoft-games/setup-godot@v2.4.3
+        with:
+          version: 4.7.0
+          use-dotnet: false
+          include-templates: true
+
+      - name: Import and validate project
+        run: godot --headless --path . --editor --quit
+
+      - name: Export and package dedicated server
+        run: |
+          mkdir -p builds/server
+          godot --headless --path . --export-release "Linux" "builds/server/server.x86_64"
+          test -f builds/server/server.x86_64
+          test -f builds/server/server.pck
+          chmod +x builds/server/server.x86_64
+          tar -czf builds/abyss-server.tar.gz -C builds/server server.x86_64 server.pck
+
+      - name: Configure SSH
+        env:
+          HETZNER_SERVER_HOST: ${{ vars.HETZNER_SERVER_HOST }}
+          HETZNER_SERVER_USER: ${{ vars.HETZNER_SERVER_USER }}
+          HETZNER_SSH_PORT: ${{ vars.HETZNER_SSH_PORT || '22' }}
+          HETZNER_SSH_KNOWN_HOSTS: ${{ vars.HETZNER_SSH_KNOWN_HOSTS }}
+          HETZNER_SSH_PRIVATE_KEY: ${{ secrets.HETZNER_SSH_PRIVATE_KEY }}
+        run: |
+          test -n "$HETZNER_SERVER_HOST" || { echo "Set HETZNER_SERVER_HOST." >&2; exit 1; }
+          test -n "$HETZNER_SERVER_USER" || { echo "Set HETZNER_SERVER_USER." >&2; exit 1; }
+          test -n "$HETZNER_SSH_KNOWN_HOSTS" || { echo "Set HETZNER_SSH_KNOWN_HOSTS." >&2; exit 1; }
+          test -n "$HETZNER_SSH_PRIVATE_KEY" || { echo "Set HETZNER_SSH_PRIVATE_KEY." >&2; exit 1; }
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$HETZNER_SSH_PRIVATE_KEY" > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          printf '%s\n' "$HETZNER_SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 644 "$HOME/.ssh/known_hosts"
+
+      - name: Upload and activate server release
+        env:
+          HETZNER_SERVER_HOST: ${{ vars.HETZNER_SERVER_HOST }}
+          HETZNER_SERVER_USER: ${{ vars.HETZNER_SERVER_USER }}
+          HETZNER_SSH_PORT: ${{ vars.HETZNER_SSH_PORT || '22' }}
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          target="$HETZNER_SERVER_USER@$HETZNER_SERVER_HOST"
+          ssh_options=(-i "$HOME/.ssh/id_ed25519" -p "$HETZNER_SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes)
+          ssh "${ssh_options[@]}" "$target" "mkdir -p abyss-server/releases/$RELEASE_SHA"
+          scp -i "$HOME/.ssh/id_ed25519" -P "$HETZNER_SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            builds/abyss-server.tar.gz "$target:abyss-server/releases/$RELEASE_SHA/server.tar.gz"
+          ssh "${ssh_options[@]}" "$target" "bash -s -- '$RELEASE_SHA'" <<'REMOTE'
+          set -euo pipefail
+          base="$HOME/abyss-server"
+          release="$base/releases/$1"
+          tar -xzf "$release/server.tar.gz" -C "$release"
+          chmod 755 "$release/server.x86_64"
+          rm -f "$base/current.next"
+          previous="$(readlink -f "$base/current" 2>/dev/null || true)"
+          ln -s "$release" "$base/current.next"
+          mv -Tf "$base/current.next" "$base/current"
+          systemctl --user daemon-reload
+          systemctl --user enable abyss-server.service
+          if ! systemctl --user restart abyss-server.service; then
+            if [ -n "$previous" ]; then
+              ln -sfn "$previous" "$base/current.rollback"
+              mv -Tf "$base/current.rollback" "$base/current"
+              systemctl --user restart abyss-server.service || true
+            fi
+            exit 1
+          fi
+          ready=false
+          for attempt in $(seq 1 10); do
+            if systemctl --user is-active --quiet abyss-server.service && ss -H -lun | grep -Eq '[:.]2456[[:space:]]'; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != true ]; then
+            journalctl --user --unit abyss-server.service --no-pager -n 50 || true
+            if [ -n "$previous" ]; then
+              ln -sfn "$previous" "$base/current.rollback"
+              mv -Tf "$base/current.rollback" "$base/current"
+              systemctl --user restart abyss-server.service || true
+            fi
+            exit 1
+          fi
+          rm -f "$release/server.tar.gz"
+          find "$base/releases" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' \
+            | sort -rn | sed -n '4,$s/^[^ ]* //p' \
+            | while IFS= read -r old_release; do rm -rf -- "$old_release"; done
+          echo "Deployed $1; abyss-server.service is active."
+          REMOTE

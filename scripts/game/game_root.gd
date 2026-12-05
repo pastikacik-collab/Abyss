@@ -12,6 +12,8 @@ func _ready() -> void:
 	NetworkSession.connection_failed.connect(_on_connection_failed)
 	var error: Error = NetworkSession.start_from_args()
 	if error != OK:
+		if DisplayServer.get_name() == "headless":
+			get_tree().quit(1)
 		return
 	if multiplayer.is_server():
 		_match_director.start_match()

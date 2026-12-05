@@ -1,0 +1,16 @@
+[Unit]
+Description=Abyss dedicated game server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/abyss-server/current
+ExecStart=%h/abyss-server/current/server.x86_64 --headless -- --port=2456
+Restart=on-failure
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=15
+
+[Install]
+WantedBy=default.target

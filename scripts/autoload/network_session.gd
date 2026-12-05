@@ -38,9 +38,12 @@ func host(port: int = DEFAULT_PORT) -> Error:
 	var error := _peer.create_server(port, MAX_REMOTE_PEERS)
 	if error != OK:
 		_peer = null
-		connection_failed.emit("Could not host on port %d (error %d)." % [port, error])
+		var message := "Could not host on UDP port %d (error %d)." % [port, error]
+		push_error(message)
+		connection_failed.emit(message)
 		return error
 	multiplayer.multiplayer_peer = _peer
+	print("Dedicated server listening on UDP port %d." % port)
 	return OK
 
 
@@ -50,9 +53,12 @@ func join(address: String, port: int = DEFAULT_PORT) -> Error:
 	var error := _peer.create_client(address, port)
 	if error != OK:
 		_peer = null
-		connection_failed.emit("Could not connect to %s:%d (error %d)." % [address, port, error])
+		var message := "Could not connect to %s:%d (error %d)." % [address, port, error]
+		push_error(message)
+		connection_failed.emit(message)
 		return error
 	multiplayer.multiplayer_peer = _peer
+	print("Connecting to %s:%d…" % [address, port])
 	return OK
 
 
@@ -88,8 +94,10 @@ func _on_connected_to_server() -> void:
 
 
 func _on_connection_failed() -> void:
+	push_warning("Connection to the game server failed.")
 	connection_failed.emit("Connection failed.")
 
 
 func _on_server_disconnected() -> void:
+	push_warning("Disconnected from the game server.")
 	connection_failed.emit("Server disconnected.")
