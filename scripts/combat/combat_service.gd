@@ -27,7 +27,7 @@ func request_reload() -> void:
 	var player := players.get_player(multiplayer.get_remote_sender_id())
 	if player == null:
 		return
-	var weapon := player.get_node("Weapon") as WeaponController
+	var weapon := player.get_node("Head/Weapon") as WeaponController
 	weapon.reload()
 
 
@@ -38,15 +38,15 @@ func resolve_fire(peer_id: int) -> bool:
 	var shooter_state := shooter.get_node("State") as PlayerState
 	if not shooter_state.is_active():
 		return false
-	var weapon := shooter.get_node("Weapon") as WeaponController
+	var weapon := shooter.get_node("Head/Weapon") as WeaponController
 	if not projectile_service.can_spawn_projectile():
 		return false
 	var bullet := weapon.fire()
 	if bullet == null:
 		return false
-	var aim_pivot := shooter.get_node("Head/CameraPivot") as Node3D
-	var muzzle_position: Vector3 = aim_pivot.global_position
-	var pitch := float(shooter.get("server_aim_pitch")) + deg_to_rad(-10.0)
+	var muzzle := shooter.get_node("Head/Weapon/muzzle") as Node3D
+	var muzzle_position: Vector3 = muzzle.global_position
+	var pitch := float(shooter.get("server_aim_pitch"))
 	var local_direction := Vector3(0.0, sin(pitch), -cos(pitch))
 	var aim_direction: Vector3 = shooter.global_transform.basis * local_direction
 	var shooter_head_hitbox := shooter.get_node("Head/HeadHitbox") as Area3D

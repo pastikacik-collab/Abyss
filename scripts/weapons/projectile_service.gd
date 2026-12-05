@@ -10,6 +10,7 @@ const MAX_ACTIVE_PROJECTILES := 512
 const WHIZZ_DISTANCE := 2.0
 const MIN_RICOCHET_INCIDENCE := 0.45
 const SURFACE_OFFSET := 0.015
+const PROJECTILE_VISUAL_SCENE: PackedScene = preload("res://scenes/weapons/projectile_visual.tscn")
 
 @export var bullet_whizz_stream: AudioStream
 
@@ -20,18 +21,10 @@ var active_projectiles: Dictionary[int, Dictionary] = {}
 var projectile_visuals: Dictionary[int, Dictionary] = {}
 var next_projectile_id := 1
 var random := RandomNumberGenerator.new()
-var projectile_mesh: BoxMesh
-var projectile_material: StandardMaterial3D
 
 
 func _ready() -> void:
 	random.randomize()
-	projectile_mesh = BoxMesh.new()
-	projectile_mesh.size = Vector3(0.025, 0.025, 0.18)
-	projectile_material = StandardMaterial3D.new()
-	projectile_material.albedo_color = Color(1.0, 0.72, 0.24, 1.0)
-	projectile_material.emission_enabled = true
-	projectile_material.emission = Color(1.0, 0.42, 0.08, 1.0)
 
 
 func _physics_process(delta: float) -> void:
@@ -188,16 +181,16 @@ func update_projectile_visuals(delta: float) -> void:
 		var remaining_range := float(visual_state.maximum_range) - float(visual_state.distance_travelled)
 		if displacement.length() > remaining_range:
 			displacement = displacement.normalized() * remaining_range
-		var position := previous_position + displacement
-		visual_state.position = position
+		var visual_position := previous_position + displacement
+		visual_state.position = visual_position
 		visual_state.velocity = velocity
-		visual_state.distance_travelled = float(visual_state.distance_travelled) + previous_position.distance_to(position)
+		visual_state.distance_travelled = float(visual_state.distance_travelled) + previous_position.distance_to(visual_position)
 		projectile_visuals[projectile_id] = visual_state
-		var visual: MeshInstance3D = visual_state.visual
-		visual.global_position = position
+		var visual: Node3D = visual_state.visual
+		visual.global_position = visual_position
 		if velocity.length_squared() > 0.0001:
-			visual.look_at(position + velocity.normalized(), Vector3.UP)
-		check_for_bullet_whizz(projectile_id, visual_state, previous_position, position)
+			visual.look_at(visual_position + velocity.normalized(), Vector3.UP)
+		check_for_bullet_whizz(projectile_id, visual_state, previous_position, visual_position)
 		if float(visual_state.distance_travelled) >= float(visual_state.maximum_range):
 			remove_projectile_visual(projectile_id)
 
@@ -252,9 +245,9 @@ func create_projectile_visual(
 ) -> void:
 	if projectile_visuals.has(projectile_id):
 		return
-	var visual := MeshInstance3D.new()
-	visual.mesh = projectile_mesh
-	visual.material_override = projectile_material
+	var visual := PROJECTILE_VISUAL_SCENE.instantiate() as Node3D
+	if visual == null:
+		return
 	add_child(visual)
 	visual.global_position = origin
 	if velocity.length_squared() > 0.0001:
@@ -271,18 +264,18 @@ func create_projectile_visual(
 	}
 
 
-func update_projectile_visual_ricochet(projectile_id: int, position: Vector3, velocity: Vector3) -> void:
+func update_projectile_visual_ricochet(projectile_id: int, ricochet_position: Vector3, velocity: Vector3) -> void:
 	if not projectile_visuals.has(projectile_id):
 		return
 	var visual_state: Dictionary = projectile_visuals[projectile_id]
-	visual_state.position = position
+	visual_state.position = ricochet_position
 	visual_state.velocity = velocity
 	visual_state.whizz_played = false
 	projectile_visuals[projectile_id] = visual_state
-	var visual: MeshInstance3D = visual_state.visual
-	visual.global_position = position
+	var visual: Node3D = visual_state.visual
+	visual.global_position = ricochet_position
 	if velocity.length_squared() > 0.0001:
-		visual.look_at(position + velocity.normalized(), Vector3.UP)
+		visual.look_at(ricochet_position + velocity.normalized(), Vector3.UP)
 
 
 func remove_projectile(projectile_id: int) -> void:
@@ -294,7 +287,7 @@ func remove_projectile_visual(projectile_id: int) -> void:
 	if not projectile_visuals.has(projectile_id):
 		return
 	var visual_state: Dictionary = projectile_visuals[projectile_id]
-	var visual: MeshInstance3D = visual_state.visual
+	var visual: Node3D = visual_state.visual
 	if is_instance_valid(visual):
 		visual.queue_free()
 	projectile_visuals.erase(projectile_id)
@@ -326,9 +319,9 @@ func projectile_fired(
 
 
 @rpc("authority", "call_remote", "reliable")
-func projectile_ricocheted(projectile_id: int, position: Vector3, velocity: Vector3) -> void:
+func projectile_ricocheted(projectile_id: int, ricochet_position: Vector3, velocity: Vector3) -> void:
 	if not multiplayer.is_server():
-		update_projectile_visual_ricochet(projectile_id, position, velocity)
+		update_projectile_visual_ricochet(projectile_id, ricochet_position, velocity)
 
 
 @rpc("authority", "call_remote", "reliable")

@@ -1,14 +1,10 @@
-[gd_resource type="Resource" script_class="BulletDefinition" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="BulletDefinition" format=3 uid="uid://cx3ihgkepxao6"]
 
-[ext_resource type="Script" path="res://scripts/weapons/bullet_definition.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://3e03eypesx6q" path="res://scripts/weapons/bullet_definition.gd" id="1_script"]
 
 [resource]
 script = ExtResource("1_script")
-damage = 25.0
-muzzle_velocity = 800.0
-maximum_range = 100.0
+muzzle_velocity = 1.0
 gravity_scale = 1.0
 ricochet_chance = 0.35
 maximum_ricochets = 2
-ricochet_speed_retention = 0.7
-ricochet_damage_retention = 0.65

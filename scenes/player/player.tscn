@@ -4,7 +4,7 @@
 [ext_resource type="Script" uid="uid://cswcjo1fo3n6t" path="res://scripts/player/player_state.gd" id="2_state"]
 [ext_resource type="Script" uid="uid://lrqry13gsuk1" path="res://scripts/player/health_component.gd" id="3_health"]
 [ext_resource type="Script" uid="uid://brd6ghu8eckmo" path="res://scripts/inventory/inventory_component.gd" id="4_inventory"]
-[ext_resource type="Script" path="res://scripts/weapons/weapon_controller.gd" id="5_weapon"]
+[ext_resource type="Script" uid="uid://cyh40c6tcgtkd" path="res://scripts/weapons/weapon_controller.gd" id="5_weapon"]
 [ext_resource type="Resource" path="res://resources/weapons/test_weapon.tres" id="6_weapon_definition"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
@@ -15,6 +15,12 @@ height = 1.8
 radius = 0.42
 height = 1.8
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_weapon"]
+albedo_color = Color(0.12, 0.16, 0.19, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_weapon"]
+size = Vector3(0.16, 0.14, 1.1918359)
+
 [sub_resource type="SphereMesh" id="SphereMesh_head"]
 radius = 0.42
 height = 0.84
@@ -23,12 +29,6 @@ height = 0.84
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1x3kl"]
 albedo_color = Color(0, 0, 0, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_weapon"]
-size = Vector3(0.16, 0.14, 0.62)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_weapon"]
-albedo_color = Color(0.12, 0.16, 0.19, 1)
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_head_hitbox"]
 radius = 0.42
@@ -47,19 +47,32 @@ mesh = SubResource("CapsuleMesh_player")
 [node name="Head" type="Node3D" parent="." unique_id=1044929627]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8950833, 0)
 
+[node name="Weapon" type="Node3D" parent="Head" unique_id=1834193637]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.34, -0.61508334, -0.42)
+script = ExtResource("5_weapon")
+definition = ExtResource("6_weapon_definition")
+
+[node name="Visual" type="MeshInstance3D" parent="Head/Weapon" unique_id=687095887]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.352167, -0.28322712)
+material_override = SubResource("StandardMaterial3D_weapon")
+mesh = SubResource("BoxMesh_weapon")
+
+[node name="muzzle" type="Node3D" parent="Head/Weapon" unique_id=712715583]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.49816105)
+
 [node name="HeadVisual" type="MeshInstance3D" parent="Head" unique_id=281726660]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
 mesh = SubResource("SphereMesh_head")
 
 [node name="eye" type="MeshInstance3D" parent="Head/HeadVisual" unique_id=1965277050]
 transform = Transform3D(0.1, 0, 0, 0, 0.1, 0, 0, 0, 0.1, 0.22006801, 0.059999943, -0.3450182)
-visibility_range_begin = 0.3
+visibility_range_begin = 0.5
 mesh = SubResource("SphereMesh_ifeun")
 surface_material_override/0 = SubResource("StandardMaterial3D_1x3kl")
 
 [node name="eye2" type="MeshInstance3D" parent="Head/HeadVisual" unique_id=1058932370]
 transform = Transform3D(0.1, 0, 0, 0, 0.1, 0, 0, 0, 0.1, -0.22962768, 0.049999952, -0.34424722)
-visibility_range_begin = 0.3
+visibility_range_begin = 0.5
 mesh = SubResource("SphereMesh_ifeun")
 surface_material_override/0 = SubResource("StandardMaterial3D_1x3kl")
 
@@ -71,11 +84,10 @@ collision_mask = 0
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Head/HeadHitbox" unique_id=133237515]
 shape = SubResource("SphereShape3D_head_hitbox")
 
-[node name="CameraPivot" type="Node3D" parent="Head" unique_id=982614748]
+[node name="CameraHolder" type="Node3D" parent="Head" unique_id=982614748]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
 
-[node name="Camera3D" type="Camera3D" parent="Head/CameraPivot" unique_id=1563387230]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4.5)
+[node name="Camera3D" type="Camera3D" parent="Head/CameraHolder" unique_id=1563387230]
 current = true
 fov = 80.0
 
@@ -87,13 +99,3 @@ script = ExtResource("3_health")
 
 [node name="Inventory" type="Node" parent="." unique_id=1367861167]
 script = ExtResource("4_inventory")
-
-[node name="Weapon" type="Node3D" parent="."]
-position = Vector3(0.34, 1.28, -0.42)
-script = ExtResource("5_weapon")
-definition = ExtResource("6_weapon_definition")
-
-[node name="Visual" type="MeshInstance3D" parent="Weapon"]
-position = Vector3(0, 0, -0.18)
-mesh = SubResource("BoxMesh_weapon")
-material_override = SubResource("StandardMaterial3D_weapon")

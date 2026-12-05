@@ -7,6 +7,8 @@ const INPUT_SEND_INTERVAL := 1.0 / 30.0
 const STATE_SEND_INTERVAL := 1.0 / 20.0
 const MOUSE_SENSITIVITY := 0.002
 const MAX_TURN_RATE := 720.0
+const MIN_AIM_PITCH := deg_to_rad(-75.0)
+const MAX_AIM_PITCH := deg_to_rad(75.0)
 const JUMP_VELOCITY := 8.0
 
 @export var peer_id := 1
@@ -15,13 +17,13 @@ const JUMP_VELOCITY := 8.0
 @export var camera_offset := 4.5
 
 @onready var visual: MeshInstance3D = $CapsuleVisual
+@onready var head: Node3D = $Head
 @onready var head_visual: MeshInstance3D = $Head/HeadVisual
-@onready var camera: Camera3D = $Head/CameraPivot/Camera3D
-@onready var camera_pivot: Node3D = $Head
+@onready var camera: Camera3D = $Head/CameraHolder/Camera3D
 @onready var state: PlayerState = $State
 @onready var combat_service: CombatService = get_node("/root/GameRoot/CombatService")
 @onready var extraction_service: ExtractionService = get_node("/root/GameRoot/ExtractionService")
-@onready var weapon_controller: WeaponController = $Weapon
+@onready var weapon_controller: WeaponController = $Head/Weapon
 
 var move_input := Vector2.ZERO
 var input_sequence := 0
@@ -49,13 +51,12 @@ func _ready() -> void:
 	visual.material_override = material
 	head_visual.material_override = material
 	camera.current = peer_id == multiplayer.get_unique_id() and DisplayServer.get_name() != "headless"
-	camera.rotation.x = deg_to_rad(-10.0)
-	camera.position.z = camera_offset
+	camera.position.z = 0.0
 	if camera.current:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	target_position = global_position
 	target_yaw = rotation.y
-	target_pitch = camera_pivot.rotation.x
+	target_pitch = head.rotation.x
 
 
 func _input(event: InputEvent) -> void:
@@ -67,7 +68,11 @@ func _input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		rotation.y -= event.relative.x * MOUSE_SENSITIVITY
-		camera_pivot.rotation.x -= event.relative.y * MOUSE_SENSITIVITY
+		head.rotation.x = clampf(
+			head.rotation.x - event.relative.y * MOUSE_SENSITIVITY,
+			MIN_AIM_PITCH,
+			MAX_AIM_PITCH
+		)
 
 
 func _physics_process(delta: float) -> void:
@@ -85,7 +90,7 @@ func _physics_process(delta: float) -> void:
 	if multiplayer.is_server():
 		if peer_id == multiplayer.get_unique_id():
 			move_input = read_local_movement()
-			server_aim_pitch = camera_pivot.rotation.x
+			server_aim_pitch = head.rotation.x
 			if fire_queued:
 				combat_service.fire_for_peer(peer_id)
 				fire_queued = false
@@ -104,9 +109,9 @@ func _physics_process(delta: float) -> void:
 		if peer_id == multiplayer.get_unique_id():
 			read_and_send_client_input(delta)
 		global_position = global_position.lerp(target_position, minf(delta * 14.0, 1.0))
-		rotation.y = lerp_angle(rotation.y, target_yaw, minf(delta * 14.0, 1.0))
 		if peer_id != multiplayer.get_unique_id():
-			camera_pivot.rotation.x = lerp_angle(camera_pivot.rotation.x, target_pitch, minf(delta * 14.0, 1.0))
+			rotation.y = lerp_angle(rotation.y, target_yaw, minf(delta * 14.0, 1.0))
+			head.rotation.x = lerp_angle(head.rotation.x, target_pitch, minf(delta * 14.0, 1.0))
 
 
 func read_local_movement() -> Vector2:
@@ -120,7 +125,7 @@ func read_and_send_client_input(delta: float) -> void:
 	input_timer = 0.0
 	input_sequence += 1
 	var input_vector := read_local_movement()
-	submit_input.rpc_id(1, input_sequence, input_vector, rotation.y, camera_pivot.rotation.x, jump_queued)
+	submit_input.rpc_id(1, input_sequence, input_vector, rotation.y, head.rotation.x, jump_queued)
 	jump_queued = false
 	if fire_queued:
 		combat_service.request_fire.rpc_id(1)
@@ -179,8 +184,16 @@ func submit_input(
 	var yaw_delta := wrapf(client_yaw - rotation.y + PI, 0.0, TAU) - PI
 	rotation.y += clampf(yaw_delta, -deg_to_rad(MAX_TURN_RATE) * elapsed_seconds, deg_to_rad(MAX_TURN_RATE) * elapsed_seconds)
 	var pitch_delta := client_pitch - server_aim_pitch
-	server_aim_pitch += clampf(pitch_delta, -deg_to_rad(MAX_TURN_RATE) * elapsed_seconds, deg_to_rad(MAX_TURN_RATE) * elapsed_seconds)
-	camera_pivot.rotation.x = server_aim_pitch
+	server_aim_pitch = clampf(
+		server_aim_pitch + clampf(
+			pitch_delta,
+			-deg_to_rad(MAX_TURN_RATE) * elapsed_seconds,
+			deg_to_rad(MAX_TURN_RATE) * elapsed_seconds
+		),
+		MIN_AIM_PITCH,
+		MAX_AIM_PITCH
+	)
+	head.rotation.x = server_aim_pitch
 	last_input_received_msec = now
 	if is_finite(input_vector.x) and is_finite(input_vector.y):
 		move_input = input_vector.limit_length(1.0)
@@ -198,8 +211,8 @@ func replicate_state(server_position: Vector3, server_yaw: float, server_pitch: 
 	velocity = server_velocity
 
 func switch_perspective() -> void:
-	if camera.position.z == camera_offset:
-		camera.position.z = -0.1
-	else:
+	if camera.position.z == 0.0:
 		camera.position.z = camera_offset
+	else:
+		camera.position.z = 0.0
 	print("switched camera")
