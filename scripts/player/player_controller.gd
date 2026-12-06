@@ -39,6 +39,7 @@ var fire_queued := false
 var interact_queued := false
 var reload_queued := false
 var next_client_shot_id := 1
+var input_disabled := false
 var target_position := Vector3.ZERO
 var target_yaw := 0.0
 var target_pitch := 0.0
@@ -50,6 +51,8 @@ func _ready() -> void:
 	state.team_id = team_id
 	if multiplayer.is_server():
 		weapon_controller.initialize_starter_loadout()
+	else:
+		weapon_controller.initialize_client_ammo_prediction()
 	var material := StandardMaterial3D.new()
 	material.albedo_color = player_color
 	visual.material_override = material
@@ -66,7 +69,7 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if peer_id != multiplayer.get_unique_id() or DisplayServer.get_name() == "headless":
+	if input_disabled or peer_id != multiplayer.get_unique_id() or DisplayServer.get_name() == "headless":
 		return
 	if event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -82,6 +85,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if input_disabled or state.status == PlayerState.LifeStatus.ELIMINATED:
+		return
 	if peer_id == multiplayer.get_unique_id():
 		if Input.is_action_just_pressed("jump"):
 			jump_queued = true
@@ -128,14 +133,14 @@ func read_local_movement() -> Vector2:
 
 
 func request_local_fire() -> void:
+	if not weapon_controller.consume_client_round():
+		return
 	var client_shot_id := next_client_shot_id
 	next_client_shot_id += 1
 	var muzzle_position := weapon_muzzle.global_position
 	var client_yaw := rotation.y
 	var client_pitch := head.rotation.x
-	var bullet_definition: BulletDefinition
-	if weapon_controller.definition != null:
-		bullet_definition = weapon_controller.definition.bullet
+	var bullet_definition := weapon_controller.definition.bullet
 	if bullet_definition != null:
 		var local_direction := Vector3(0.0, sin(client_pitch), -cos(client_pitch))
 		var aim_direction: Vector3 = global_transform.basis * local_direction
@@ -151,6 +156,12 @@ func request_local_fire() -> void:
 	combat_service.request_fire.rpc_id(1, client_shot_id, muzzle_position, client_yaw, client_pitch)
 
 
+func disable_after_elimination() -> void:
+	input_disabled = true
+	set_process_input(false)
+	set_physics_process(false)
+
+
 func read_and_send_client_input(delta: float) -> void:
 	input_timer += delta
 	if input_timer < INPUT_SEND_INTERVAL:
@@ -164,6 +175,7 @@ func read_and_send_client_input(delta: float) -> void:
 		extraction_service.request_extraction.rpc_id(1, "test_exit")
 		interact_queued = false
 	if reload_queued:
+		weapon_controller.predict_client_reload()
 		combat_service.request_reload.rpc_id(1)
 		reload_queued = false
 
@@ -200,7 +212,11 @@ func submit_input(
 	client_pitch: float,
 	jump_pressed: bool
 ) -> void:
-	if not multiplayer.is_server() or sequence <= last_received_sequence:
+	if (
+		not multiplayer.is_server()
+		or state.status != PlayerState.LifeStatus.ALIVE
+		or sequence <= last_received_sequence
+	):
 		return
 	if multiplayer.get_remote_sender_id() != peer_id:
 		return

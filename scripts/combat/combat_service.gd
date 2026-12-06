@@ -39,7 +39,9 @@ func request_fire(
 	shooter.rotation.y = wrapf(client_yaw, -PI, PI)
 	shooter.set("server_aim_pitch", clampf(client_pitch, MIN_AIM_PITCH, MAX_AIM_PITCH))
 	(shooter.get_node("Head") as Node3D).rotation.x = float(shooter.get("server_aim_pitch"))
-	if not resolve_fire(peer_id, client_muzzle_position, true, client_shot_id):
+	var accepted := resolve_fire(peer_id, client_muzzle_position, true, client_shot_id)
+	sync_weapon_ammo(peer_id, shooter.get_node("Head/Weapon") as WeaponController)
+	if not accepted:
 		projectile_service.reject_client_shot.rpc_id(peer_id, client_shot_id)
 
 
@@ -52,6 +54,24 @@ func request_reload() -> void:
 		return
 	var weapon := player.get_node("Head/Weapon") as WeaponController
 	weapon.reload()
+	sync_weapon_ammo(multiplayer.get_remote_sender_id(), weapon)
+
+
+func sync_weapon_ammo(peer_id: int, weapon: WeaponController) -> void:
+	if weapon == null or peer_id == multiplayer.get_unique_id():
+		return
+	sync_client_weapon_ammo.rpc_id(peer_id, peer_id, weapon.get_ammo_snapshot())
+
+
+@rpc("authority", "call_remote", "reliable")
+func sync_client_weapon_ammo(peer_id: int, snapshot: Dictionary) -> void:
+	if multiplayer.is_server() or peer_id != multiplayer.get_unique_id():
+		return
+	var player := players.get_player(peer_id)
+	if player == null:
+		return
+	var weapon := player.get_node("Head/Weapon") as WeaponController
+	weapon.apply_client_ammo_snapshot(snapshot)
 
 
 func resolve_fire(

@@ -77,6 +77,9 @@ func notify_player_eliminated(peer_id: int) -> void:
 func show_elimination_screen() -> void:
 	elimination_screen.visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var local_player := players.get_player(multiplayer.get_unique_id())
+	if local_player != null:
+		local_player.call("disable_after_elimination")
 
 
 func on_peer_connected(peer_id: int) -> void:

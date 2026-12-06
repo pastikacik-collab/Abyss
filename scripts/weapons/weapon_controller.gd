@@ -9,6 +9,11 @@ var reserve_magazines: Array[WeaponMagazine] = []
 var chambered_round: BulletInstance
 var last_fire_time_msec := -1
 var loadout_initialized := false
+var client_ammo_known := false
+var client_chambered_round := false
+var client_magazine_rounds := 0
+var client_reserve_magazines: Array[int] = []
+var last_client_fire_time_msec := -1
 
 
 func initialize_starter_loadout() -> bool:
@@ -58,6 +63,67 @@ func get_ammo_snapshot() -> Dictionary:
 		"magazine_rounds": loaded_magazine.get_round_count() if loaded_magazine != null else 0,
 		"reserve_magazine_rounds": reserve_counts
 	}
+
+
+func initialize_client_ammo_prediction() -> bool:
+	if client_ammo_known or definition == null or definition.bullet == null:
+		return false
+	client_chambered_round = definition.magazine_capacity > 0
+	client_magazine_rounds = maxi(definition.magazine_capacity - 1, 0)
+	client_reserve_magazines.clear()
+	for index in range(definition.starting_reserve_magazines):
+		client_reserve_magazines.append(definition.magazine_capacity)
+	client_ammo_known = true
+	return true
+
+
+func can_client_fire(now_msec: int = -1) -> bool:
+	if not client_ammo_known:
+		initialize_client_ammo_prediction()
+	if not client_ammo_known or not client_chambered_round:
+		return false
+	if now_msec < 0:
+		now_msec = Time.get_ticks_msec()
+	var fire_interval_msec := 60000.0 / maxf(definition.fire_rate_rpm, 1.0)
+	return (
+		last_client_fire_time_msec < 0
+		or float(now_msec - last_client_fire_time_msec) >= fire_interval_msec
+	)
+
+
+func consume_client_round(now_msec: int = -1) -> bool:
+	if not can_client_fire(now_msec):
+		return false
+	if now_msec < 0:
+		now_msec = Time.get_ticks_msec()
+	client_chambered_round = false
+	if client_magazine_rounds > 0:
+		client_magazine_rounds -= 1
+		client_chambered_round = true
+	last_client_fire_time_msec = now_msec
+	return true
+
+
+func predict_client_reload() -> bool:
+	if not client_ammo_known or client_reserve_magazines.is_empty():
+		return false
+	var replacement_rounds: int = client_reserve_magazines.pop_front()
+	if client_magazine_rounds > 0:
+		client_reserve_magazines.append(client_magazine_rounds)
+	client_magazine_rounds = replacement_rounds
+	if not client_chambered_round and client_magazine_rounds > 0:
+		client_magazine_rounds -= 1
+		client_chambered_round = true
+	return true
+
+
+func apply_client_ammo_snapshot(snapshot: Dictionary) -> void:
+	client_chambered_round = bool(snapshot.get("chambered", false))
+	client_magazine_rounds = int(snapshot.get("magazine_rounds", 0))
+	client_reserve_magazines.clear()
+	for reserve_rounds in snapshot.get("reserve_magazine_rounds", []):
+		client_reserve_magazines.append(int(reserve_rounds))
+	client_ammo_known = true
 
 
 func create_filled_magazine() -> WeaponMagazine:

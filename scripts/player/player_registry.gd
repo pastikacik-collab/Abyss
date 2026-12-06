@@ -52,11 +52,12 @@ func eliminate_player(peer_id: int) -> void:
 	var player: CharacterBody3D = players_by_peer.get(peer_id)
 	if not is_instance_valid(player):
 		return
+	player.call("disable_after_elimination")
 	var game_root := get_node_or_null("/root/GameRoot") as Node
 	if game_root != null:
 		game_root.call("notify_player_eliminated", peer_id)
 	players_by_peer.erase(peer_id)
-	player.queue_free()
+	get_tree().create_timer(0.25).timeout.connect(player.queue_free)
 
 
 func get_player(peer_id: int) -> CharacterBody3D:
