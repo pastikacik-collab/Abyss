@@ -1,0 +1,139 @@
+extends RefCounted
+## Builds an isolated GameRoot hierarchy matching production node paths for tests.
+
+var game_root: Node3D
+var match_director: Node
+var world: Node3D
+var players: Node3D
+var bots: Node
+var projectile_service: Node3D
+var combat_service: Node
+var loot_service: Node
+var extraction_service: Node
+var zone_controller: Node
+
+
+static func create(tree: SceneTree, with_floor: bool = false) -> RefCounted:
+	var fixture: RefCounted = (load("res://tests/world_fixture.gd") as GDScript).new()
+	tree.get_multiplayer().multiplayer_peer = OfflineMultiplayerPeer.new()
+
+	fixture.game_root = Node3D.new()
+	fixture.game_root.name = "GameRoot"
+
+	fixture.match_director = load("res://scripts/match/match_director.gd").new()
+	fixture.match_director.name = "MatchDirector"
+	fixture.game_root.add_child(fixture.match_director)
+
+	fixture.world = Node3D.new()
+	fixture.world.name = "World"
+	fixture.game_root.add_child(fixture.world)
+
+	fixture.players = load("res://scripts/player/player_registry.gd").new()
+	fixture.players.name = "Players"
+	var player_spawner := MultiplayerSpawner.new()
+	player_spawner.name = "MultiplayerSpawner"
+	player_spawner.spawn_path = NodePath("..")
+	fixture.players.add_child(player_spawner)
+	fixture.world.add_child(fixture.players)
+
+	fixture.bots = load("res://scripts/world/bot_director.gd").new()
+	fixture.bots.name = "Bots"
+	var bot_spawner := MultiplayerSpawner.new()
+	bot_spawner.name = "MultiplayerSpawner"
+	bot_spawner.spawn_path = NodePath("..")
+	fixture.bots.add_child(bot_spawner)
+	fixture.world.add_child(fixture.bots)
+
+	fixture.projectile_service = load("res://scripts/weapons/projectile_service.gd").new()
+	fixture.projectile_service.name = "ProjectileService"
+	fixture.world.add_child(fixture.projectile_service)
+
+	if with_floor:
+		var floor_body := StaticBody3D.new()
+		floor_body.name = "Floor"
+		floor_body.position = Vector3(0.0, -0.1, 0.0)
+		var floor_shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(120.0, 0.2, 120.0)
+		floor_shape.shape = box
+		floor_body.add_child(floor_shape)
+		fixture.world.add_child(floor_body)
+
+	fixture.combat_service = load("res://scripts/combat/combat_service.gd").new()
+	fixture.combat_service.name = "CombatService"
+	fixture.game_root.add_child(fixture.combat_service)
+
+	fixture.loot_service = load("res://scripts/inventory/loot_service.gd").new()
+	fixture.loot_service.name = "LootService"
+	fixture.game_root.add_child(fixture.loot_service)
+
+	fixture.extraction_service = load("res://scripts/world/extraction_service.gd").new()
+	fixture.extraction_service.name = "ExtractionService"
+	fixture.game_root.add_child(fixture.extraction_service)
+
+	fixture.zone_controller = load("res://scripts/world/zone_controller.gd").new()
+	fixture.zone_controller.name = "ZoneController"
+	fixture.game_root.add_child(fixture.zone_controller)
+
+	tree.root.add_child(fixture.game_root)
+	return fixture
+
+
+func add_wall(wall_position: Vector3, size: Vector3, rotation_euler: Vector3 = Vector3.ZERO) -> StaticBody3D:
+	var wall := StaticBody3D.new()
+	wall.position = wall_position
+	wall.rotation = rotation_euler
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	wall.add_child(shape)
+	world.add_child(wall)
+	return wall
+
+
+func add_target_dummy(dummy_position: Vector3, with_head_hitbox: bool = false, is_bot: bool = false) -> CharacterBody3D:
+	var dummy := CharacterBody3D.new()
+	dummy.position = dummy_position
+	if is_bot:
+		dummy.add_to_group("bots")
+	var body_shape := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.42
+	capsule.height = 1.8
+	body_shape.shape = capsule
+	body_shape.position = Vector3(0.0, 0.9, 0.0)
+	dummy.add_child(body_shape)
+
+	var state: Node = (load("res://scripts/player/player_state.gd") as GDScript).new()
+	state.name = "State"
+	dummy.add_child(state)
+
+	var health: Node = (load("res://scripts/player/health_component.gd") as GDScript).new()
+	health.name = "Health"
+	dummy.add_child(health)
+
+	if with_head_hitbox:
+		var head := Node3D.new()
+		head.name = "Head"
+		head.position = Vector3(0.0, 1.9, 0.0)
+		var hitbox := Area3D.new()
+		hitbox.name = "HeadHitbox"
+		hitbox.add_to_group("head_hitboxes")
+		var head_shape := CollisionShape3D.new()
+		var sphere := SphereShape3D.new()
+		sphere.radius = 0.42
+		head_shape.shape = sphere
+		hitbox.add_child(head_shape)
+		head.add_child(hitbox)
+		dummy.add_child(head)
+
+	world.add_child(dummy)
+	return dummy
+
+
+func dispose() -> void:
+	if is_instance_valid(game_root):
+		if game_root.get_parent() != null:
+			game_root.get_parent().remove_child(game_root)
+		game_root.free()

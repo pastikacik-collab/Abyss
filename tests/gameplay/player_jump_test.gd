@@ -1,12 +1,122 @@
-extends SceneTree
-
-const PLAYER_CONTROLLER := preload("res://scripts/player/player_controller.gd")
+extends "res://tests/test_case.gd"
 
 
-func _initialize() -> void:
-	assert(PLAYER_CONTROLLER.can_start_jump(true, true, true))
-	assert(not PLAYER_CONTROLLER.can_start_jump(false, true, true))
-	assert(not PLAYER_CONTROLLER.can_start_jump(true, false, true))
-	assert(not PLAYER_CONTROLLER.can_start_jump(true, true, false))
-	print("Player jump rules passed.")
-	quit()
+func run_tests() -> Variant:
+	var world_fixture_script: GDScript = load("res://tests/world_fixture.gd")
+	var fixture: RefCounted = world_fixture_script.create(self, true)
+	var player_controller_script: GDScript = load("res://scripts/player/player_controller.gd")
+	var player_state_script: GDScript = load("res://scripts/player/player_state.gd")
+
+	# Truth table for can_start_jump
+	expect(player_controller_script.can_start_jump(true, true, true), "can jump when pressed, grounded, alive")
+	expect(not player_controller_script.can_start_jump(false, true, true), "cannot jump when not pressed")
+	expect(not player_controller_script.can_start_jump(true, false, true), "cannot jump when airborne")
+	expect(not player_controller_script.can_start_jump(true, true, false), "cannot jump when not alive")
+	expect(not player_controller_script.can_start_jump(false, false, false), "cannot jump when all false")
+
+	# Full player node movement, jump, gravity, perspective, and RPC input validation
+	await physics_frame
+
+	fixture.players.spawn_player(0)
+	var player: CharacterBody3D = fixture.players.get_player(0)
+	expect(player != null, "player should spawn inside WorldFixture")
+	player.position = Vector3(0.0, 0.05, 0.0)
+	await physics_frame
+
+	# Settle onto floor
+	for i in range(4):
+		player.simulate_server_movement(0.016)
+	expect(player.is_on_floor(), "player should stand on test floor")
+
+	# Jump while grounded and alive
+	player.jump_queued = true
+	player.simulate_server_movement(0.016)
+	expect(player.velocity.y > 0.0, "jump should impart positive upward velocity")
+	expect(not player.jump_queued, "jump_queued should clear after simulation step")
+
+	# Gravity pulls player down while airborne
+	var vy_before: float = player.velocity.y
+	player.simulate_server_movement(0.1)
+	expect_near(player.velocity.y, vy_before - player.GRAVITY * 0.1, 0.01, "gravity should reduce vertical velocity")
+
+	# Horizontal movement scaled to MOVE_SPEED and clamped to length 1
+	player.move_input = Vector2(3.0, 0.0)
+	player.rotation.y = 0.0
+	player.simulate_server_movement(0.016)
+	expect_near(player.velocity.x, player.MOVE_SPEED, 0.01, "over-unit move_input should clamp to MOVE_SPEED")
+	expect_near(player.velocity.z, 0.0, 0.01, "z velocity should stay 0 for +x input")
+
+	# Incapacitated player cannot move or jump
+	player.state.status = player_state_script.LifeStatus.INCAPACITATED
+	player.move_input = Vector2(1.0, 1.0)
+	player.jump_queued = true
+	player.simulate_server_movement(0.016)
+	expect_near(player.velocity.x, 0.0, 0.001, "incapacitated player should have zero x velocity")
+	expect_near(player.velocity.z, 0.0, 0.001, "incapacitated player should have zero z velocity")
+
+	# submit_input validation (OfflineMultiplayerPeer remote sender id == 0 matches peer_id == 0)
+	player.last_input_received_msec = -1000
+	player.submit_input(1, Vector2(2.0, 0.0), PI * 3.0, deg_to_rad(120.0), true)
+	expect_eq(player.last_received_sequence, 1, "first valid input sequence should be accepted")
+	expect_near(player.server_aim_pitch, player.MAX_AIM_PITCH, 0.001, "excessive pitch should clamp to MAX_AIM_PITCH")
+	expect(player.move_input.length() <= 1.001, "submitted move_input should clamp to unit length")
+	expect(player.jump_queued, "jump_pressed=true should queue jump")
+
+	# Stale sequence ignored
+	player.submit_input(1, Vector2(0.0, 1.0), 0.0, 0.0, false)
+	expect_near(player.server_aim_pitch, player.MAX_AIM_PITCH, 0.001, "duplicate sequence should be ignored")
+
+	# Non-finite input leaves rotation and aim pitch unchanged
+	var prev_yaw: float = player.rotation.y
+	var prev_pitch: float = player.server_aim_pitch
+	player.last_input_received_msec = -1000
+	player.submit_input(2, Vector2.ZERO, NAN, NAN, false)
+	expect(is_finite(player.rotation.y) and is_finite(player.server_aim_pitch), "NaN input should not poison rotation or pitch")
+	expect_near(player.rotation.y, prev_yaw, 0.001, "NaN yaw should preserve previous yaw")
+	expect_near(player.server_aim_pitch, prev_pitch, 0.001, "NaN pitch should preserve previous pitch")
+
+	# Camera perspective toggle
+	expect_near(player.camera.position.z, 0.0, 0.001, "camera should start in first-person at z=0")
+	player.switch_perspective()
+	expect_near(player.camera.position.z, player.camera_offset, 0.001, "switch_perspective should move to third-person")
+	player.switch_perspective()
+	expect_near(player.camera.position.z, 0.0, 0.001, "second switch_perspective should return to z=0")
+
+	# replicate_state ignores server calls
+	player.target_position = Vector3.ZERO
+	player.replicate_state(Vector3(10.0, 0.0, 0.0), 1.0, 0.2, Vector3.ONE)
+	expect_vec3_near(player.target_position, Vector3.ZERO, 0.001, "server should ignore replicate_state")
+
+	# Server _physics_process queued actions (fire, interact, reload) & _input headless guard
+	fixture.players.spawn_player(1)
+	var host_player: CharacterBody3D = fixture.players.get_player(1)
+	fixture.match_director.start_match()
+	fixture.match_director.register_player(1, 0)
+	fixture.extraction_service.register_point("test_exit", host_player.global_position)
+	host_player.fire_queued = true
+	host_player.interact_queued = true
+	host_player.reload_queued = true
+	host_player.state_timer = host_player.STATE_SEND_INTERVAL
+	host_player._physics_process(0.016)
+	expect(not host_player.fire_queued and not host_player.interact_queued and not host_player.reload_queued, "server _physics_process consumes queued actions")
+	expect(fixture.extraction_service.pending.has(1), "server interact_queued initiates extraction")
+	host_player._input(InputEventKey.new())
+
+	# Client-side _physics_process interpolation and replicate_state
+	use_client_peer()
+	host_player.replicate_state(Vector3(4.0, 0.0, 0.0), 0.5, 0.1, Vector3(1.0, 0.0, 0.0))
+	expect_vec3_near(host_player.target_position, Vector3(4.0, 0.0, 0.0), 0.001, "client stores replicated position")
+	host_player.peer_id = 99999 # remote peer path
+	host_player._physics_process(0.05)
+	expect(host_player.global_position.x > 0.0, "client interpolates remote player toward target_position")
+	host_player.peer_id = get_multiplayer().get_unique_id() # local client path
+	host_player.input_timer = host_player.INPUT_SEND_INTERVAL
+	host_player.fire_queued = true
+	host_player.interact_queued = true
+	host_player.reload_queued = true
+	host_player._physics_process(0.016)
+	expect(not host_player.fire_queued and not host_player.interact_queued and not host_player.reload_queued, "client _physics_process dispatches queued inputs")
+	use_server_peer()
+
+	fixture.dispose()
+	return true
