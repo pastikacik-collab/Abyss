@@ -1,0 +1,41 @@
+name: Godot tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godot-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gameplay-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Godot
+        uses: chickensoft-games/setup-godot@v2.4.3
+        with:
+          version: 4.7.0
+          use-dotnet: false
+          include-templates: false
+
+      - name: Import project resources
+        run: godot --headless --path . --editor --quit
+
+      - name: Run gameplay tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test_file in tests/gameplay/*_test.gd; do
+            echo "Running $test_file"
+            godot --headless --path . --script "$test_file"
+          done

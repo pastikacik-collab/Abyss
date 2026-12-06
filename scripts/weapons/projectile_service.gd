@@ -19,7 +19,9 @@ const PROJECTILE_VISUAL_SCENE: PackedScene = preload("res://scenes/weapons/proje
 
 var active_projectiles: Dictionary[int, Dictionary] = {}
 var projectile_visuals: Dictionary[int, Dictionary] = {}
+var predicted_visuals_by_shot: Dictionary[int, int] = {}
 var next_projectile_id := 1
+var next_predicted_visual_id := -1
 var random := RandomNumberGenerator.new()
 
 
@@ -42,7 +44,8 @@ func spawn_projectile(
 	bullet: BulletInstance,
 	origin: Vector3,
 	direction: Vector3,
-	excluded_rids: Array[RID]
+	excluded_rids: Array[RID],
+	client_shot_id: int = 0
 ) -> int:
 	if not can_spawn_projectile() or bullet == null or bullet.definition == null:
 		return -1
@@ -69,7 +72,8 @@ func spawn_projectile(
 		origin,
 		initial_velocity,
 		bullet.definition.gravity_scale,
-		bullet.definition.maximum_range
+		bullet.definition.maximum_range,
+		client_shot_id
 	)
 	if DisplayServer.get_name() != "headless":
 		create_projectile_visual(
@@ -78,7 +82,8 @@ func spawn_projectile(
 			origin,
 			initial_velocity,
 			bullet.definition.gravity_scale,
-			bullet.definition.maximum_range
+			bullet.definition.maximum_range,
+			client_shot_id
 		)
 	return projectile_id
 
@@ -241,7 +246,8 @@ func create_projectile_visual(
 	origin: Vector3,
 	velocity: Vector3,
 	gravity_scale: float,
-	maximum_range: float
+	maximum_range: float,
+	client_shot_id: int = 0
 ) -> void:
 	if projectile_visuals.has(projectile_id):
 		return
@@ -260,8 +266,70 @@ func create_projectile_visual(
 		"maximum_range": maximum_range,
 		"distance_travelled": 0.0,
 		"whizz_played": false,
+		"client_shot_id": client_shot_id,
 		"visual": visual
 	}
+
+
+func create_predicted_projectile_visual(
+	client_shot_id: int,
+	owner_peer_id: int,
+	origin: Vector3,
+	velocity: Vector3,
+	gravity_scale: float,
+	maximum_range: float
+) -> void:
+	if predicted_visuals_by_shot.has(client_shot_id):
+		return
+	var predicted_visual_id := next_predicted_visual_id
+	next_predicted_visual_id -= 1
+	create_projectile_visual(
+		predicted_visual_id,
+		owner_peer_id,
+		origin,
+		velocity,
+		gravity_scale,
+		maximum_range,
+		client_shot_id
+	)
+	if projectile_visuals.has(predicted_visual_id):
+		predicted_visuals_by_shot[client_shot_id] = predicted_visual_id
+
+
+func confirm_predicted_projectile_visual(
+	client_shot_id: int,
+	projectile_id: int,
+	owner_peer_id: int,
+	velocity: Vector3,
+	gravity_scale: float,
+	maximum_range: float
+) -> bool:
+	if not predicted_visuals_by_shot.has(client_shot_id):
+		return false
+	var predicted_visual_id: int = predicted_visuals_by_shot[client_shot_id]
+	predicted_visuals_by_shot.erase(client_shot_id)
+	if not projectile_visuals.has(predicted_visual_id):
+		return false
+	var visual_state: Dictionary = projectile_visuals[predicted_visual_id]
+	projectile_visuals.erase(predicted_visual_id)
+	visual_state.owner_peer_id = owner_peer_id
+	visual_state.velocity = velocity
+	visual_state.gravity_scale = gravity_scale
+	visual_state.maximum_range = maximum_range
+	visual_state.client_shot_id = 0
+	projectile_visuals[projectile_id] = visual_state
+	var visual: Node3D = visual_state.visual
+	if velocity.length_squared() > 0.0001:
+		visual.look_at(visual.global_position + velocity.normalized(), Vector3.UP)
+	return true
+
+
+func reject_predicted_projectile_visual(client_shot_id: int) -> void:
+	if not predicted_visuals_by_shot.has(client_shot_id):
+		return
+	var predicted_visual_id: int = predicted_visuals_by_shot[client_shot_id]
+	predicted_visuals_by_shot.erase(client_shot_id)
+	remove_projectile_visual(predicted_visual_id)
 
 
 func update_projectile_visual_ricochet(projectile_id: int, ricochet_position: Vector3, velocity: Vector3) -> void:
@@ -287,6 +355,9 @@ func remove_projectile_visual(projectile_id: int) -> void:
 	if not projectile_visuals.has(projectile_id):
 		return
 	var visual_state: Dictionary = projectile_visuals[projectile_id]
+	var client_shot_id := int(visual_state.get("client_shot_id", 0))
+	if client_shot_id > 0:
+		predicted_visuals_by_shot.erase(client_shot_id)
 	var visual: Node3D = visual_state.visual
 	if is_instance_valid(visual):
 		visual.queue_free()
@@ -312,10 +383,37 @@ func projectile_fired(
 	origin: Vector3,
 	velocity: Vector3,
 	gravity_scale: float,
-	maximum_range: float
+	maximum_range: float,
+	client_shot_id: int
 ) -> void:
 	if not multiplayer.is_server():
-		create_projectile_visual(projectile_id, owner_peer_id, origin, velocity, gravity_scale, maximum_range)
+		if (
+			owner_peer_id == multiplayer.get_unique_id()
+			and client_shot_id > 0
+			and confirm_predicted_projectile_visual(
+				client_shot_id,
+				projectile_id,
+				owner_peer_id,
+				velocity,
+				gravity_scale,
+				maximum_range
+			)
+		):
+			return
+		create_projectile_visual(
+			projectile_id,
+			owner_peer_id,
+			origin,
+			velocity,
+			gravity_scale,
+			maximum_range
+		)
+
+
+@rpc("authority", "call_remote", "reliable")
+func reject_client_shot(client_shot_id: int) -> void:
+	if not multiplayer.is_server():
+		reject_predicted_projectile_visual(client_shot_id)
 
 
 @rpc("authority", "call_remote", "reliable")

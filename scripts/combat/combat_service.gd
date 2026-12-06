@@ -3,6 +3,8 @@ extends Node
 ## Resolves hits on the server; clients can request a shot but cannot report hits.
 
 const MAX_CLIENT_MUZZLE_OFFSET := 1.5
+const MIN_AIM_PITCH := deg_to_rad(-75.0)
+const MAX_AIM_PITCH := deg_to_rad(75.0)
 
 @onready var players: PlayerRegistry = get_node("../World/Players")
 @onready var match_director: MatchDirector = get_node("../MatchDirector")
@@ -16,10 +18,29 @@ func fire_for_peer(peer_id: int) -> bool:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func request_fire(client_muzzle_position: Vector3) -> void:
+func request_fire(
+	client_shot_id: int,
+	client_muzzle_position: Vector3,
+	client_yaw: float,
+	client_pitch: float
+) -> void:
 	if not multiplayer.is_server():
 		return
-	resolve_fire(multiplayer.get_remote_sender_id(), client_muzzle_position, true)
+	var peer_id := multiplayer.get_remote_sender_id()
+	var shooter := players.get_player(peer_id)
+	if (
+		shooter == null
+		or not is_finite(client_yaw)
+		or not is_finite(client_pitch)
+		or client_shot_id <= 0
+	):
+		projectile_service.reject_client_shot.rpc_id(peer_id, client_shot_id)
+		return
+	shooter.rotation.y = wrapf(client_yaw, -PI, PI)
+	shooter.set("server_aim_pitch", clampf(client_pitch, MIN_AIM_PITCH, MAX_AIM_PITCH))
+	(shooter.get_node("Head") as Node3D).rotation.x = float(shooter.get("server_aim_pitch"))
+	if not resolve_fire(peer_id, client_muzzle_position, true, client_shot_id):
+		projectile_service.reject_client_shot.rpc_id(peer_id, client_shot_id)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -36,7 +57,8 @@ func request_reload() -> void:
 func resolve_fire(
 	peer_id: int,
 	client_muzzle_position: Vector3 = Vector3.ZERO,
-	use_client_muzzle_position: bool = false
+	use_client_muzzle_position: bool = false,
+	client_shot_id: int = 0
 ) -> bool:
 	var shooter := players.get_player(peer_id)
 	if shooter == null:
@@ -69,7 +91,8 @@ func resolve_fire(
 		bullet,
 		muzzle_position,
 		aim_direction,
-		excluded_rids
+		excluded_rids,
+		client_shot_id
 	) >= 0
 
 

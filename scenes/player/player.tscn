@@ -87,7 +87,7 @@ collision_mask = 0
 shape = SubResource("SphereShape3D_head_hitbox")
 
 [node name="CameraHolder" type="Node3D" parent="Head" unique_id=982614748]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.19999993, -0.1487773)
 
 [node name="Camera3D" type="Camera3D" parent="Head/CameraHolder" unique_id=1563387230]
 current = true

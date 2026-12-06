@@ -6,7 +6,6 @@ const GRAVITY := 24.0
 const INPUT_SEND_INTERVAL := 1.0 / 30.0
 const STATE_SEND_INTERVAL := 1.0 / 20.0
 const MOUSE_SENSITIVITY := 0.002
-const MAX_TURN_RATE := 720.0
 const MIN_AIM_PITCH := deg_to_rad(-75.0)
 const MAX_AIM_PITCH := deg_to_rad(75.0)
 const JUMP_VELOCITY := 8.0
@@ -23,6 +22,7 @@ const JUMP_VELOCITY := 8.0
 @onready var arm_visual2: MeshInstance3D = $Head/arm2
 @onready var camera: Camera3D = $Head/CameraHolder/Camera3D
 @onready var weapon_muzzle: Node3D = $Head/Weapon/muzzle
+@onready var projectile_service: ProjectileService = get_node("/root/GameRoot/World/ProjectileService")
 @onready var state: PlayerState = $State
 @onready var combat_service: CombatService = get_node("/root/GameRoot/CombatService")
 @onready var extraction_service: ExtractionService = get_node("/root/GameRoot/ExtractionService")
@@ -38,6 +38,7 @@ var jump_queued := false
 var fire_queued := false
 var interact_queued := false
 var reload_queued := false
+var next_client_shot_id := 1
 var target_position := Vector3.ZERO
 var target_yaw := 0.0
 var target_pitch := 0.0
@@ -112,6 +113,9 @@ func _physics_process(delta: float) -> void:
 			replicate_state.rpc(global_position, rotation.y, server_aim_pitch, velocity)
 	else:
 		if peer_id == multiplayer.get_unique_id():
+			if fire_queued:
+				request_local_fire()
+				fire_queued = false
 			read_and_send_client_input(delta)
 		global_position = global_position.lerp(target_position, minf(delta * 14.0, 1.0))
 		if peer_id != multiplayer.get_unique_id():
@@ -123,6 +127,30 @@ func read_local_movement() -> Vector2:
 	return Input.get_vector("move_left", "move_right", "move_forward", "move_back").limit_length(1.0)
 
 
+func request_local_fire() -> void:
+	var client_shot_id := next_client_shot_id
+	next_client_shot_id += 1
+	var muzzle_position := weapon_muzzle.global_position
+	var client_yaw := rotation.y
+	var client_pitch := head.rotation.x
+	var bullet_definition: BulletDefinition
+	if weapon_controller.definition != null:
+		bullet_definition = weapon_controller.definition.bullet
+	if bullet_definition != null:
+		var local_direction := Vector3(0.0, sin(client_pitch), -cos(client_pitch))
+		var aim_direction: Vector3 = global_transform.basis * local_direction
+		var initial_velocity := aim_direction.normalized() * bullet_definition.muzzle_velocity
+		projectile_service.create_predicted_projectile_visual(
+			client_shot_id,
+			peer_id,
+			muzzle_position,
+			initial_velocity,
+			bullet_definition.gravity_scale,
+			bullet_definition.maximum_range
+		)
+	combat_service.request_fire.rpc_id(1, client_shot_id, muzzle_position, client_yaw, client_pitch)
+
+
 func read_and_send_client_input(delta: float) -> void:
 	input_timer += delta
 	if input_timer < INPUT_SEND_INTERVAL:
@@ -132,9 +160,6 @@ func read_and_send_client_input(delta: float) -> void:
 	var input_vector := read_local_movement()
 	submit_input.rpc_id(1, input_sequence, input_vector, rotation.y, head.rotation.x, jump_queued)
 	jump_queued = false
-	if fire_queued:
-		combat_service.request_fire.rpc_id(1, weapon_muzzle.global_position)
-		fire_queued = false
 	if interact_queued:
 		extraction_service.request_extraction.rpc_id(1, "test_exit")
 		interact_queued = false
@@ -185,19 +210,8 @@ func submit_input(
 	last_received_sequence = sequence
 	if not is_finite(client_yaw) or not is_finite(client_pitch):
 		return
-	var elapsed_seconds := maxf(float(now - last_input_received_msec) / 1000.0, INPUT_SEND_INTERVAL)
-	var yaw_delta := wrapf(client_yaw - rotation.y + PI, 0.0, TAU) - PI
-	rotation.y += clampf(yaw_delta, -deg_to_rad(MAX_TURN_RATE) * elapsed_seconds, deg_to_rad(MAX_TURN_RATE) * elapsed_seconds)
-	var pitch_delta := client_pitch - server_aim_pitch
-	server_aim_pitch = clampf(
-		server_aim_pitch + clampf(
-			pitch_delta,
-			-deg_to_rad(MAX_TURN_RATE) * elapsed_seconds,
-			deg_to_rad(MAX_TURN_RATE) * elapsed_seconds
-		),
-		MIN_AIM_PITCH,
-		MAX_AIM_PITCH
-	)
+	rotation.y = wrapf(client_yaw, -PI, PI)
+	server_aim_pitch = clampf(client_pitch, MIN_AIM_PITCH, MAX_AIM_PITCH)
 	head.rotation.x = server_aim_pitch
 	last_input_received_msec = now
 	if is_finite(input_vector.x) and is_finite(input_vector.y):
