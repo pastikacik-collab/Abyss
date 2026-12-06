@@ -53,7 +53,8 @@ func request_reload() -> void:
 	if player == null:
 		return
 	var weapon := player.get_node("Head/Weapon") as WeaponController
-	weapon.reload()
+	if weapon.reload():
+		weapon.broadcast_reload_sound(multiplayer.get_remote_sender_id())
 	sync_weapon_ammo(multiplayer.get_remote_sender_id(), weapon)
 
 
@@ -106,14 +107,18 @@ func resolve_fire(
 	var aim_direction: Vector3 = shooter.global_transform.basis * local_direction
 	var shooter_head_hitbox := shooter.get_node("Head/HeadHitbox") as Area3D
 	var excluded_rids: Array[RID] = [shooter.get_rid(), shooter_head_hitbox.get_rid()]
-	return projectile_service.spawn_projectile(
+	var projectile_id := projectile_service.spawn_projectile(
 		peer_id,
 		bullet,
 		muzzle_position,
 		aim_direction,
 		excluded_rids,
 		client_shot_id
-	) >= 0
+	)
+	if projectile_id < 0:
+		return false
+	weapon.broadcast_shot_sound(peer_id)
+	return true
 
 
 func apply_projectile_hit(collider: Object, bullet: BulletInstance, damage_scale: float) -> bool:

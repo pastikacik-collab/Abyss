@@ -15,6 +15,9 @@ var client_magazine_rounds := 0
 var client_reserve_magazines: Array[int] = []
 var last_client_fire_time_msec := -1
 
+@onready var shot_audio: AudioStreamPlayer3D = get_node_or_null("ShotAudio") as AudioStreamPlayer3D
+@onready var reload_audio: AudioStreamPlayer3D = get_node_or_null("ReloadAudio") as AudioStreamPlayer3D
+
 
 func initialize_starter_loadout() -> bool:
 	if not multiplayer.is_server() or loadout_initialized or definition == null or definition.bullet == null:
@@ -42,6 +45,10 @@ func fire(now_msec: int = -1) -> BulletInstance:
 	return fired_round
 
 
+func is_automatic() -> bool:
+	return definition != null and definition.fire_mode == WeaponDefinition.FireMode.AUTOMATIC
+
+
 func reload() -> bool:
 	if not multiplayer.is_server() or not loadout_initialized or reserve_magazines.is_empty():
 		return false
@@ -52,6 +59,46 @@ func reload() -> bool:
 	if chambered_round == null:
 		chambered_round = loaded_magazine.take_round()
 	return true
+
+
+func play_predicted_shot_sound() -> void:
+	play_local_shot_sound()
+
+
+func broadcast_shot_sound(owner_peer_id: int) -> void:
+	play_local_shot_sound()
+	play_shot_sound_for_peers.rpc(owner_peer_id)
+
+
+@rpc("authority", "call_remote", "unreliable")
+func play_shot_sound_for_peers(owner_peer_id: int) -> void:
+	if owner_peer_id != multiplayer.get_unique_id():
+		play_local_shot_sound()
+
+
+func play_predicted_reload_sound() -> void:
+	play_local_reload_sound()
+
+
+func broadcast_reload_sound(owner_peer_id: int) -> void:
+	play_local_reload_sound()
+	play_reload_sound_for_peers.rpc(owner_peer_id)
+
+
+@rpc("authority", "call_remote", "unreliable")
+func play_reload_sound_for_peers(owner_peer_id: int) -> void:
+	if owner_peer_id != multiplayer.get_unique_id():
+		play_local_reload_sound()
+
+
+func play_local_shot_sound() -> void:
+	if is_instance_valid(shot_audio) and DisplayServer.get_name() != "headless" and shot_audio.stream != null:
+		shot_audio.play()
+
+
+func play_local_reload_sound() -> void:
+	if is_instance_valid(reload_audio) and DisplayServer.get_name() != "headless" and reload_audio.stream != null:
+		reload_audio.play()
 
 
 func get_ammo_snapshot() -> Dictionary:

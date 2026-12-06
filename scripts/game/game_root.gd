@@ -104,4 +104,4 @@ func on_connected_to_server() -> void:
 
 func update_status(message: String) -> void:
 	if is_instance_valid(status_label):
-		status_label.text = "%s\nWASD move | Space jump | Mouse look | Left click fire | R reload | E extract" % message
+		status_label.text = "%s\nWASD move | Shift sprint | Space jump | Mouse look | Left click fire | R reload | E extract" % message

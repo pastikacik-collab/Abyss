@@ -1,11 +1,9 @@
-[gd_resource type="Resource" script_class="WeaponDefinition" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3 uid="uid://dqgowb513obbt"]
 
-[ext_resource type="Script" path="res://scripts/weapons/weapon_definition.gd" id="1_script"]
-[ext_resource type="Resource" path="res://resources/weapons/test_bullet.tres" id="2_bullet"]
+[ext_resource type="Script" uid="uid://21j6d8xqsm7v" path="res://scripts/weapons/weapon_definition.gd" id="1_script"]
+[ext_resource type="Resource" uid="uid://cx3ihgkepxao6" path="res://resources/weapons/test_bullet.tres" id="2_bullet"]
 
 [resource]
 script = ExtResource("1_script")
-fire_rate_rpm = 600.0
-magazine_capacity = 30
-starting_reserve_magazines = 2
+fire_mode = 1
 bullet = ExtResource("2_bullet")

@@ -2,10 +2,11 @@ extends CharacterBody3D
 ## Server-simulated player. Clients send bounded input and interpolate server state.
 
 const MOVE_SPEED := 6.0
+const SPRINT_SPEED := 9.0
 const GRAVITY := 24.0
 const INPUT_SEND_INTERVAL := 1.0 / 30.0
 const STATE_SEND_INTERVAL := 1.0 / 20.0
-const MOUSE_SENSITIVITY := 0.002
+const MOUSE_SENSITIVITY := 0.001
 const MIN_AIM_PITCH := deg_to_rad(-75.0)
 const MAX_AIM_PITCH := deg_to_rad(75.0)
 const JUMP_VELOCITY := 8.0
@@ -15,11 +16,11 @@ const JUMP_VELOCITY := 8.0
 @export var player_color := Color.WHITE
 @export var camera_offset := 4.5
 
-@onready var visual: MeshInstance3D = $CapsuleVisual
+@onready var visual: MeshInstance3D = $Torso/Armature/Skeleton3D/Cube
 @onready var head: Node3D = $Head
 @onready var head_visual: MeshInstance3D = $Head/HeadVisual
-@onready var arm_visual: MeshInstance3D = $Head/arm
-@onready var arm_visual2: MeshInstance3D = $Head/arm2
+@onready var arm_visual: MeshInstance3D = $Head/HeadVisual/left_hand
+@onready var arm_visual2: MeshInstance3D = $Head/HeadVisual/right_hand
 @onready var camera: Camera3D = $Head/CameraHolder/Camera3D
 @onready var weapon_muzzle: Node3D = $Head/Weapon/muzzle
 @onready var projectile_service: ProjectileService = get_node("/root/GameRoot/World/ProjectileService")
@@ -27,8 +28,10 @@ const JUMP_VELOCITY := 8.0
 @onready var combat_service: CombatService = get_node("/root/GameRoot/CombatService")
 @onready var extraction_service: ExtractionService = get_node("/root/GameRoot/ExtractionService")
 @onready var weapon_controller: WeaponController = $Head/Weapon
+@onready var footsteps: AudioStreamPlayer3D = $Footsteps
 
 var move_input := Vector2.ZERO
+var sprint_input := false
 var input_sequence := 0
 var last_received_sequence := -1
 var last_input_received_msec := 0
@@ -40,6 +43,7 @@ var interact_queued := false
 var reload_queued := false
 var next_client_shot_id := 1
 var input_disabled := false
+var server_is_on_floor: bool = true
 var target_position := Vector3.ZERO
 var target_yaw := 0.0
 var target_pitch := 0.0
@@ -90,8 +94,14 @@ func _physics_process(delta: float) -> void:
 	if peer_id == multiplayer.get_unique_id():
 		if Input.is_action_just_pressed("jump"):
 			jump_queued = true
-		if Input.is_action_just_pressed("fire"):
+		if weapon_controller.is_automatic():
+			if multiplayer.is_server():
+				fire_queued = Input.is_action_pressed("fire")
+			elif Input.is_action_pressed("fire") and weapon_controller.can_client_fire():
+				fire_queued = true
+		elif Input.is_action_just_pressed("fire"):
 			fire_queued = true
+		sprint_input = Input.is_action_pressed("sprint")
 		if Input.is_action_just_pressed("interact"):
 			interact_queued = true
 		if Input.is_action_just_pressed("reload"):
@@ -104,18 +114,20 @@ func _physics_process(delta: float) -> void:
 			server_aim_pitch = head.rotation.x
 			if fire_queued:
 				combat_service.fire_for_peer(peer_id)
-				fire_queued = false
+				if not weapon_controller.is_automatic():
+					fire_queued = false
 			if interact_queued:
 				extraction_service.request_for_peer(peer_id, "test_exit")
 				interact_queued = false
 			if reload_queued:
-				weapon_controller.reload()
+				if weapon_controller.reload():
+					weapon_controller.broadcast_reload_sound(peer_id)
 				reload_queued = false
 		simulate_server_movement(delta)
 		state_timer += delta
 		if state_timer >= STATE_SEND_INTERVAL:
 			state_timer = 0.0
-			replicate_state.rpc(global_position, rotation.y, server_aim_pitch, velocity)
+			replicate_state.rpc(global_position, rotation.y, server_aim_pitch, velocity, is_on_floor())
 	else:
 		if peer_id == multiplayer.get_unique_id():
 			if fire_queued:
@@ -126,6 +138,19 @@ func _physics_process(delta: float) -> void:
 		if peer_id != multiplayer.get_unique_id():
 			rotation.y = lerp_angle(rotation.y, target_yaw, minf(delta * 14.0, 1.0))
 			head.rotation.x = lerp_angle(head.rotation.x, target_pitch, minf(delta * 14.0, 1.0))
+	update_footsteps()
+
+
+func update_footsteps() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var moving := Vector2(velocity.x, velocity.z).length() > 0.2
+	var grounded: bool = is_on_floor() if multiplayer.is_server() else server_is_on_floor
+	var should_play := moving and grounded and state.status == PlayerState.LifeStatus.ALIVE
+	if should_play and not footsteps.playing:
+		footsteps.play()
+	elif not should_play and footsteps.playing:
+		footsteps.stop()
 
 
 func read_local_movement() -> Vector2:
@@ -142,6 +167,7 @@ func request_local_fire() -> void:
 	var client_pitch := head.rotation.x
 	var bullet_definition := weapon_controller.definition.bullet
 	if bullet_definition != null:
+		weapon_controller.play_predicted_shot_sound()
 		var local_direction := Vector3(0.0, sin(client_pitch), -cos(client_pitch))
 		var aim_direction: Vector3 = global_transform.basis * local_direction
 		var initial_velocity := aim_direction.normalized() * bullet_definition.muzzle_velocity
@@ -169,13 +195,22 @@ func read_and_send_client_input(delta: float) -> void:
 	input_timer = 0.0
 	input_sequence += 1
 	var input_vector := read_local_movement()
-	submit_input.rpc_id(1, input_sequence, input_vector, rotation.y, head.rotation.x, jump_queued)
+	submit_input.rpc_id(
+		1,
+		input_sequence,
+		input_vector,
+		rotation.y,
+		head.rotation.x,
+		jump_queued,
+		Input.is_action_pressed("sprint")
+	)
 	jump_queued = false
 	if interact_queued:
 		extraction_service.request_extraction.rpc_id(1, "test_exit")
 		interact_queued = false
 	if reload_queued:
-		weapon_controller.predict_client_reload()
+		if weapon_controller.predict_client_reload():
+			weapon_controller.play_predicted_reload_sound()
 		combat_service.request_reload.rpc_id(1)
 		reload_queued = false
 
@@ -184,6 +219,7 @@ func simulate_server_movement(delta: float) -> void:
 	var is_alive := state.status == PlayerState.LifeStatus.ALIVE
 	if not is_alive:
 		move_input = Vector2.ZERO
+		sprint_input = false
 	if jump_queued:
 		if can_start_jump(true, is_on_floor(), is_alive):
 			velocity.y = JUMP_VELOCITY
@@ -191,8 +227,9 @@ func simulate_server_movement(delta: float) -> void:
 	var direction := global_transform.basis * Vector3(move_input.x, 0.0, move_input.y)
 	direction.y = 0.0
 	direction = direction.limit_length(1.0)
-	velocity.x = direction.x * MOVE_SPEED
-	velocity.z = direction.z * MOVE_SPEED
+	var movement_speed := SPRINT_SPEED if sprint_input else MOVE_SPEED
+	velocity.x = direction.x * movement_speed
+	velocity.z = direction.z * movement_speed
 	if is_on_floor() and velocity.y <= 0.0:
 		velocity.y = 0.0
 	else:
@@ -210,7 +247,8 @@ func submit_input(
 	input_vector: Vector2,
 	client_yaw: float,
 	client_pitch: float,
-	jump_pressed: bool
+	jump_pressed: bool,
+	sprint_pressed: bool = false
 ) -> void:
 	if (
 		not multiplayer.is_server()
@@ -232,18 +270,26 @@ func submit_input(
 	last_input_received_msec = now
 	if is_finite(input_vector.x) and is_finite(input_vector.y):
 		move_input = input_vector.limit_length(1.0)
+	sprint_input = sprint_pressed
 	if jump_pressed:
 		jump_queued = true
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
-func replicate_state(server_position: Vector3, server_yaw: float, server_pitch: float, server_velocity: Vector3) -> void:
+func replicate_state(
+	server_position: Vector3,
+	server_yaw: float,
+	server_pitch: float,
+	server_velocity: Vector3,
+	server_grounded: bool = true
+) -> void:
 	if multiplayer.is_server():
 		return
 	target_position = server_position
 	target_yaw = server_yaw
 	target_pitch = server_pitch
 	velocity = server_velocity
+	server_is_on_floor = server_grounded
 
 func switch_perspective() -> void:
 	if camera.position.z == 0.0:
