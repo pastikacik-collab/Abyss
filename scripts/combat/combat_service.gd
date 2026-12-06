@@ -114,5 +114,5 @@ func apply_projectile_hit(collider: Object, bullet: BulletInstance, damage_scale
 			get_node("../World/Bots").remove_bot(int(target.get("bot_id")))
 		else:
 			match_director.eliminate_player(target_state.peer_id)
-			players.remove_player(target_state.peer_id)
+			players.eliminate_player(target_state.peer_id)
 	return true

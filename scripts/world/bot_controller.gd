@@ -48,8 +48,8 @@ func _physics_process(delta: float) -> void:
 				(target.get_node("Health") as HealthComponent).apply_damage(10.0)
 				var state := target.get_node("State") as PlayerState
 				if state.status == PlayerState.LifeStatus.ELIMINATED:
-					players.remove_player(state.peer_id)
 					match_director.eliminate_player(state.peer_id)
+					players.eliminate_player(state.peer_id)
 		else:
 			attack_timer = 0.0
 			var direction := offset.normalized()

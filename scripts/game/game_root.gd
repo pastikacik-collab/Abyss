@@ -5,6 +5,7 @@ extends Node3D
 @onready var match_director: MatchDirector = $MatchDirector
 @onready var status_label: Label = $HUD/Status
 @onready var connection_screen: CanvasLayer = $ConnectionScreen
+@onready var elimination_screen: CanvasLayer = $EliminationScreen
 
 
 func _ready() -> void:
@@ -63,6 +64,19 @@ func add_server_player(peer_id: int) -> void:
 	if players.spawn_player(peer_id):
 		var player := players.get_player(peer_id)
 		match_director.register_player(peer_id, int(player.get("team_id")))
+
+
+func notify_player_eliminated(peer_id: int) -> void:
+	if peer_id == multiplayer.get_unique_id():
+		show_elimination_screen()
+	else:
+		show_elimination_screen.rpc_id(peer_id)
+
+
+@rpc("authority", "call_remote", "reliable")
+func show_elimination_screen() -> void:
+	elimination_screen.visible = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func on_peer_connected(peer_id: int) -> void:

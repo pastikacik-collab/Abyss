@@ -47,4 +47,4 @@ func _process(delta: float) -> void:
 			var state := player.get_node("State") as PlayerState
 			if state.status == PlayerState.LifeStatus.ELIMINATED:
 				match_director.eliminate_player(state.peer_id)
-				players.remove_player(state.peer_id)
+				players.eliminate_player(state.peer_id)

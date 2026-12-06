@@ -13,6 +13,7 @@
 [ext_resource type="Script" uid="uid://dnemfj8nsxej6" path="res://scripts/world/bot_director.gd" id="8_bots"]
 [ext_resource type="PackedScene" uid="uid://tce2o1eriu0g" path="res://assets/nature/Models/GLB/pine_tree_n_3_2.glb" id="8_xi4na"]
 [ext_resource type="PackedScene" path="res://scenes/ui/connection_screen.tscn" id="9_connection"]
+[ext_resource type="PackedScene" path="res://scenes/ui/elimination_screen.tscn" id="36_elimination_screen"]
 [ext_resource type="PackedScene" uid="uid://cvl1ll3mka8kt" path="res://assets/nature/Models/GLB/tree_5.glb" id="9_twq2i"]
 [ext_resource type="PackedScene" uid="uid://e1dxl2tlv6en" path="res://assets/nature/Models/GLB/tree_7.glb" id="10_cm22q"]
 [ext_resource type="Script" uid="uid://iwb16uv6qoym" path="res://scripts/weapons/projectile_service.gd" id="10_projectiles"]
@@ -310,6 +311,8 @@ offset_bottom = 104.0
 text = "Starting network session…"
 
 [node name="ConnectionScreen" parent="." unique_id=1838743462 instance=ExtResource("9_connection")]
+
+[node name="EliminationScreen" parent="." instance=ExtResource("36_elimination_screen")]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1475552958]
 environment = SubResource("Environment_ifeun")

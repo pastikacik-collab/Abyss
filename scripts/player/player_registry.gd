@@ -46,6 +46,19 @@ func remove_player(peer_id: int) -> void:
 		player.queue_free()
 
 
+func eliminate_player(peer_id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var player: CharacterBody3D = players_by_peer.get(peer_id)
+	if not is_instance_valid(player):
+		return
+	var game_root := get_node_or_null("/root/GameRoot") as Node
+	if game_root != null:
+		game_root.call("notify_player_eliminated", peer_id)
+	players_by_peer.erase(peer_id)
+	player.queue_free()
+
+
 func get_player(peer_id: int) -> CharacterBody3D:
 	return players_by_peer.get(peer_id)
 
