@@ -5,11 +5,36 @@
 [ext_resource type="Script" uid="uid://dpcbtqbg0sl1u" path="res://scripts/player/player_registry.gd" id="3_players"]
 [ext_resource type="Script" uid="uid://ckroe5ldfespc" path="res://scripts/combat/combat_service.gd" id="4_combat"]
 [ext_resource type="Script" uid="uid://cbng3cj5oq6f4" path="res://scripts/inventory/loot_service.gd" id="5_loot"]
+[ext_resource type="Texture2D" uid="uid://d1yfuolhoq42u" path="res://assets/textures/Color Maps/grass_1.png" id="6_c2lvh"]
 [ext_resource type="Script" uid="uid://ddyj0g8ucelog" path="res://scripts/world/extraction_service.gd" id="6_extract"]
+[ext_resource type="Texture2D" uid="uid://dq71cd2dsqt2x" path="res://assets/textures/Normal Maps/grass_1_normal.png" id="6_floor_normal"]
+[ext_resource type="PackedScene" uid="uid://ci2uxsvf5furc" path="res://assets/nature/Models/GLB/pine_tree_n_2_3.glb" id="7_a6cr8"]
 [ext_resource type="Script" uid="uid://dtulg54pgurt7" path="res://scripts/world/zone_controller.gd" id="7_zone"]
 [ext_resource type="Script" uid="uid://dnemfj8nsxej6" path="res://scripts/world/bot_director.gd" id="8_bots"]
+[ext_resource type="PackedScene" uid="uid://tce2o1eriu0g" path="res://assets/nature/Models/GLB/pine_tree_n_3_2.glb" id="8_xi4na"]
 [ext_resource type="PackedScene" path="res://scenes/ui/connection_screen.tscn" id="9_connection"]
+[ext_resource type="PackedScene" uid="uid://cvl1ll3mka8kt" path="res://assets/nature/Models/GLB/tree_5.glb" id="9_twq2i"]
+[ext_resource type="PackedScene" uid="uid://e1dxl2tlv6en" path="res://assets/nature/Models/GLB/tree_7.glb" id="10_cm22q"]
 [ext_resource type="Script" uid="uid://iwb16uv6qoym" path="res://scripts/weapons/projectile_service.gd" id="10_projectiles"]
+[ext_resource type="PackedScene" uid="uid://drig2anwxt4gk" path="res://assets/nature/Models/GLB/tree_6.glb" id="11_d0whc"]
+[ext_resource type="PackedScene" uid="uid://dm7l0p4pk2ux8" path="res://assets/nature/Models/GLB/tree_9.glb" id="12_ihw70"]
+[ext_resource type="PackedScene" uid="uid://bf20foktigv0i" path="res://assets/nature/Models/GLB/tree_log_1.glb" id="13_f7kbw"]
+[ext_resource type="PackedScene" uid="uid://crdgyw0a5l51x" path="res://assets/nature/Models/GLB/stone_2.glb" id="14_ehhtj"]
+[ext_resource type="PackedScene" uid="uid://bppk8anf5w5cv" path="res://assets/nature/Models/GLB/stone_1.glb" id="15_gntp6"]
+[ext_resource type="PackedScene" uid="uid://bsqbmsalukel4" path="res://assets/nature/Models/GLB/pine_tree_n_3.glb" id="16_kdqbs"]
+[ext_resource type="PackedScene" uid="uid://c2teqmoc2tvkj" path="res://assets/nature/Models/GLB/grass_2.glb" id="17_onw00"]
+[ext_resource type="PackedScene" uid="uid://cepk6fc8pbkde" path="res://assets/nature/Models/GLB/grass_3.glb" id="18_mpe48"]
+[ext_resource type="PackedScene" uid="uid://cblobddb67grm" path="res://assets/nature/Models/GLB/fern_1.glb" id="19_jhgyd"]
+[ext_resource type="PackedScene" uid="uid://durrtwhm44wt7" path="res://assets/nature/Models/GLB/fern_2.glb" id="20_q6bgw"]
+[ext_resource type="PackedScene" uid="uid://dlp0p38vyvs75" path="res://assets/nature/Models/GLB/fern_3.glb" id="21_5rqx6"]
+[ext_resource type="PackedScene" uid="uid://c326pi1n45k5x" path="res://assets/nature/Models/GLB/mushroom_n_1.glb" id="22_d7u7w"]
+[ext_resource type="PackedScene" uid="uid://dcrx2uhe2mk46" path="res://assets/nature/Models/GLB/mushroom_n_1_1.glb" id="23_vjy5q"]
+[ext_resource type="PackedScene" uid="uid://dywamk5n7bcl3" path="res://assets/nature/Models/GLB/mushroom_n_1_2.glb" id="24_ctngu"]
+[ext_resource type="PackedScene" uid="uid://d4mbfd3uruqr6" path="res://assets/nature/Models/GLB/mushroom_n_2.glb" id="25_5inbw"]
+[ext_resource type="PackedScene" uid="uid://cke5begt2ru31" path="res://assets/nature/Models/GLB/mushroom_n_3.glb" id="26_voyyl"]
+[ext_resource type="PackedScene" uid="uid://bndjl2uu3x2r6" path="res://assets/nature/Models/GLB/mushroom_n_4.glb" id="27_mp7mb"]
+[ext_resource type="PackedScene" uid="uid://ddprcog7ak6p1" path="res://assets/nature/Models/GLB/pine_tree_n_1.glb" id="28_cxbx5"]
+[ext_resource type="Texture2D" uid="uid://dpm2m0yoiv0et" path="res://assets/Brutal Skyboxes/Textures/Skyboxes/skybox_emx_13.png" id="35_cm22q"]
 
 [sub_resource type="StandardMaterial3D" id="Material_exit"]
 albedo_color = Color(0.1, 0.8, 0.6, 1)
@@ -21,11 +46,30 @@ top_radius = 2.7
 bottom_radius = 2.7
 height = 0.15
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
-size = Vector3(80, 0.2, 80)
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_i88f8"]
+albedo_texture = ExtResource("6_c2lvh")
+metallic_specular = 0.17
+roughness = 0.6
+roughness_texture = ExtResource("6_floor_normal")
+normal_enabled = true
+normal_texture = ExtResource("6_floor_normal")
+uv1_scale = Vector3(400, 300, 400)
 
 [sub_resource type="BoxMesh" id="BoxMesh_floor"]
 size = Vector3(80, 0.2, 80)
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_cm22q"]
+points = PackedVector3Array(-40, -0.1, -40, -40, 0.1, -40, 40, -0.1, -40, -40, -0.1, 40, -40, 0.1, 40, 40, 0.1, -40, 40, -0.1, 40, 40, 0.1, 40)
+
+[sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_ifeun"]
+panorama = ExtResource("35_cm22q")
+
+[sub_resource type="Sky" id="Sky_1x3kl"]
+sky_material = SubResource("PanoramaSkyMaterial_ifeun")
+
+[sub_resource type="Environment" id="Environment_ifeun"]
+background_mode = 2
+sky = SubResource("Sky_1x3kl")
 
 [node name="GameRoot" type="Node3D" unique_id=2021324390]
 script = ExtResource("1_root")
@@ -62,11 +106,181 @@ mesh = SubResource("CylinderMesh_exit")
 [node name="Floor" type="StaticBody3D" parent="World" unique_id=149280872]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="World/Floor" unique_id=406865712]
-shape = SubResource("BoxShape3D_floor")
-
 [node name="MeshInstance3D" type="MeshInstance3D" parent="World/Floor" unique_id=1190744307]
+transform = Transform3D(5, 0, 0, 0, 5, 0, 0, 0, 5, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_i88f8")
 mesh = SubResource("BoxMesh_floor")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="World/Floor" unique_id=1662724037]
+transform = Transform3D(5, 0, 0, 0, 5, 0, 0, 0, 5, 0, 0, 0)
+shape = SubResource("ConvexPolygonShape3D_cm22q")
+
+[node name="nature" type="Node3D" parent="World" unique_id=1928919697]
+
+[node name="pine_tree_n_2_32" parent="World/nature" unique_id=423629971 instance=ExtResource("7_a6cr8")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, -31, 0, 27)
+
+[node name="pine_tree_n_3_22" parent="World/nature" unique_id=502791077 instance=ExtResource("8_xi4na")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, -27, 0, 13)
+
+[node name="pine_tree_n_3_22" parent="World/nature/pine_tree_n_3_22" unique_id=1769327822 instance=ExtResource("8_xi4na")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 7.967845, 0, 3.1714897)
+
+[node name="tree_52" parent="World/nature" unique_id=63410437 instance=ExtResource("9_twq2i")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, -19, 0, 31)
+
+[node name="tree_72" parent="World/nature" unique_id=1849067947 instance=ExtResource("10_cm22q")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, -11, 0, 34)
+
+[node name="tree_62" parent="World/nature" unique_id=1158880809 instance=ExtResource("11_d0whc")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 8, 0, 32)
+
+[node name="tree_92" parent="World/nature" unique_id=77955101 instance=ExtResource("12_ihw70")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 24, 0, 27)
+
+[node name="tree_log_12" parent="World/nature" unique_id=906348138 instance=ExtResource("13_f7kbw")]
+transform = Transform3D(1.7320508, 0, 1, 0, 2, 0, -1, 0, 1.7320508, -26, 0.015683288, -25)
+
+[node name="tree_53" parent="World/nature" unique_id=1902009380 instance=ExtResource("9_twq2i")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 32, 0, 13)
+
+[node name="stone_22" parent="World/nature" unique_id=699208563 instance=ExtResource("14_ehhtj")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 27, 0.3348791, -24)
+
+[node name="stone_12" parent="World/nature" unique_id=162037608 instance=ExtResource("15_gntp6")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, -29, 0.100807846, 23)
+
+[node name="pine_tree_n_32" parent="World/nature" unique_id=1667116264 instance=ExtResource("16_kdqbs")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 19, 0, 34)
+
+[node name="pine_tree_n_2_33" parent="World/nature" unique_id=1423552618 instance=ExtResource("7_a6cr8")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 34, 0, -7)
+
+[node name="grass_22" parent="World/nature" unique_id=1230878712 instance=ExtResource("17_onw00")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 24.19352, 0.039999045, 21.766304)
+
+[node name="grass_23" parent="World/nature" unique_id=300709802 instance=ExtResource("17_onw00")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 28.496466, 0.039999045, 21.643435)
+
+[node name="grass_32" parent="World/nature" unique_id=1967919630 instance=ExtResource("18_mpe48")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 26.621225, 0.08735107, 18.479073)
+
+[node name="fern_12" parent="World/nature" unique_id=1069999619 instance=ExtResource("19_jhgyd")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 24.14084, 0.04081105, 15.125433)
+
+[node name="fern_22" parent="World/nature" unique_id=62210015 instance=ExtResource("20_q6bgw")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 30.63242, 0.020106018, 16.007177)
+
+[node name="fern_32" parent="World/nature" unique_id=523260217 instance=ExtResource("21_5rqx6")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 28.217392, 0.42974147, 14.528456)
+
+[node name="mushroom_n_12" parent="World/nature" unique_id=218161362 instance=ExtResource("22_d7u7w")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 25.798807, 0, 23.904942)
+
+[node name="mushroom_n_1_12" parent="World/nature" unique_id=68115822 instance=ExtResource("23_vjy5q")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 26.796474, 0, 23.19506)
+
+[node name="mushroom_n_1_22" parent="World/nature" unique_id=572535555 instance=ExtResource("24_ctngu")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 27.161255, 0, 23.131073)
+
+[node name="mushroom_n_22" parent="World/nature" unique_id=1637511556 instance=ExtResource("25_5inbw")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 24.209572, 0, 26.249117)
+
+[node name="mushroom_n_32" parent="World/nature" unique_id=1070310521 instance=ExtResource("26_voyyl")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 26.918892, 0, 25.882664)
+
+[node name="mushroom_n_42" parent="World/nature" unique_id=588385314 instance=ExtResource("27_mp7mb")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 28.320295, 0, 24.091984)
+
+[node name="pine_tree_n_12" parent="World/nature" unique_id=888508172 instance=ExtResource("28_cxbx5")]
+transform = Transform3D(1.9996439, 0.020930992, 0.031403683, -0.020780819, 1.9998684, -0.009713469, -0.03150326, 0.0093854945, 1.9997299, -33.9595, 0.060591027, -11.890076)
+
+[node name="Pine_WestNorth" parent="World/nature" unique_id=1757904280 instance=ExtResource("7_a6cr8")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, -33, 0, -25)
+
+[node name="Pine_WestMid" parent="World/nature" unique_id=281046005 instance=ExtResource("16_kdqbs")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, -34, 0, 4)
+
+[node name="Pine_WestSouth" parent="World/nature" unique_id=2120536420 instance=ExtResource("8_xi4na")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, -29, 0, 31)
+
+[node name="Tree_NorthWest" parent="World/nature" unique_id=422084914 instance=ExtResource("10_cm22q")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, -22, 0, -31)
+
+[node name="pine_tree_n_12" parent="World/nature/Tree_NorthWest" unique_id=231009755 instance=ExtResource("28_cxbx5")]
+transform = Transform3D(1.9996439, 0.020930992, 0.031403683, -0.020780819, 1.9998684, -0.009713469, -0.03150326, 0.0093854945, 1.9997299, -24.917618, 0.060591027, 20.505684)
+
+[node name="Tree_NorthWest" parent="World/nature/Tree_NorthWest" unique_id=1311799544 instance=ExtResource("10_cm22q")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, -12.958118, 0, 1.3957596)
+
+[node name="Pine_CentralWest" parent="World/nature/Tree_NorthWest" unique_id=401714905 instance=ExtResource("28_cxbx5")]
+transform = Transform3D(1.9996439, 0.020930992, 0.031403683, -0.020780819, 1.9998684, -0.009713469, -0.03150326, 0.0093854945, 1.9997299, -10.998619, -0.060591027, 15.285835)
+
+[node name="Pine_North" parent="World/nature" unique_id=605037058 instance=ExtResource("28_cxbx5")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, -8, 0, -34)
+
+[node name="Tree_NorthEast" parent="World/nature" unique_id=1869776461 instance=ExtResource("9_twq2i")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 7, 0, -33)
+
+[node name="Pine_EastNorth" parent="World/nature" unique_id=1251286735 instance=ExtResource("7_a6cr8")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 23, 0, -31)
+
+[node name="Tree_EastNorth" parent="World/nature" unique_id=808709091 instance=ExtResource("12_ihw70")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 32, 0, -27)
+
+[node name="Tree_EastMid" parent="World/nature" unique_id=1307807646 instance=ExtResource("11_d0whc")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 35, 0, 5)
+
+[node name="Pine_EastSouth" parent="World/nature" unique_id=723527229 instance=ExtResource("16_kdqbs")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 29, 0, 32)
+
+[node name="Tree_SouthEast" parent="World/nature" unique_id=1883984454 instance=ExtResource("10_cm22q")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 14, 0, 35)
+
+[node name="Pine_South" parent="World/nature" unique_id=1616610972 instance=ExtResource("8_xi4na")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, -5, 0, 34)
+
+[node name="Tree_SouthWest" parent="World/nature" unique_id=771340110 instance=ExtResource("9_twq2i")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, -21, 0, 32)
+
+[node name="Pine_CentralWest" parent="World/nature" unique_id=38341085 instance=ExtResource("28_cxbx5")]
+transform = Transform3D(1.9996439, 0.020930992, 0.031403683, -0.020780819, 1.9998684, -0.009713469, -0.03150326, 0.0093854945, 1.9997299, -20.0405, -0.060591027, -17.109924)
+
+[node name="Tree_CentralEast" parent="World/nature" unique_id=13427971 instance=ExtResource("12_ihw70")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 21, 0, -17)
+
+[node name="Pine_CentralSouth" parent="World/nature" unique_id=1280885785 instance=ExtResource("7_a6cr8")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 4, 0, 24)
+
+[node name="Grass_Northwest" parent="World/nature" unique_id=1078352582 instance=ExtResource("17_onw00")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, -24, 0.04, -28)
+
+[node name="Grass_EastEdge" parent="World/nature" unique_id=1613676800 instance=ExtResource("18_mpe48")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 31, 0.08, 19)
+
+[node name="Fern_WestEdge" parent="World/nature" unique_id=1610730211 instance=ExtResource("19_jhgyd")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, -28, 0.04, -5)
+
+[node name="Fern_Southwest" parent="World/nature" unique_id=2033599509 instance=ExtResource("20_q6bgw")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, -25, 0.02, 28)
+
+[node name="Fern_South" parent="World/nature" unique_id=1926433331 instance=ExtResource("21_5rqx6")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 2, 0.43, 29)
+
+[node name="Mushroom_West" parent="World/nature" unique_id=30123056 instance=ExtResource("22_d7u7w")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, -28, 0, 12)
+
+[node name="Mushroom_North" parent="World/nature" unique_id=262822353 instance=ExtResource("25_5inbw")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, -2, 0, -31)
+
+[node name="Mushroom_East" parent="World/nature" unique_id=1707694420 instance=ExtResource("26_voyyl")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 27, 0, 11)
+
+[node name="Mushroom_South" parent="World/nature" unique_id=1295645088 instance=ExtResource("27_mp7mb")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 21, 0, 30)
+
+[node name="Tree_NorthEast2" parent="World/nature" unique_id=1047024326 instance=ExtResource("9_twq2i")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 15.69989, -0.1, -9.118814)
 
 [node name="NetworkReplication" type="Node" parent="." unique_id=2053527344]
 
@@ -84,6 +298,7 @@ script = ExtResource("7_zone")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=120972302]
 transform = Transform3D(0.87758255, 0.34391883, -0.334019, 0, 0.6967067, 0.7173561, 0.47942555, -0.6295392, 0.61141765, 0, 0, 0)
+light_color = Color(1, 1, 0.7019608, 1)
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=1164497125]
 
@@ -95,3 +310,6 @@ offset_bottom = 104.0
 text = "Starting network session…"
 
 [node name="ConnectionScreen" parent="." unique_id=1838743462 instance=ExtResource("9_connection")]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1475552958]
+environment = SubResource("Environment_ifeun")
