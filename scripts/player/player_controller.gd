@@ -17,17 +17,17 @@ const JUMP_VELOCITY := 8.0
 @export var camera_offset := 4.5
 
 @onready var visual: MeshInstance3D = $Torso/Armature/Skeleton3D/Cube
-@onready var head: Node3D = $Head
-@onready var head_visual: MeshInstance3D = $Head/HeadVisual
-@onready var arm_visual: MeshInstance3D = $Head/HeadVisual/left_hand
-@onready var arm_visual2: MeshInstance3D = $Head/HeadVisual/right_hand
-@onready var camera: Camera3D = $Head/CameraHolder/Camera3D
-@onready var weapon_muzzle: Node3D = $Head/Weapon/muzzle
+@onready var head: Node3D = $Torso/Armature/Skeleton3D/Head
+@onready var head_visual: MeshInstance3D =$Torso/Armature/Skeleton3D/Head/HeadVisual
+@onready var arm_visual: MeshInstance3D = $Torso/Armature/Skeleton3D/Head/HeadVisual/left_hand
+@onready var arm_visual2: MeshInstance3D = $Torso/Armature/Skeleton3D/Head/HeadVisual/right_hand
+@onready var camera: Camera3D = $Torso/Armature/Skeleton3D/Head/CameraHolder/Camera3D
+@onready var weapon_muzzle: Node3D = $Torso/Armature/Skeleton3D/Head/Weapon/muzzle
 @onready var projectile_service: ProjectileService = get_node("/root/GameRoot/World/ProjectileService")
 @onready var state: PlayerState = $State
 @onready var combat_service: CombatService = get_node("/root/GameRoot/CombatService")
-@onready var extraction_service: ExtractionService = get_node("/root/GameRoot/ExtractionService")
-@onready var weapon_controller: WeaponController = $Head/Weapon
+@onready var interaction_service: InteractionService = get_node("/root/GameRoot/InteractionService")
+@onready var weapon_controller: WeaponController = $Torso/Armature/Skeleton3D/Head/Weapon
 @onready var footsteps: AudioStreamPlayer3D = $Footsteps
 
 var move_input := Vector2.ZERO
@@ -43,6 +43,7 @@ var interact_queued := false
 var reload_queued := false
 var next_client_shot_id := 1
 var input_disabled := false
+var menu_open := false
 var server_is_on_floor: bool = true
 var target_position := Vector3.ZERO
 var target_yaw := 0.0
@@ -73,7 +74,7 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if input_disabled or peer_id != multiplayer.get_unique_id() or DisplayServer.get_name() == "headless":
+	if input_disabled or menu_open or peer_id != multiplayer.get_unique_id() or DisplayServer.get_name() == "headless":
 		return
 	if event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -91,7 +92,7 @@ func _input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if input_disabled or state.status == PlayerState.LifeStatus.ELIMINATED:
 		return
-	if peer_id == multiplayer.get_unique_id():
+	if peer_id == multiplayer.get_unique_id() and not menu_open:
 		if Input.is_action_just_pressed("jump"):
 			jump_queued = true
 		if weapon_controller.is_automatic():
@@ -108,6 +109,13 @@ func _physics_process(delta: float) -> void:
 			reload_queued = true
 		if Input.is_action_just_pressed("switch_perspective"):
 			switch_perspective()
+	elif peer_id == multiplayer.get_unique_id():
+		move_input = Vector2.ZERO
+		sprint_input = false
+		jump_queued = false
+		fire_queued = false
+		interact_queued = false
+		reload_queued = false
 	if multiplayer.is_server():
 		if peer_id == multiplayer.get_unique_id():
 			move_input = read_local_movement()
@@ -117,7 +125,7 @@ func _physics_process(delta: float) -> void:
 				if not weapon_controller.is_automatic():
 					fire_queued = false
 			if interact_queued:
-				extraction_service.request_for_peer(peer_id, "test_exit")
+				interaction_service.interact_for_peer(peer_id)
 				interact_queued = false
 			if reload_queued:
 				if weapon_controller.reload():
@@ -154,6 +162,8 @@ func update_footsteps() -> void:
 
 
 func read_local_movement() -> Vector2:
+	if menu_open:
+		return Vector2.ZERO
 	return Input.get_vector("move_left", "move_right", "move_forward", "move_back").limit_length(1.0)
 
 
@@ -202,11 +212,11 @@ func read_and_send_client_input(delta: float) -> void:
 		rotation.y,
 		head.rotation.x,
 		jump_queued,
-		Input.is_action_pressed("sprint")
+		not menu_open and Input.is_action_pressed("sprint")
 	)
 	jump_queued = false
 	if interact_queued:
-		extraction_service.request_extraction.rpc_id(1, "test_exit")
+		interaction_service.request_interaction.rpc_id(1)
 		interact_queued = false
 	if reload_queued:
 		if weapon_controller.predict_client_reload():

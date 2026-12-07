@@ -1,10 +1,14 @@
 extends CharacterBody3D
-## Simple server-driven test bot that follows and attacks the nearest player.
+## Server-driven bot. Practice bots wander without attacking players.
 
 const MOVE_SPEED := 3.0
 const ATTACK_DISTANCE := 1.5
+const PRACTICE_MOVE_SPEED := 2.0
+const PRACTICE_WANDER_RADIUS := 3.2
+const PRACTICE_ARRIVAL_DISTANCE := 0.35
 
 @export var bot_id := 0
+@export var practice_mode := false
 
 @onready var players: PlayerRegistry = get_node("/root/GameRoot/World/Players")
 @onready var match_director: MatchDirector = get_node("/root/GameRoot/MatchDirector")
@@ -13,6 +17,10 @@ var attack_timer := 0.0
 var state_timer := 0.0
 var target_position := Vector3.ZERO
 var target_yaw := 0.0
+var wander_center := Vector3.ZERO
+var wander_target := Vector3.ZERO
+var wander_pause := 0.0
+var wander_random := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
@@ -24,6 +32,9 @@ func _ready() -> void:
 	state.peer_id = -bot_id
 	state.team_id = -1
 	target_position = global_position
+	wander_center = global_position
+	wander_random.randomize()
+	_choose_wander_target()
 
 
 func _physics_process(delta: float) -> void:
@@ -32,6 +43,12 @@ func _physics_process(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, target_yaw, minf(delta * 14.0, 1.0))
 		return
 	state_timer += delta
+	if practice_mode:
+		_simulate_practice_wander(delta)
+		if state_timer >= 0.05:
+			state_timer = 0.0
+			replicate_state.rpc(global_position, rotation.y)
+		return
 	var target := nearest_player()
 	if target == null:
 		velocity.x = 0.0
@@ -64,6 +81,36 @@ func _physics_process(delta: float) -> void:
 	if state_timer >= 0.05:
 		state_timer = 0.0
 		replicate_state.rpc(global_position, rotation.y)
+
+
+func _simulate_practice_wander(delta: float) -> void:
+	if wander_pause > 0.0:
+		wander_pause = maxf(wander_pause - delta, 0.0)
+		velocity.x = move_toward(velocity.x, 0.0, PRACTICE_MOVE_SPEED * 5.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, PRACTICE_MOVE_SPEED * 5.0 * delta)
+	else:
+		var offset := wander_target - global_position
+		offset.y = 0.0
+		if offset.length() <= PRACTICE_ARRIVAL_DISTANCE:
+			wander_pause = wander_random.randf_range(0.35, 1.0)
+			_choose_wander_target()
+		else:
+			var direction := offset.normalized()
+			velocity.x = direction.x * PRACTICE_MOVE_SPEED
+			velocity.z = direction.z * PRACTICE_MOVE_SPEED
+			rotation.y = atan2(-direction.x, -direction.z)
+
+	if is_on_floor() and velocity.y <= 0.0:
+		velocity.y = 0.0
+	else:
+		velocity.y -= 24.0 * delta
+	move_and_slide()
+
+
+func _choose_wander_target() -> void:
+	var angle := wander_random.randf_range(0.0, TAU)
+	var radius := sqrt(wander_random.randf()) * PRACTICE_WANDER_RADIUS
+	wander_target = wander_center + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)

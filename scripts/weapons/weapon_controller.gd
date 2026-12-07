@@ -14,9 +14,14 @@ var client_chambered_round := false
 var client_magazine_rounds := 0
 var client_reserve_magazines: Array[int] = []
 var last_client_fire_time_msec := -1
+var shot_audio_random := RandomNumberGenerator.new()
 
 @onready var shot_audio: AudioStreamPlayer3D = get_node_or_null("ShotAudio") as AudioStreamPlayer3D
 @onready var reload_audio: AudioStreamPlayer3D = get_node_or_null("ReloadAudio") as AudioStreamPlayer3D
+
+
+func _ready() -> void:
+	shot_audio_random.randomize()
 
 
 func initialize_starter_loadout() -> bool:
@@ -93,6 +98,8 @@ func play_reload_sound_for_peers(owner_peer_id: int) -> void:
 
 func play_local_shot_sound() -> void:
 	if is_instance_valid(shot_audio) and DisplayServer.get_name() != "headless" and shot_audio.stream != null:
+		shot_audio.pitch_scale = shot_audio_random.randf_range(0.96, 1.04)
+		shot_audio.volume_db = shot_audio_random.randf_range(-1.2, 1.2)
 		shot_audio.play()
 
 

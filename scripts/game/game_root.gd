@@ -6,9 +6,14 @@ extends Node3D
 @onready var status_label: Label = $HUD/Status
 @onready var connection_screen: CanvasLayer = $ConnectionScreen
 @onready var elimination_screen: CanvasLayer = $EliminationScreen
+@onready var pause_menu: CanvasLayer = $PauseMenu
+
+var pause_menu_open := false
 
 
 func _ready() -> void:
+	pause_menu.connect("continue_requested", close_pause_menu)
+	pause_menu.connect("disconnect_requested", disconnect_to_join_screen)
 	NetworkSession.peer_connected.connect(on_peer_connected)
 	NetworkSession.peer_disconnected.connect(on_peer_disconnected)
 	NetworkSession.connected_to_server.connect(on_connected_to_server)
@@ -20,6 +25,10 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 		start_server_game()
+		return
+	if NetworkSession.skip_next_startup_connection:
+		NetworkSession.skip_next_startup_connection = false
+		update_status("Disconnected. Enter a server address to connect.")
 		return
 
 	var join_address := get_join_address_from_args()
@@ -38,8 +47,6 @@ func start_server_game() -> void:
 	match_director.start_match()
 	($ExtractionService as ExtractionService).register_point("test_exit", Vector3(0.0, 0.0, -20.0))
 	($ZoneController as ZoneController).start_zone(Vector3.ZERO, 50.0, 8.0, 1200.0)
-	($World/Bots as BotDirector).spawn_bot(Vector3(8.0, 0.0, 0.0))
-	($World/Bots as BotDirector).spawn_bot(Vector3(-8.0, 0.0, 0.0))
 	if DisplayServer.get_name() != "headless":
 		connection_screen.visible = false
 		add_server_player(multiplayer.get_unique_id())
@@ -56,6 +63,36 @@ func get_join_address_from_args() -> String:
 func _process(_delta: float) -> void:
 	if NetworkSession.is_server():
 		update_status("Host on :%d | %d players" % [NetworkSession.DEFAULT_PORT, players.get_player_count()])
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed and not event.echo:
+		if not connection_screen.visible:
+			toggle_pause_menu()
+			get_viewport().set_input_as_handled()
+
+
+func toggle_pause_menu() -> void:
+	set_pause_menu_open(not pause_menu_open)
+
+
+func close_pause_menu() -> void:
+	set_pause_menu_open(false)
+
+
+func set_pause_menu_open(open: bool) -> void:
+	pause_menu_open = open
+	pause_menu.visible = open
+	var local_player := players.get_player(multiplayer.get_unique_id())
+	if local_player != null:
+		local_player.set("menu_open", open)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
+
+
+func disconnect_to_join_screen() -> void:
+	NetworkSession.close_session()
+	NetworkSession.skip_next_startup_connection = true
+	get_tree().change_scene_to_file("res://scenes/game/game_root.tscn")
 
 
 func add_server_player(peer_id: int) -> void:
@@ -104,4 +141,4 @@ func on_connected_to_server() -> void:
 
 func update_status(message: String) -> void:
 	if is_instance_valid(status_label):
-		status_label.text = "%s\nWASD move | Shift sprint | Space jump | Mouse look | Left click fire | R reload | E extract" % message
+		status_label.text = "%s\nWASD move | Shift sprint | Space jump | Mouse look | Left click fire | R reload | E interact/extract" % message

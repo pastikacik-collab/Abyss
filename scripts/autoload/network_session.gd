@@ -10,6 +10,7 @@ const DEFAULT_PORT := 2456
 const MAX_REMOTE_PEERS := 30
 
 var peer: ENetMultiplayerPeer
+var skip_next_startup_connection := false
 
 
 func _ready() -> void:

@@ -3,6 +3,9 @@ extends Node
 ## Server-side bot spawning and lifecycle.
 
 const BOT_SCENE := preload("res://scenes/bot/bot.tscn")
+const MAX_BOTS := 5
+const NOTEBOOK_BOTS_PER_USE := 1
+const BOT_SPAWN_SPACING := 1.25
 
 @onready var spawner: MultiplayerSpawner = $MultiplayerSpawner
 
@@ -15,12 +18,35 @@ func _ready() -> void:
 
 
 func spawn_bot(world_position: Vector3) -> int:
+	if not multiplayer.is_server() or bots.size() >= MAX_BOTS:
+		return -1
+	return _spawn_bot_at(_find_open_spawn_position(world_position), false)
+
+
+func spawn_notebook_bots(world_position: Vector3) -> int:
 	if not multiplayer.is_server():
+		return 0
+	var spawned := 0
+	var requested := mini(NOTEBOOK_BOTS_PER_USE, MAX_BOTS - bots.size())
+	for _index in range(maxi(requested, 0)):
+		if _spawn_bot_at(_find_open_spawn_position(world_position), false) >= 0:
+			spawned += 1
+	return spawned
+
+
+func _spawn_bot_at(world_position: Vector3, is_practice_bot: bool) -> int:
+	if bots.size() >= MAX_BOTS:
 		return -1
 	var bot_id := next_bot_id
 	next_bot_id += 1
-	spawner.spawn({"bot_id": bot_id, "position": world_position})
+	spawner.spawn({"bot_id": bot_id, "position": world_position, "practice_mode": is_practice_bot})
 	return bot_id
+
+
+func spawn_practice_bot(world_position: Vector3) -> int:
+	if not multiplayer.is_server() or bots.size() >= MAX_BOTS:
+		return -1
+	return _spawn_bot_at(_find_open_spawn_position(world_position), true)
 
 
 func remove_bot(bot_id: int) -> void:
@@ -36,6 +62,21 @@ func create_bot(data: Variant) -> Node:
 	var bot := BOT_SCENE.instantiate() as CharacterBody3D
 	bot.name = "Bot_%d" % int(data.bot_id)
 	bot.set("bot_id", int(data.bot_id))
+	bot.set("practice_mode", bool(data.get("practice_mode", false)))
 	bot.position = data.position
 	bots[int(data.bot_id)] = bot
 	return bot
+
+
+func _find_open_spawn_position(center: Vector3) -> Vector3:
+	for slot in range(MAX_BOTS):
+		var angle := TAU * float(slot) / float(MAX_BOTS)
+		var candidate := center + Vector3(cos(angle), 0.0, sin(angle)) * BOT_SPAWN_SPACING
+		var is_clear := true
+		for bot in bots.values():
+			if is_instance_valid(bot) and bot.global_position.distance_to(candidate) < BOT_SPAWN_SPACING:
+				is_clear = false
+				break
+		if is_clear:
+			return candidate
+	return center

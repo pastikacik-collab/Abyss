@@ -6,14 +6,13 @@
 [ext_resource type="PackedScene" uid="uid://c8edupetyryj7" path="res://resources/weapons/rifle_AR15.res" id="4_0owmy"]
 [ext_resource type="Script" uid="uid://brd6ghu8eckmo" path="res://scripts/inventory/inventory_component.gd" id="4_inventory"]
 [ext_resource type="Script" uid="uid://cyh40c6tcgtkd" path="res://scripts/weapons/weapon_controller.gd" id="5_weapon"]
-[ext_resource type="Resource" path="res://resources/weapons/test_weapon.tres" id="6_weapon_definition"]
+[ext_resource type="Resource" uid="uid://dqgowb513obbt" path="res://resources/weapons/test_weapon.tres" id="6_weapon_definition"]
 [ext_resource type="AudioStream" uid="uid://bqex8c8hbbrn6" path="res://audio/rifles/m4a1_shot.mp3" id="7_shot_audio"]
 [ext_resource type="AudioStream" uid="uid://b523xor7mul67" path="res://audio/rifles/m4a1_reload.mp3" id="8_reload_audio"]
 [ext_resource type="AudioStream" uid="uid://cxvhljs212ci7" path="res://audio/player/Footsteps Grass Sound Effect (HD).mp3" id="10_h17s1"]
 
-[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
-radius = 0.42
-height = 1.8
+[sub_resource type="BoxShape3D" id="BoxShape3D_kdqbs"]
+size = Vector3(0.9398041, 1.6032715, 0.41397858)
 
 [sub_resource type="SphereMesh" id="SphereMesh_head"]
 radius = 0.42
@@ -78,74 +77,8 @@ bind/4/pose = Transform3D(3.4996023, -0.08531364, 0.0036743502, 0.08531362, 3.48
 script = ExtResource("1_player")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1285711176]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
-shape = SubResource("CapsuleShape3D_player")
-
-[node name="Head" type="Node3D" parent="." unique_id=1044929627]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8950833, 0)
-
-[node name="Weapon" type="Node3D" parent="Head" unique_id=1834193637]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.34, -0.61508334, -0.42)
-script = ExtResource("5_weapon")
-definition = ExtResource("6_weapon_definition")
-
-[node name="muzzle" type="Node3D" parent="Head/Weapon" unique_id=712715583]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0003528893, 0.4722576, -1.0290577)
-
-[node name="ShotAudio" type="AudioStreamPlayer3D" parent="Head/Weapon" unique_id=2042089141]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0003528893, 0.4722576, -1.0290577)
-stream = ExtResource("7_shot_audio")
-unit_size = 8.0
-max_distance = 55.0
-max_polyphony = 8
-
-[node name="ReloadAudio" type="AudioStreamPlayer3D" parent="Head/Weapon" unique_id=117117480]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, -0.5)
-stream = ExtResource("8_reload_audio")
-unit_size = 6.0
-max_distance = 30.0
-
-[node name="rifle_AR15" parent="Head/Weapon" unique_id=1366363718 instance=ExtResource("4_0owmy")]
-transform = Transform3D(-7.430936e-08, 0, 1.7, 0, 1.7, 0, -1.7, 0, -7.430936e-08, 0, 0.19102943, 0)
-
-[node name="HeadVisual" type="MeshInstance3D" parent="Head" unique_id=281726660]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
-mesh = SubResource("SphereMesh_head")
-
-[node name="eye" type="MeshInstance3D" parent="Head/HeadVisual" unique_id=1965277050]
-transform = Transform3D(0.1, 0, 0, 0, 0.1, 0, 0, 0, 0.1, 0.22006801, 0.059999943, -0.3450182)
-visibility_range_begin = 0.5
-mesh = SubResource("SphereMesh_ifeun")
-surface_material_override/0 = SubResource("StandardMaterial3D_1x3kl")
-
-[node name="eye2" type="MeshInstance3D" parent="Head/HeadVisual" unique_id=1058932370]
-transform = Transform3D(0.1, 0, 0, 0, 0.1, 0, 0, 0, 0.1, -0.22962768, 0.049999952, -0.34424722)
-visibility_range_begin = 0.5
-mesh = SubResource("SphereMesh_ifeun")
-surface_material_override/0 = SubResource("StandardMaterial3D_1x3kl")
-
-[node name="left_hand" type="MeshInstance3D" parent="Head/HeadVisual" unique_id=1221018598]
-transform = Transform3D(0.20000002, 0, 0, 0, 0.20000002, 0, 0, 0, 0.20000002, 0.34665278, -0.5707457, -0.4562718)
-mesh = SubResource("SphereMesh_1x3kl")
-
-[node name="right_hand" type="MeshInstance3D" parent="Head/HeadVisual" unique_id=1073027271]
-transform = Transform3D(0.20000002, 0, 0, 0, 0.20000002, 0, 0, 0, 0.20000002, 0.34111196, -0.4237708, -1.1620516)
-mesh = SubResource("SphereMesh_1x3kl")
-
-[node name="HeadHitbox" type="Area3D" parent="Head" unique_id=1736904584 groups=["head_hitboxes"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
-collision_layer = 2
-collision_mask = 0
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Head/HeadHitbox" unique_id=133237515]
-shape = SubResource("SphereShape3D_head_hitbox")
-
-[node name="CameraHolder" type="Node3D" parent="Head" unique_id=982614748]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.19999993, -0.1487773)
-
-[node name="Camera3D" type="Camera3D" parent="Head/CameraHolder" unique_id=1563387230]
-current = true
-fov = 80.0
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0018692017, 0.83518064, -0.0017356873)
+shape = SubResource("BoxShape3D_kdqbs")
 
 [node name="State" type="Node" parent="." unique_id=1922302913]
 script = ExtResource("2_state")
@@ -198,6 +131,73 @@ bones/4/enabled = true
 bones/4/position = Vector3(0, 1.3220239, 0)
 bones/4/rotation = Quaternion(-0.04302922, 4.378687e-08, -0.012197622, 0.99899936)
 bones/4/scale = Vector3(1, 1, 0.99999994)
+
+[node name="Head" type="Node3D" parent="Torso/Armature/Skeleton3D" unique_id=1044929627]
+transform = Transform3D(2.917204, 0, 0, 0, 2.917204, 0, 0, 0, 2.917204, 0, 5.5283446, 0)
+
+[node name="Weapon" type="Node3D" parent="Torso/Armature/Skeleton3D/Head" unique_id=1834193637]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.34, -0.61508334, -0.42)
+script = ExtResource("5_weapon")
+definition = ExtResource("6_weapon_definition")
+
+[node name="muzzle" type="Node3D" parent="Torso/Armature/Skeleton3D/Head/Weapon" unique_id=712715583]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0003528893, 0.4722576, -1.0290577)
+
+[node name="ShotAudio" type="AudioStreamPlayer3D" parent="Torso/Armature/Skeleton3D/Head/Weapon" unique_id=2042089141]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0003528893, 0.4722576, -1.0290577)
+stream = ExtResource("7_shot_audio")
+volume_db = -30.648
+unit_size = 8.0
+max_distance = 55.0
+max_polyphony = 8
+
+[node name="ReloadAudio" type="AudioStreamPlayer3D" parent="Torso/Armature/Skeleton3D/Head/Weapon" unique_id=117117480]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45297647, -0.33059236)
+stream = ExtResource("8_reload_audio")
+unit_size = 6.0
+max_distance = 30.0
+
+[node name="rifle_AR15" parent="Torso/Armature/Skeleton3D/Head/Weapon" unique_id=1366363718 instance=ExtResource("4_0owmy")]
+transform = Transform3D(-7.430936e-08, 0, 1.7, 0, 1.7, 0, -1.7, 0, -7.430936e-08, 0, 0.19102943, 0)
+
+[node name="HeadVisual" type="MeshInstance3D" parent="Torso/Armature/Skeleton3D/Head" unique_id=281726660]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+mesh = SubResource("SphereMesh_head")
+
+[node name="eye" type="MeshInstance3D" parent="Torso/Armature/Skeleton3D/Head/HeadVisual" unique_id=1965277050]
+transform = Transform3D(0.1, 0, 0, 0, 0.1, 0, 0, 0, 0.1, 0.22006801, 0.059999943, -0.3450182)
+visibility_range_begin = 0.5
+mesh = SubResource("SphereMesh_ifeun")
+surface_material_override/0 = SubResource("StandardMaterial3D_1x3kl")
+
+[node name="eye2" type="MeshInstance3D" parent="Torso/Armature/Skeleton3D/Head/HeadVisual" unique_id=1058932370]
+transform = Transform3D(0.1, 0, 0, 0, 0.1, 0, 0, 0, 0.1, -0.22962768, 0.049999952, -0.34424722)
+visibility_range_begin = 0.5
+mesh = SubResource("SphereMesh_ifeun")
+surface_material_override/0 = SubResource("StandardMaterial3D_1x3kl")
+
+[node name="left_hand" type="MeshInstance3D" parent="Torso/Armature/Skeleton3D/Head/HeadVisual" unique_id=1221018598]
+transform = Transform3D(0.20000002, 0, 0, 0, 0.20000002, 0, 0, 0, 0.20000002, 0.34665278, -0.5707457, -0.4562718)
+mesh = SubResource("SphereMesh_1x3kl")
+
+[node name="right_hand" type="MeshInstance3D" parent="Torso/Armature/Skeleton3D/Head/HeadVisual" unique_id=1073027271]
+transform = Transform3D(0.20000002, 0, 0, 0, 0.20000002, 0, 0, 0, 0.20000002, 0.34111196, -0.4237708, -1.1620516)
+mesh = SubResource("SphereMesh_1x3kl")
+
+[node name="HeadHitbox" type="Area3D" parent="Torso/Armature/Skeleton3D/Head" unique_id=1736904584 groups=["head_hitboxes"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+collision_layer = 2
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Torso/Armature/Skeleton3D/Head/HeadHitbox" unique_id=133237515]
+shape = SubResource("SphereShape3D_head_hitbox")
+
+[node name="CameraHolder" type="Node3D" parent="Torso/Armature/Skeleton3D/Head" unique_id=982614748]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.19999993, -0.1487773)
+
+[node name="Camera3D" type="Camera3D" parent="Torso/Armature/Skeleton3D/Head/CameraHolder" unique_id=1563387230]
+current = true
+fov = 80.0
 
 [node name="Cube" type="MeshInstance3D" parent="Torso/Armature/Skeleton3D" unique_id=812525980]
 mesh = SubResource("ArrayMesh_d5s5b")
