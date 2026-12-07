@@ -956,12 +956,6 @@ script = ExtResource("40_interaction")
 [node name="ZoneController" type="Node" parent="." unique_id=965558271]
 script = ExtResource("7_zone")
 
-[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=120972302]
-transform = Transform3D(0.87758255, 0.34391883, -0.33401898, 0, 0.6967067, 0.7173561, 0.47942555, -0.6295392, 0.61141765, -41.232388, 78.2216, 0)
-light_color = Color(1, 1, 0.7019608, 1)
-shadow_enabled = true
-sky_mode = 2
-
 [node name="HUD" type="CanvasLayer" parent="." unique_id=1164497125]
 
 [node name="Status" type="Label" parent="HUD" unique_id=1024023942]
@@ -979,3 +973,9 @@ text = "Starting network session…"
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1475552958]
 environment = SubResource("Environment_ifeun")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=287302514]
+transform = Transform3D(0.75659215, -0.019649118, -0.6535918, 0.6538871, 0.022735376, 0.7562505, 0, -0.99954844, 0.030049711, -5.0974073, 22.260656, 0)
+light_color = Color(1, 0.7411765, 0.3372549, 1)
+light_energy = 2.0
+shadow_enabled = true
