@@ -513,6 +513,9 @@ sky_material = SubResource("PanoramaSkyMaterial_ifeun")
 [sub_resource type="Environment" id="Environment_ifeun"]
 background_mode = 2
 sky = SubResource("Sky_1x3kl")
+fog_enabled = true
+fog_density = 0.005
+fog_sky_affect = 0.667
 
 [node name="GameRoot" type="Node3D" unique_id=2021324390]
 script = ExtResource("1_root")
@@ -954,8 +957,10 @@ script = ExtResource("40_interaction")
 script = ExtResource("7_zone")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=120972302]
-transform = Transform3D(0.87758255, 0.34391883, -0.33401898, 0, 0.6967067, 0.7173561, 0.47942555, -0.6295392, 0.61141765, 0, 30.375895, 0)
+transform = Transform3D(0.87758255, 0.34391883, -0.33401898, 0, 0.6967067, 0.7173561, 0.47942555, -0.6295392, 0.61141765, -41.232388, 78.2216, 0)
 light_color = Color(1, 1, 0.7019608, 1)
+shadow_enabled = true
+sky_mode = 2
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=1164497125]
 
