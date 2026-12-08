@@ -90,7 +90,7 @@ func resolve_fire(
 	var weapon := shooter.get_node("Torso/Armature/Skeleton3D/left_hand_bone/Weapon") as WeaponController
 	if not projectile_service.can_spawn_projectile():
 		return false
-	var muzzle := shooter.get_node("Torso/Armature/Skeleton3D/left_hand_bone/Weapon/muzzle") as Node3D
+	var muzzle := shooter.get_node("Torso/Armature/Skeleton3D/left_hand_bone/Weapon/rifle_AR15/muzzle") as Node3D
 	var muzzle_position: Vector3 = muzzle.global_position
 	if use_client_muzzle_position:
 		if (

@@ -393,6 +393,15 @@ _data = {
 &"standby": SubResource("Animation_h17s1")
 }
 
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_h17s1"]
+animation = &"standby"
+
+[sub_resource type="AnimationNodeBlendTree" id="AnimationNodeBlendTree_h17s1"]
+graph_offset = Vector2(-390.4243, 97.81818)
+nodes/Animation/node = SubResource("AnimationNodeAnimation_h17s1")
+nodes/Animation/position = Vector2(93.333336, 146.66667)
+node_connections = [&"output", 0, &"Animation"]
+
 [node name="Player" type="CharacterBody3D" unique_id=922229581]
 script = ExtResource("1_player")
 
@@ -513,9 +522,6 @@ transform = Transform3D(3.343868, 0, 0, 0, 3.3438668, 0, 0, 0, 3.3438668, -0.055
 script = ExtResource("5_weapon")
 definition = ExtResource("6_weapon_definition")
 
-[node name="muzzle" type="Node3D" parent="Torso/Armature/Skeleton3D/left_hand_bone/Weapon" unique_id=712715583]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0003528893, 0.4722576, -1.0290577)
-
 [node name="ShotAudio" type="AudioStreamPlayer3D" parent="Torso/Armature/Skeleton3D/left_hand_bone/Weapon" unique_id=2042089141]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0003528893, 0.4722576, -1.0290577)
 stream = ExtResource("7_shot_audio")
@@ -532,6 +538,9 @@ max_distance = 30.0
 
 [node name="rifle_AR15" parent="Torso/Armature/Skeleton3D/left_hand_bone/Weapon" unique_id=1366363718 instance=ExtResource("4_0owmy")]
 transform = Transform3D(1.7, 0, 0, 0, 1.7, 0, 0, 0, 1.7, 0, 0, 0)
+
+[node name="muzzle" type="Node3D" parent="Torso/Armature/Skeleton3D/left_hand_bone/Weapon/rifle_AR15" unique_id=712715583]
+transform = Transform3D(0.5882354, 0, 0, 0, 0.5882352, 0, 0, 0, 0.5882353, 0.6200206, 0.16346431, 0)
 
 [node name="right_hand_bone" type="BoneAttachment3D" parent="Torso/Armature/Skeleton3D" unique_id=932030933]
 transform = Transform3D(-0.059712857, -0.74755377, 0.23423831, 0.7829392, -0.048947386, 0.043377332, -0.026680006, 0.2367221, 0.7486792, -3.9096856, 3.5741985, 0.12940744)
@@ -582,7 +591,8 @@ fov = 80.0
 libraries/ = SubResource("AnimationLibrary_je7p5")
 
 [node name="AnimationTree" type="AnimationTree" parent="Torso" unique_id=6364053]
-root_node = NodePath("../Armature")
+tree_root = SubResource("AnimationNodeBlendTree_h17s1")
+anim_player = NodePath("../AnimationPlayer")
 
 [node name="Footsteps" type="AudioStreamPlayer3D" parent="." unique_id=1747953844]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
