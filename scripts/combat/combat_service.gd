@@ -38,9 +38,9 @@ func request_fire(
 		return
 	shooter.rotation.y = wrapf(client_yaw, -PI, PI)
 	shooter.set("server_aim_pitch", clampf(client_pitch, MIN_AIM_PITCH, MAX_AIM_PITCH))
-	(shooter.get_node("Torso/Armature/Skeleton3D/Head") as Node3D).rotation.x = float(shooter.get("server_aim_pitch"))
+	shooter.call("set_head_aim_pitch", float(shooter.get("server_aim_pitch")))
 	var accepted := resolve_fire(peer_id, client_muzzle_position, true, client_shot_id)
-	sync_weapon_ammo(peer_id, shooter.get_node("Torso/Armature/Skeleton3D/Head/Weapon") as WeaponController)
+	sync_weapon_ammo(peer_id, shooter.get_node("Torso/Armature/Skeleton3D/left_hand_bone/Weapon") as WeaponController)
 	if not accepted:
 		projectile_service.reject_client_shot.rpc_id(peer_id, client_shot_id)
 
@@ -52,7 +52,7 @@ func request_reload() -> void:
 	var player := players.get_player(multiplayer.get_remote_sender_id())
 	if player == null:
 		return
-	var weapon := player.get_node("Torso/Armature/Skeleton3D/Head/Weapon") as WeaponController
+	var weapon := player.get_node("Torso/Armature/Skeleton3D/left_hand_bone/Weapon") as WeaponController
 	if weapon.reload():
 		weapon.broadcast_reload_sound(multiplayer.get_remote_sender_id())
 	sync_weapon_ammo(multiplayer.get_remote_sender_id(), weapon)
@@ -71,7 +71,7 @@ func sync_client_weapon_ammo(peer_id: int, snapshot: Dictionary) -> void:
 	var player := players.get_player(peer_id)
 	if player == null:
 		return
-	var weapon := player.get_node("Torso/Armature/Skeleton3D/Head/Weapon") as WeaponController
+	var weapon := player.get_node("Torso/Armature/Skeleton3D/left_hand_bone/Weapon") as WeaponController
 	weapon.apply_client_ammo_snapshot(snapshot)
 
 
@@ -87,10 +87,10 @@ func resolve_fire(
 	var shooter_state := shooter.get_node("State") as PlayerState
 	if not shooter_state.is_active():
 		return false
-	var weapon := shooter.get_node("Torso/Armature/Skeleton3D/Head/Weapon") as WeaponController
+	var weapon := shooter.get_node("Torso/Armature/Skeleton3D/left_hand_bone/Weapon") as WeaponController
 	if not projectile_service.can_spawn_projectile():
 		return false
-	var muzzle := shooter.get_node("Torso/Armature/Skeleton3D/Head/Weapon/muzzle") as Node3D
+	var muzzle := shooter.get_node("Torso/Armature/Skeleton3D/left_hand_bone/Weapon/muzzle") as Node3D
 	var muzzle_position: Vector3 = muzzle.global_position
 	if use_client_muzzle_position:
 		if (
@@ -105,7 +105,7 @@ func resolve_fire(
 	var pitch := float(shooter.get("server_aim_pitch"))
 	var local_direction := Vector3(0.0, sin(pitch), -cos(pitch))
 	var aim_direction: Vector3 = shooter.global_transform.basis * local_direction
-	var shooter_head_hitbox := shooter.get_node("Torso/Armature/Skeleton3D/Head/HeadHitbox") as Area3D
+	var shooter_head_hitbox := shooter.get_node("Torso/Armature/Skeleton3D/head_bone/HeadHitbox") as Area3D
 	var excluded_rids: Array[RID] = [shooter.get_rid(), shooter_head_hitbox.get_rid()]
 	var projectile_id := projectile_service.spawn_projectile(
 		peer_id,

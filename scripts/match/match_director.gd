@@ -27,6 +27,15 @@ func start_match() -> bool:
 	return true
 
 
+func reset_for_playtest() -> void:
+	if not multiplayer.is_server():
+		return
+	phase = Phase.IN_PROGRESS
+	player_teams.clear()
+	finished_teams.clear()
+	phase_changed.emit(phase)
+
+
 func register_player(peer_id: int, team_id: int = -1) -> void:
 	if not multiplayer.is_server() or phase == Phase.COMPLETE:
 		return

@@ -16,18 +16,20 @@ const JUMP_VELOCITY := 8.0
 @export var player_color := Color.WHITE
 @export var camera_offset := 4.5
 
-@onready var visual: MeshInstance3D = $Torso/Armature/Skeleton3D/Cube
-@onready var head: Node3D = $Torso/Armature/Skeleton3D/Head
-@onready var head_visual: MeshInstance3D =$Torso/Armature/Skeleton3D/Head/HeadVisual
-@onready var arm_visual: MeshInstance3D = $Torso/Armature/Skeleton3D/Head/HeadVisual/left_hand
-@onready var arm_visual2: MeshInstance3D = $Torso/Armature/Skeleton3D/Head/HeadVisual/right_hand
-@onready var camera: Camera3D = $Torso/Armature/Skeleton3D/Head/CameraHolder/Camera3D
-@onready var weapon_muzzle: Node3D = $Torso/Armature/Skeleton3D/Head/Weapon/muzzle
+@onready var visual: MeshInstance3D = $Torso/Armature/Skeleton3D/Torso
+@onready var head: Node3D = $Torso/Armature/Skeleton3D/head_bone
+@onready var head_visual: MeshInstance3D =$Torso/Armature/Skeleton3D/head_bone/HeadVisual
+@onready var arm_visual: MeshInstance3D = $Torso/Armature/Skeleton3D/left_hand_bone/left_hand
+@onready var arm_visual2: MeshInstance3D = $Torso/Armature/Skeleton3D/right_hand_bone/right_hand
+@onready var skeleton: Skeleton3D = $Torso/Armature/Skeleton3D
+@onready var head_bone_index: int = skeleton.find_bone("Head")
+@onready var camera: Camera3D = $Torso/Armature/Skeleton3D/head_bone/CameraHolder/Camera3D
+@onready var weapon_muzzle: Node3D = $Torso/Armature/Skeleton3D/left_hand_bone/Weapon/muzzle
 @onready var projectile_service: ProjectileService = get_node("/root/GameRoot/World/ProjectileService")
 @onready var state: PlayerState = $State
 @onready var combat_service: CombatService = get_node("/root/GameRoot/CombatService")
 @onready var interaction_service: InteractionService = get_node("/root/GameRoot/InteractionService")
-@onready var weapon_controller: WeaponController = $Torso/Armature/Skeleton3D/Head/Weapon
+@onready var weapon_controller: WeaponController = $Torso/Armature/Skeleton3D/left_hand_bone/Weapon
 @onready var footsteps: AudioStreamPlayer3D = $Footsteps
 
 var move_input := Vector2.ZERO
@@ -70,7 +72,7 @@ func _ready() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	target_position = global_position
 	target_yaw = rotation.y
-	target_pitch = head.rotation.x
+	target_pitch = server_aim_pitch
 
 
 func _input(event: InputEvent) -> void:
@@ -82,11 +84,12 @@ func _input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		rotation.y -= event.relative.x * MOUSE_SENSITIVITY
-		head.rotation.x = clampf(
-			head.rotation.x - event.relative.y * MOUSE_SENSITIVITY,
+		server_aim_pitch = clampf(
+			server_aim_pitch - event.relative.y * MOUSE_SENSITIVITY,
 			MIN_AIM_PITCH,
 			MAX_AIM_PITCH
 		)
+		set_head_aim_pitch(server_aim_pitch)
 
 
 func _physics_process(delta: float) -> void:
@@ -119,7 +122,7 @@ func _physics_process(delta: float) -> void:
 	if multiplayer.is_server():
 		if peer_id == multiplayer.get_unique_id():
 			move_input = read_local_movement()
-			server_aim_pitch = head.rotation.x
+			set_head_aim_pitch(server_aim_pitch)
 			if fire_queued:
 				combat_service.fire_for_peer(peer_id)
 				if not weapon_controller.is_automatic():
@@ -145,7 +148,7 @@ func _physics_process(delta: float) -> void:
 		global_position = global_position.lerp(target_position, minf(delta * 14.0, 1.0))
 		if peer_id != multiplayer.get_unique_id():
 			rotation.y = lerp_angle(rotation.y, target_yaw, minf(delta * 14.0, 1.0))
-			head.rotation.x = lerp_angle(head.rotation.x, target_pitch, minf(delta * 14.0, 1.0))
+			set_head_aim_pitch(lerp_angle(get_head_aim_pitch(), target_pitch, minf(delta * 14.0, 1.0)))
 	update_footsteps()
 
 
@@ -174,7 +177,7 @@ func request_local_fire() -> void:
 	next_client_shot_id += 1
 	var muzzle_position := weapon_muzzle.global_position
 	var client_yaw := rotation.y
-	var client_pitch := head.rotation.x
+	var client_pitch := server_aim_pitch
 	var bullet_definition := weapon_controller.definition.bullet
 	if bullet_definition != null:
 		weapon_controller.play_predicted_shot_sound()
@@ -198,6 +201,51 @@ func disable_after_elimination() -> void:
 	set_physics_process(false)
 
 
+func get_head_aim_pitch() -> float:
+	if head_bone_index < 0:
+		return server_aim_pitch
+	return skeleton.get_bone_pose_rotation(head_bone_index).get_euler().x
+
+
+func set_head_aim_pitch(pitch: float) -> void:
+	if head_bone_index >= 0:
+		skeleton.set_bone_pose_rotation(head_bone_index, Quaternion(Vector3.RIGHT, pitch))
+
+
+func reset_for_playtest(spawn_position: Vector3) -> void:
+	teleport_for_playtest(spawn_position)
+	velocity = Vector3.ZERO
+	move_input = Vector2.ZERO
+	sprint_input = false
+	jump_queued = false
+	input_disabled = false
+	state.status = PlayerState.LifeStatus.ALIVE
+	var health := get_node_or_null("Health") as HealthComponent
+	if health != null:
+		health.current_health = health.maximum_health
+		health.is_incapacitated = false
+		health.health_changed.emit(health.current_health, health.maximum_health)
+	set_process_input(true)
+	set_physics_process(true)
+	show_respawned.rpc()
+	show_respawned()
+
+
+func teleport_for_playtest(spawn_position: Vector3) -> void:
+	global_position = spawn_position
+	velocity = Vector3.ZERO
+	if not multiplayer.is_server():
+		target_position = spawn_position
+
+
+@rpc("authority", "call_remote", "reliable")
+func show_respawned() -> void:
+	if peer_id == multiplayer.get_unique_id():
+		var elimination_screen := get_node_or_null("/root/GameRoot/EliminationScreen") as CanvasLayer
+		if elimination_screen != null:
+			elimination_screen.visible = false
+
+
 func read_and_send_client_input(delta: float) -> void:
 	input_timer += delta
 	if input_timer < INPUT_SEND_INTERVAL:
@@ -210,7 +258,7 @@ func read_and_send_client_input(delta: float) -> void:
 		input_sequence,
 		input_vector,
 		rotation.y,
-		head.rotation.x,
+		server_aim_pitch,
 		jump_queued,
 		not menu_open and Input.is_action_pressed("sprint")
 	)
@@ -276,7 +324,7 @@ func submit_input(
 		return
 	rotation.y = wrapf(client_yaw, -PI, PI)
 	server_aim_pitch = clampf(client_pitch, MIN_AIM_PITCH, MAX_AIM_PITCH)
-	head.rotation.x = server_aim_pitch
+	set_head_aim_pitch(server_aim_pitch)
 	last_input_received_msec = now
 	if is_finite(input_vector.x) and is_finite(input_vector.y):
 		move_input = input_vector.limit_length(1.0)

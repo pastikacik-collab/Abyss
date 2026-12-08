@@ -12,10 +12,12 @@ const PLAYER_COLORS: Array[Color] = [
 @onready var spawner: MultiplayerSpawner = $MultiplayerSpawner
 
 var players_by_peer: Dictionary[int, CharacterBody3D] = {}
+var spawn_random := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
 	spawner.spawn_function = create_player_from_spawn_data
+	spawn_random.randomize()
 
 
 func spawn_player(peer_id: int) -> bool:
@@ -74,6 +76,36 @@ func get_players() -> Array[CharacterBody3D]:
 		if is_instance_valid(player):
 			result.append(player)
 	return result
+
+
+func get_random_spawn_position() -> Vector3:
+	var spawn_markers: Array[Marker3D] = []
+	for child in find_children("*", "Marker3D", true, false):
+		if child is Marker3D:
+			spawn_markers.append(child)
+	if not spawn_markers.is_empty():
+		return spawn_markers[spawn_random.randi_range(0, spawn_markers.size() - 1)].global_position
+	var angle := spawn_random.randf_range(0.0, TAU)
+	return global_position + Vector3(cos(angle) * 3.0, 0.0, sin(angle) * 3.0)
+
+
+func respawn_peers(peer_ids: Array[int]) -> void:
+	if not multiplayer.is_server():
+		return
+	for peer_id in peer_ids:
+		var player := get_player(peer_id)
+		if player == null:
+			var slot := players_by_peer.size()
+			var data := {
+				"peer_id": peer_id,
+				"team_id": floori(float(slot) / 4.0),
+				"color": PLAYER_COLORS[absi(peer_id) % PLAYER_COLORS.size()],
+				"position": get_random_spawn_position()
+			}
+			spawner.spawn(data)
+			player = get_player(peer_id)
+		if player != null:
+			player.call("reset_for_playtest", get_random_spawn_position())
 
 
 func create_player_from_spawn_data(data: Variant) -> Node:

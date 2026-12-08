@@ -27,7 +27,7 @@ func interact_for_peer(peer_id: int) -> bool:
 	if (player.get_node("State") as PlayerState).status != PlayerState.LifeStatus.ALIVE:
 		return false
 
-	var camera := player.get_node_or_null("Torso/Armature/Skeleton3D/Head/CameraHolder/Camera3D") as Camera3D
+	var camera := player.get_node_or_null("Torso/Armature/Skeleton3D/head_bone/CameraHolder/Camera3D") as Camera3D
 	if camera != null:
 		var target := _get_aimed_interactable(player, camera)
 		if target == keypad:

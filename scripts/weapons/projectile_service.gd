@@ -8,7 +8,7 @@ signal projectile_impact(projectile_id: int, impact_position: Vector3)
 const STANDARD_GRAVITY := 9.81
 const MAX_ACTIVE_PROJECTILES := 512
 const WHIZZ_DISTANCE := 2.0
-const MIN_RICOCHET_INCIDENCE := 0.45
+const MIN_RICOCHET_INCIDENCE := 0.9
 const SURFACE_OFFSET := 0.015
 const PROJECTILE_VISUAL_SCENE: PackedScene = preload("res://scenes/weapons/projectile_visual.tscn")
 

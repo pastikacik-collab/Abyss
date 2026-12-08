@@ -14,6 +14,8 @@ var pause_menu_open := false
 func _ready() -> void:
 	pause_menu.connect("continue_requested", close_pause_menu)
 	pause_menu.connect("disconnect_requested", disconnect_to_join_screen)
+	pause_menu.connect("respawn_all_requested", respawn_everybody_for_playtest)
+	pause_menu.connect("randomize_spawns_requested", teleport_everybody_to_random_spawns)
 	NetworkSession.peer_connected.connect(on_peer_connected)
 	NetworkSession.peer_disconnected.connect(on_peer_disconnected)
 	NetworkSession.connected_to_server.connect(on_connected_to_server)
@@ -25,6 +27,7 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 		start_server_game()
+		pause_menu.set_match_controls_visible(true)
 		return
 	if NetworkSession.skip_next_startup_connection:
 		NetworkSession.skip_next_startup_connection = false
@@ -49,6 +52,7 @@ func start_server_game() -> void:
 	($ZoneController as ZoneController).start_zone(Vector3.ZERO, 50.0, 8.0, 1200.0)
 	if DisplayServer.get_name() != "headless":
 		connection_screen.visible = false
+		pause_menu.set_match_controls_visible(true)
 		add_server_player(multiplayer.get_unique_id())
 	update_status("Host on :%d | %d players" % [NetworkSession.DEFAULT_PORT, players.get_player_count()])
 
@@ -101,6 +105,29 @@ func add_server_player(peer_id: int) -> void:
 	if players.spawn_player(peer_id):
 		var player := players.get_player(peer_id)
 		match_director.register_player(peer_id, int(player.get("team_id")))
+
+
+func respawn_everybody_for_playtest() -> void:
+	if not multiplayer.is_server():
+		return
+	# Eliminated actors are freed after a short delay; wait before recreating their paths.
+	await get_tree().create_timer(0.3).timeout
+	match_director.reset_for_playtest()
+	var peer_ids: Array[int] = [multiplayer.get_unique_id()]
+	for peer_id in multiplayer.get_peers():
+		peer_ids.append(int(peer_id))
+	players.respawn_peers(peer_ids)
+	for peer_id in peer_ids:
+		var player := players.get_player(peer_id)
+		if player != null:
+			match_director.register_player(peer_id, int(player.get("team_id")))
+
+
+func teleport_everybody_to_random_spawns() -> void:
+	if not multiplayer.is_server():
+		return
+	for player in players.get_players():
+		player.call("teleport_for_playtest", players.get_random_spawn_position())
 
 
 func notify_player_eliminated(peer_id: int) -> void:
