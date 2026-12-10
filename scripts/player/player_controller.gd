@@ -9,12 +9,16 @@ const STATE_SEND_INTERVAL := 1.0 / 20.0
 const MOUSE_SENSITIVITY := 0.001
 const MIN_AIM_PITCH := deg_to_rad(-75.0)
 const MAX_AIM_PITCH := deg_to_rad(75.0)
+const ADS_BLEND_SPEED := 3.0
+const LEAN_BLEND_SPEED := 4.0
+const RECOIL_RECOVERY_SPEED := 1.0
 const JUMP_VELOCITY := 8.0
 
 @export var peer_id := 1
 @export var team_id := 0
 @export var player_color := Color.WHITE
 @export var camera_offset := 4.5
+@export_range(30.0, 100.0, 1.0) var ads_fov := 60.0
 
 @onready var visual: MeshInstance3D = $Torso/Armature/Skeleton3D/Torso
 @onready var head: Node3D = $Torso/Armature/Skeleton3D/head_bone
@@ -24,6 +28,7 @@ const JUMP_VELOCITY := 8.0
 @onready var skeleton: Skeleton3D = $Torso/Armature/Skeleton3D
 @onready var head_bone_index: int = skeleton.find_bone("Head")
 @onready var camera: Camera3D = $Torso/Armature/Skeleton3D/head_bone/CameraHolder/Camera3D
+@onready var animation_tree: AnimationTree = $Torso/AnimationTree
 @onready var weapon_muzzle: Node3D = $Torso/Armature/Skeleton3D/left_hand_bone/Weapon/rifle_AR15/muzzle
 @onready var projectile_service: ProjectileService = get_node("/root/GameRoot/World/ProjectileService")
 @onready var state: PlayerState = $State
@@ -51,6 +56,16 @@ var target_position := Vector3.ZERO
 var target_yaw := 0.0
 var target_pitch := 0.0
 var server_aim_pitch := 0.0
+var server_aim_yaw := 0.0
+var recoil_pitch_offset := 0.0
+var recoil_yaw_offset := 0.0
+var ads_active := false
+var server_ads_active := false
+var ads_blend_value := 0.0
+var default_camera_fov := 80.0
+var lean_target := 0.0
+var server_lean_target := 0.0
+var lean_blend_value := 0.0
 
 
 func _ready() -> void:
@@ -66,13 +81,17 @@ func _ready() -> void:
 	head_visual.material_override = material
 	arm_visual.material_override = material
 	arm_visual2.material_override = material
+	animation_tree.active = true
 	camera.current = peer_id == multiplayer.get_unique_id() and DisplayServer.get_name() != "headless"
+	default_camera_fov = camera.fov
 	camera.position.z = 0.0
 	if camera.current:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	target_position = global_position
-	target_yaw = rotation.y
+	server_aim_yaw = rotation.y
+	target_yaw = get_effective_aim_yaw()
 	target_pitch = server_aim_pitch
+	set_head_aim_pitch(server_aim_pitch)
 
 
 func _input(event: InputEvent) -> void:
@@ -80,22 +99,32 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif event is InputEventMouseButton and event.pressed and camera.current:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			set_ads_active(event.pressed)
+		if event.pressed and camera.current:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotation.y -= event.relative.x * MOUSE_SENSITIVITY
+		server_aim_yaw -= event.relative.x * MOUSE_SENSITIVITY
 		server_aim_pitch = clampf(
 			server_aim_pitch - event.relative.y * MOUSE_SENSITIVITY,
 			MIN_AIM_PITCH,
 			MAX_AIM_PITCH
 		)
-		set_head_aim_pitch(server_aim_pitch)
+		set_head_aim_pitch(get_effective_aim_pitch())
 
 
 func _physics_process(delta: float) -> void:
 	if input_disabled or state.status == PlayerState.LifeStatus.ELIMINATED:
 		return
+	update_ads_blend(delta)
+	update_lean_blend(delta)
+	update_weapon_recoil_recovery(delta)
 	if peer_id == multiplayer.get_unique_id() and not menu_open:
+		if Input.is_action_just_pressed("lean_left"):
+			set_lean_target(0.0 if lean_target == -1.0 else -1.0)
+		elif Input.is_action_just_pressed("lean_right"):
+			set_lean_target(0.0 if lean_target == 1.0 else 1.0)
 		if Input.is_action_just_pressed("jump"):
 			jump_queued = true
 		if weapon_controller.is_automatic():
@@ -114,6 +143,7 @@ func _physics_process(delta: float) -> void:
 			switch_perspective()
 	elif peer_id == multiplayer.get_unique_id():
 		move_input = Vector2.ZERO
+		set_lean_target(0.0)
 		sprint_input = false
 		jump_queued = false
 		fire_queued = false
@@ -122,7 +152,8 @@ func _physics_process(delta: float) -> void:
 	if multiplayer.is_server():
 		if peer_id == multiplayer.get_unique_id():
 			move_input = read_local_movement()
-			set_head_aim_pitch(server_aim_pitch)
+			rotation.y = get_effective_aim_yaw()
+			set_head_aim_pitch(get_effective_aim_pitch())
 			if fire_queued:
 				combat_service.fire_for_peer(peer_id)
 				if not weapon_controller.is_automatic():
@@ -138,7 +169,15 @@ func _physics_process(delta: float) -> void:
 		state_timer += delta
 		if state_timer >= STATE_SEND_INTERVAL:
 			state_timer = 0.0
-			replicate_state.rpc(global_position, rotation.y, server_aim_pitch, velocity, is_on_floor())
+			replicate_state.rpc(
+				global_position,
+				get_effective_aim_yaw(),
+				get_effective_aim_pitch(),
+				velocity,
+				is_on_floor(),
+				server_ads_active,
+				server_lean_target
+			)
 	else:
 		if peer_id == multiplayer.get_unique_id():
 			if fire_queued:
@@ -176,13 +215,12 @@ func request_local_fire() -> void:
 	var client_shot_id := next_client_shot_id
 	next_client_shot_id += 1
 	var muzzle_position := weapon_muzzle.global_position
-	var client_yaw := rotation.y
-	var client_pitch := server_aim_pitch
+	var client_yaw := get_effective_aim_yaw()
+	var client_pitch := get_effective_aim_pitch()
 	var bullet_definition := weapon_controller.definition.bullet
 	if bullet_definition != null:
 		weapon_controller.play_predicted_shot_sound()
-		var local_direction := Vector3(0.0, sin(client_pitch), -cos(client_pitch))
-		var aim_direction: Vector3 = global_transform.basis * local_direction
+		var aim_direction: Vector3 = -weapon_muzzle.global_transform.basis.z.normalized()
 		var initial_velocity := aim_direction.normalized() * bullet_definition.muzzle_velocity
 		projectile_service.create_predicted_projectile_visual(
 			client_shot_id,
@@ -193,6 +231,7 @@ func request_local_fire() -> void:
 			bullet_definition.maximum_range
 		)
 	combat_service.request_fire.rpc_id(1, client_shot_id, muzzle_position, client_yaw, client_pitch)
+	apply_weapon_recoil(client_shot_id)
 
 
 func disable_after_elimination() -> void:
@@ -208,8 +247,77 @@ func get_head_aim_pitch() -> float:
 
 
 func set_head_aim_pitch(pitch: float) -> void:
-	if head_bone_index >= 0:
-		skeleton.set_bone_pose_rotation(head_bone_index, Quaternion(Vector3.RIGHT, pitch))
+	var normalized_pitch := clampf(pitch / MAX_AIM_PITCH, -1.0, 1.0)
+	animation_tree.set("parameters/BlendAimPitch/blend_position", normalized_pitch)
+
+
+func apply_weapon_recoil(shot_id: int = -1) -> void:
+	if weapon_controller.definition == null:
+		return
+	if multiplayer.is_server():
+		play_recoil_animation.rpc()
+	if shot_id < 0:
+		shot_id = next_client_shot_id
+		next_client_shot_id += 1
+	var recoil_rng := RandomNumberGenerator.new()
+	recoil_rng.seed = (peer_id * 73856093) ^ (shot_id * 19349663)
+	var horizontal_kick := recoil_rng.randf_range(
+		-weapon_controller.definition.horizontal_recoil_degrees,
+		weapon_controller.definition.horizontal_recoil_degrees
+	)
+	# Add a short-lived aim offset; recovery preserves the player's live aim.
+	recoil_pitch_offset = minf(
+		recoil_pitch_offset + deg_to_rad(weapon_controller.definition.vertical_recoil_degrees),
+		MAX_AIM_PITCH - server_aim_pitch
+	)
+	recoil_yaw_offset += deg_to_rad(horizontal_kick)
+	set_head_aim_pitch(get_effective_aim_pitch())
+
+
+@rpc("authority", "call_local", "reliable")
+func play_recoil_animation() -> void:
+	animation_tree.set("parameters/recoil/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+
+
+func get_effective_aim_pitch() -> float:
+	return clampf(server_aim_pitch + recoil_pitch_offset, MIN_AIM_PITCH, MAX_AIM_PITCH)
+
+
+func get_effective_aim_yaw() -> float:
+	return wrapf(server_aim_yaw + recoil_yaw_offset, -PI, PI)
+
+
+func update_weapon_recoil_recovery(delta: float) -> void:
+	var recovery := minf(RECOIL_RECOVERY_SPEED * delta, 1.0)
+	recoil_pitch_offset = lerpf(recoil_pitch_offset, 0.0, recovery)
+	recoil_yaw_offset = lerpf(recoil_yaw_offset, 0.0, recovery)
+	if peer_id == multiplayer.get_unique_id():
+		rotation.y = get_effective_aim_yaw()
+	set_head_aim_pitch(get_effective_aim_pitch())
+
+
+func set_ads_active(active: bool) -> void:
+	ads_active = active
+	if multiplayer.is_server():
+		server_ads_active = active
+
+
+func update_ads_blend(delta: float) -> void:
+	var target_blend := 1.0 if ads_active else 0.0
+	ads_blend_value = move_toward(ads_blend_value, target_blend, ADS_BLEND_SPEED * delta)
+	animation_tree.set("parameters/ads_blend/blend_amount", ads_blend_value)
+	camera.fov = lerpf(default_camera_fov, ads_fov, ads_blend_value)
+
+
+func set_lean_target(value: float) -> void:
+	lean_target = clampf(value, -1.0, 1.0)
+	if multiplayer.is_server():
+		server_lean_target = lean_target
+
+
+func update_lean_blend(delta: float) -> void:
+	lean_blend_value = move_toward(lean_blend_value, lean_target, LEAN_BLEND_SPEED * delta)
+	animation_tree.set("parameters/BlendLean/blend_position", lean_blend_value)
 
 
 func reset_for_playtest(spawn_position: Vector3) -> void:
@@ -218,6 +326,7 @@ func reset_for_playtest(spawn_position: Vector3) -> void:
 	move_input = Vector2.ZERO
 	sprint_input = false
 	jump_queued = false
+	set_lean_target(0.0)
 	input_disabled = false
 	state.status = PlayerState.LifeStatus.ALIVE
 	var health := get_node_or_null("Health") as HealthComponent
@@ -257,10 +366,12 @@ func read_and_send_client_input(delta: float) -> void:
 		1,
 		input_sequence,
 		input_vector,
-		rotation.y,
-		server_aim_pitch,
+		get_effective_aim_yaw(),
+		get_effective_aim_pitch(),
 		jump_queued,
-		not menu_open and Input.is_action_pressed("sprint")
+		not menu_open and Input.is_action_pressed("sprint"),
+		Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT),
+		lean_target
 	)
 	jump_queued = false
 	if interact_queued:
@@ -306,7 +417,9 @@ func submit_input(
 	client_yaw: float,
 	client_pitch: float,
 	jump_pressed: bool,
-	sprint_pressed: bool = false
+	sprint_pressed: bool = false,
+	ads_pressed: bool = false,
+	client_lean_target: float = 0.0
 ) -> void:
 	if (
 		not multiplayer.is_server()
@@ -322,9 +435,13 @@ func submit_input(
 	last_received_sequence = sequence
 	if not is_finite(client_yaw) or not is_finite(client_pitch):
 		return
-	rotation.y = wrapf(client_yaw, -PI, PI)
-	server_aim_pitch = clampf(client_pitch, MIN_AIM_PITCH, MAX_AIM_PITCH)
-	set_head_aim_pitch(server_aim_pitch)
+	server_aim_yaw = wrapf(client_yaw - recoil_yaw_offset, -PI, PI)
+	rotation.y = get_effective_aim_yaw()
+	server_aim_pitch = clampf(client_pitch - recoil_pitch_offset, MIN_AIM_PITCH, MAX_AIM_PITCH)
+	set_head_aim_pitch(get_effective_aim_pitch())
+	set_ads_active(ads_pressed)
+	if is_finite(client_lean_target):
+		set_lean_target(client_lean_target)
 	last_input_received_msec = now
 	if is_finite(input_vector.x) and is_finite(input_vector.y):
 		move_input = input_vector.limit_length(1.0)
@@ -339,7 +456,9 @@ func replicate_state(
 	server_yaw: float,
 	server_pitch: float,
 	server_velocity: Vector3,
-	server_grounded: bool = true
+	server_grounded: bool = true,
+	server_ads: bool = false,
+	server_lean: float = 0.0
 ) -> void:
 	if multiplayer.is_server():
 		return
@@ -348,6 +467,10 @@ func replicate_state(
 	target_pitch = server_pitch
 	velocity = server_velocity
 	server_is_on_floor = server_grounded
+	# Preserve immediate local toggles; an in-flight snapshot may contain the old state.
+	if peer_id != multiplayer.get_unique_id():
+		set_ads_active(server_ads)
+		set_lean_target(server_lean)
 
 func switch_perspective() -> void:
 	if camera.position.z == 0.0:

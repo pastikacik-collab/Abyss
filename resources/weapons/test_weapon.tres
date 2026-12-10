@@ -6,4 +6,6 @@
 [resource]
 script = ExtResource("1_script")
 fire_mode = 1
+vertical_recoil_degrees = 1.4
+horizontal_recoil_degrees = 0.5
 bullet = ExtResource("2_bullet")

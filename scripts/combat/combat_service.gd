@@ -14,7 +14,12 @@ const MAX_AIM_PITCH := deg_to_rad(75.0)
 func fire_for_peer(peer_id: int) -> bool:
 	if not multiplayer.is_server():
 		return false
-	return resolve_fire(peer_id)
+	var fired := resolve_fire(peer_id)
+	if fired:
+		var shooter := players.get_player(peer_id)
+		if shooter != null:
+			shooter.call("apply_weapon_recoil")
+	return fired
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -40,6 +45,8 @@ func request_fire(
 	shooter.set("server_aim_pitch", clampf(client_pitch, MIN_AIM_PITCH, MAX_AIM_PITCH))
 	shooter.call("set_head_aim_pitch", float(shooter.get("server_aim_pitch")))
 	var accepted := resolve_fire(peer_id, client_muzzle_position, true, client_shot_id)
+	if accepted:
+		shooter.call("apply_weapon_recoil", client_shot_id)
 	sync_weapon_ammo(peer_id, shooter.get_node("Torso/Armature/Skeleton3D/left_hand_bone/Weapon") as WeaponController)
 	if not accepted:
 		projectile_service.reject_client_shot.rpc_id(peer_id, client_shot_id)
@@ -102,9 +109,7 @@ func resolve_fire(
 	var bullet := weapon.fire()
 	if bullet == null:
 		return false
-	var pitch := float(shooter.get("server_aim_pitch"))
-	var local_direction := Vector3(0.0, sin(pitch), -cos(pitch))
-	var aim_direction: Vector3 = shooter.global_transform.basis * local_direction
+	var aim_direction: Vector3 = -muzzle.global_transform.basis.z.normalized()
 	var shooter_head_hitbox := shooter.get_node("Torso/Armature/Skeleton3D/head_bone/HeadHitbox") as Area3D
 	var excluded_rids: Array[RID] = [shooter.get_rid(), shooter_head_hitbox.get_rid()]
 	var projectile_id := projectile_service.spawn_projectile(

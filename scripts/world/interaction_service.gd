@@ -35,7 +35,7 @@ func interact_for_peer(peer_id: int) -> bool:
 		if target == notebook:
 			return bots.spawn_notebook_bots(bot_spawn.global_position) > 0
 
-	# Preserve the existing extraction interaction when E is pressed at its point.
+	# Preserve the existing extraction interaction when F is pressed at its point.
 	return extraction_service.request_for_peer(peer_id, "test_exit")
 
 
