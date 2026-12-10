@@ -25,6 +25,10 @@ GameSettings="*res://scripts/autoload/game_settings.gd"
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[editor]
+
+run/main_run_args="-- --join=5.222.67.134"
+
 [filesystem]
 
 import/blender/enabled=false

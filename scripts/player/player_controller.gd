@@ -378,6 +378,17 @@ func reset_for_playtest(spawn_position: Vector3) -> void:
 	show_respawned()
 
 
+func synchronize_peer_identity(new_peer_id: int) -> void:
+	set_peer_identity.rpc(new_peer_id)
+
+
+@rpc("authority", "call_local", "reliable")
+func set_peer_identity(new_peer_id: int) -> void:
+	peer_id = new_peer_id
+	state.peer_id = new_peer_id
+	camera.current = new_peer_id == multiplayer.get_unique_id() and DisplayServer.get_name() != "headless"
+
+
 func teleport_for_playtest(spawn_position: Vector3) -> void:
 	global_position = spawn_position
 	velocity = Vector3.ZERO

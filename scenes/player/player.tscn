@@ -929,7 +929,6 @@ surface_material_override/0 = SubResource("StandardMaterial3D_1x3kl")
 
 [node name="HeadHitbox" type="Area3D" parent="Torso/Armature/Skeleton3D/head_bone" unique_id=1736904584 groups=["head_hitboxes", "player_hitboxes"]]
 transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 0, 0, 0)
-collision_layer = 1
 collision_mask = 0
 metadata/damage_multiplier = 2.0
 metadata/body_part = "head"
@@ -951,7 +950,6 @@ bone_name = "Torso"
 bone_idx = 3
 
 [node name="TorsoHitbox" type="Area3D" parent="Torso/Armature/Skeleton3D/torso_bone" unique_id=1026227864 groups=["player_hitboxes"]]
-collision_layer = 1
 collision_mask = 0
 metadata/damage_multiplier = 1.0
 metadata/body_part = "torso"
@@ -966,7 +964,6 @@ bone_name = "Stomach"
 bone_idx = 2
 
 [node name="StomachHitbox" type="Area3D" parent="Torso/Armature/Skeleton3D/stomach_bone" unique_id=1103413555 groups=["player_hitboxes"]]
-collision_layer = 1
 collision_mask = 0
 metadata/damage_multiplier = 1.25
 metadata/body_part = "stomach"
@@ -981,7 +978,6 @@ bone_name = "Root"
 bone_idx = 0
 
 [node name="Lower Hitbox" type="Area3D" parent="Torso/Armature/Skeleton3D/lower_bone" unique_id=1092155637 groups=["player_hitboxes"]]
-collision_layer = 1
 collision_mask = 0
 metadata/damage_multiplier = 0.75
 metadata/body_part = "lower"

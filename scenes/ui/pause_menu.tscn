@@ -4,6 +4,7 @@
 
 [node name="PauseMenu" type="CanvasLayer"]
 visible = false
+layer = 20
 script = ExtResource("1_script")
 
 [node name="Backdrop" type="ColorRect" parent="."]
