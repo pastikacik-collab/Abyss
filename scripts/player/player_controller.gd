@@ -172,6 +172,7 @@ func _physics_process(delta: float) -> void:
 			if reload_queued:
 				if weapon_controller.reload():
 					weapon_controller.broadcast_reload_sound(peer_id)
+					play_reload_animation_for_all()
 				reload_queued = false
 		simulate_server_movement(delta)
 		state_timer += delta
@@ -288,6 +289,18 @@ func play_recoil_animation() -> void:
 	animation_tree.set("parameters/recoil/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
+func play_reload_animation_for_all() -> void:
+	if multiplayer.is_server():
+		play_reload_animation.rpc()
+	else:
+		play_reload_animation()
+
+
+@rpc("authority", "call_local", "reliable")
+func play_reload_animation() -> void:
+	animation_tree.set("parameters/rifle_reload/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+
+
 func get_effective_aim_pitch() -> float:
 	return clampf(server_aim_pitch + recoil_pitch_offset, MIN_AIM_PITCH, MAX_AIM_PITCH)
 
@@ -358,6 +371,7 @@ func reset_for_playtest(spawn_position: Vector3) -> void:
 		health.current_health = health.maximum_health
 		health.is_incapacitated = false
 		health.health_changed.emit(health.current_health, health.maximum_health)
+		health.reset_body_part_health()
 	set_process_input(true)
 	set_physics_process(true)
 	show_respawned.rpc()
@@ -374,6 +388,9 @@ func teleport_for_playtest(spawn_position: Vector3) -> void:
 @rpc("authority", "call_remote", "reliable")
 func show_respawned() -> void:
 	if peer_id == multiplayer.get_unique_id():
+		var pause_menu := get_node_or_null("/root/GameRoot/PauseMenu") as CanvasLayer
+		if pause_menu != null:
+			pause_menu.call("set_self_respawn_visible", false)
 		var elimination_screen := get_node_or_null("/root/GameRoot/EliminationScreen") as CanvasLayer
 		if elimination_screen != null:
 			elimination_screen.visible = false

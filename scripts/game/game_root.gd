@@ -7,14 +7,17 @@ extends Node3D
 @onready var connection_screen: CanvasLayer = $ConnectionScreen
 @onready var elimination_screen: CanvasLayer = $EliminationScreen
 @onready var pause_menu: CanvasLayer = $PauseMenu
+@onready var body_part_health_label: Label = $HUD/BodyPartHealth
 
 var pause_menu_open := false
+var displayed_health_component: HealthComponent
 
 
 func _ready() -> void:
 	pause_menu.connect("continue_requested", close_pause_menu)
 	pause_menu.connect("disconnect_requested", disconnect_to_join_screen)
-	pause_menu.connect("respawn_all_requested", respawn_everybody_for_playtest)
+	pause_menu.connect("respawn_all_requested", _on_respawn_all_requested)
+	pause_menu.connect("respawn_self_requested", _on_respawn_self_requested)
 	pause_menu.connect("randomize_spawns_requested", teleport_everybody_to_random_spawns)
 	NetworkSession.peer_connected.connect(on_peer_connected)
 	NetworkSession.peer_disconnected.connect(on_peer_disconnected)
@@ -67,9 +70,10 @@ func get_join_address_from_args() -> String:
 func _process(_delta: float) -> void:
 	if NetworkSession.is_server():
 		update_status("Host on :%d | %d players" % [NetworkSession.DEFAULT_PORT, players.get_player_count()])
+	update_body_part_health_display()
 
 
-func _unhandled_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed and not event.echo:
 		if not connection_screen.visible:
 			toggle_pause_menu()
@@ -123,6 +127,57 @@ func respawn_everybody_for_playtest() -> void:
 			match_director.register_player(peer_id, int(player.get("team_id")))
 
 
+func _on_respawn_all_requested() -> void:
+	if multiplayer.is_server():
+		respawn_everybody_for_playtest()
+	else:
+		request_respawn_all.rpc_id(1)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_respawn_all() -> void:
+	if not multiplayer.is_server():
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if sender_id > 1 and not multiplayer.get_peers().has(sender_id):
+		return
+	respawn_everybody_for_playtest()
+
+
+func _on_respawn_self_requested() -> void:
+	if multiplayer.is_server():
+		respawn_player_for_playtest(multiplayer.get_unique_id())
+	else:
+		request_respawn_self.rpc_id(1)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_respawn_self() -> void:
+	if not multiplayer.is_server():
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if sender_id <= 1 or not multiplayer.get_peers().has(sender_id):
+		return
+	respawn_player_for_playtest(sender_id)
+
+
+func respawn_player_for_playtest(peer_id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	# Let an eliminated actor finish freeing before MultiplayerSpawner reuses its name.
+	await get_tree().create_timer(0.3).timeout
+	if match_director.phase == MatchDirector.Phase.COMPLETE:
+		match_director.reset_for_playtest()
+		for player in players.get_players():
+			var player_state := player.get_node_or_null("State") as PlayerState
+			if player_state != null and player_state.status == PlayerState.LifeStatus.ALIVE:
+				match_director.register_player(int(player.get("peer_id")), int(player.get("team_id")))
+	players.respawn_peers([peer_id])
+	var respawned_player := players.get_player(peer_id)
+	if respawned_player != null:
+		match_director.register_player(peer_id, int(respawned_player.get("team_id")))
+
+
 func teleport_everybody_to_random_spawns() -> void:
 	if not multiplayer.is_server():
 		return
@@ -140,6 +195,7 @@ func notify_player_eliminated(peer_id: int) -> void:
 @rpc("authority", "call_remote", "reliable")
 func show_elimination_screen() -> void:
 	elimination_screen.visible = true
+	pause_menu.set_self_respawn_visible(true)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var local_player := players.get_player(multiplayer.get_unique_id())
 	if local_player != null:
@@ -164,6 +220,40 @@ func on_connection_failed(message: String) -> void:
 
 func on_connected_to_server() -> void:
 	update_status("Connected to server.")
+
+
+func update_body_part_health_display() -> void:
+	var local_player := players.get_player(multiplayer.get_unique_id())
+	var health := local_player.get_node_or_null("Health") as HealthComponent if local_player != null else null
+	if health != displayed_health_component:
+		if is_instance_valid(displayed_health_component):
+			if displayed_health_component.body_part_health_changed.is_connected(_on_body_part_health_changed):
+				displayed_health_component.body_part_health_changed.disconnect(_on_body_part_health_changed)
+		displayed_health_component = health
+		if is_instance_valid(displayed_health_component):
+			displayed_health_component.body_part_health_changed.connect(_on_body_part_health_changed)
+		refresh_body_part_health_text()
+
+
+func _on_body_part_health_changed(_health: Dictionary, _maximums: Dictionary) -> void:
+	refresh_body_part_health_text()
+
+
+func refresh_body_part_health_text() -> void:
+	if not is_instance_valid(displayed_health_component):
+		body_part_health_label.text = "BODY HEALTH"
+		return
+	var health := displayed_health_component
+	body_part_health_label.text = "BODY HEALTH\nHEAD  %d / %d\nTORSO  %d / %d\nSTOMACH  %d / %d\nLOWER  %d / %d" % [
+		roundi(float(health.body_part_health.get("head", 0.0))),
+		roundi(float(health.body_part_maximums.get("head", 0.0))),
+		roundi(float(health.body_part_health.get("torso", 0.0))),
+		roundi(float(health.body_part_maximums.get("torso", 0.0))),
+		roundi(float(health.body_part_health.get("stomach", 0.0))),
+		roundi(float(health.body_part_maximums.get("stomach", 0.0))),
+		roundi(float(health.body_part_health.get("lower", 0.0))),
+		roundi(float(health.body_part_maximums.get("lower", 0.0)))
+	]
 
 
 func update_status(message: String) -> void:

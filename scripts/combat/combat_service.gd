@@ -62,6 +62,7 @@ func request_reload() -> void:
 	var weapon := player.get_node("Torso/Armature/Skeleton3D/left_hand_bone/Weapon") as WeaponController
 	if weapon.reload():
 		weapon.broadcast_reload_sound(multiplayer.get_remote_sender_id())
+		player.call("play_reload_animation_for_all")
 	sync_weapon_ammo(multiplayer.get_remote_sender_id(), weapon)
 
 
@@ -110,8 +111,11 @@ func resolve_fire(
 	if bullet == null:
 		return false
 	var aim_direction: Vector3 = -muzzle.global_transform.basis.z.normalized()
-	var shooter_head_hitbox := shooter.get_node("Torso/Armature/Skeleton3D/head_bone/HeadHitbox") as Area3D
-	var excluded_rids: Array[RID] = [shooter.get_rid(), shooter_head_hitbox.get_rid()]
+	var excluded_rids: Array[RID] = [shooter.get_rid()]
+	for hitbox_node in shooter.find_children("*", "Area3D", true, false):
+		var hitbox := hitbox_node as Area3D
+		if hitbox != null and hitbox.is_in_group("player_hitboxes"):
+			excluded_rids.append(hitbox.get_rid())
 	var projectile_id := projectile_service.spawn_projectile(
 		peer_id,
 		bullet,
@@ -132,12 +136,38 @@ func apply_projectile_hit(collider: Object, bullet: BulletInstance, damage_scale
 	var hitbox := collider as Node3D
 	if hitbox == null:
 		return false
+	if hitbox is CharacterBody3D and hitbox.has_node("Health") and not hitbox.is_in_group("bots"):
+		return false
 	var target := hitbox
-	if hitbox.is_in_group("head_hitboxes"):
+	var multiplier := 1.0
+	if hitbox is Area3D and hitbox.is_in_group("player_hitboxes"):
+		multiplier = float(hitbox.get_meta("damage_multiplier", 1.0))
+		var ancestor := hitbox.get_parent()
+		while ancestor != null:
+			if ancestor.get_node_or_null("Health") is HealthComponent:
+				target = ancestor as Node3D
+				break
+			ancestor = ancestor.get_parent()
+	elif hitbox.is_in_group("head_hitboxes"):
 		target = hitbox.get_parent().get_parent() as Node3D
 	var health := target.get_node_or_null("Health") as HealthComponent
-	if health == null or not health.apply_damage(bullet.definition.damage * damage_scale):
+	var final_damage := bullet.definition.damage * damage_scale * multiplier
+	var damage_applied := false
+	if health != null:
+		if hitbox.is_in_group("player_hitboxes"):
+			var body_part := str(hitbox.get_meta("body_part", ""))
+			if body_part.is_empty():
+				body_part = hitbox.name.to_lower().replace(" ", "").trim_suffix("hitbox")
+			if health.body_part_health.has(body_part):
+				damage_applied = health.apply_body_part_damage(body_part, final_damage)
+			else:
+				damage_applied = health.apply_damage(final_damage)
+		else:
+			damage_applied = health.apply_damage(final_damage)
+	if not damage_applied:
 		return false
+	if hitbox.is_in_group("player_hitboxes"):
+		print("%s hit %s for %.1f damage (x%.2f)" % [hitbox.name, target.name, final_damage, multiplier])
 	var target_state := target.get_node_or_null("State") as PlayerState
 	if target_state != null and target_state.status == PlayerState.LifeStatus.ELIMINATED:
 		if target.is_in_group("bots"):

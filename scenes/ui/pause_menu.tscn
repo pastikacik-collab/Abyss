@@ -55,7 +55,11 @@ visible = false
 
 [node name="RespawnAllButton" type="Button" parent="Center/Panel/Margin/Content"]
 custom_minimum_size = Vector2(0, 40)
-text = "Respawn everybody"
+text = "Respawn all players"
+
+[node name="RespawnSelfButton" type="Button" parent="Center/Panel/Margin/Content"]
+custom_minimum_size = Vector2(0, 40)
+text = "Respawn yourself"
 visible = false
 
 [node name="RandomSpawnsButton" type="Button" parent="Center/Panel/Margin/Content"]

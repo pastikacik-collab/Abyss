@@ -3,19 +3,28 @@ extends Node
 ## Server-owned health and a small incapacitated/revive lifecycle.
 
 signal health_changed(current_health: float, maximum_health: float)
+signal body_part_health_changed(health: Dictionary, maximums: Dictionary)
 signal incapacitated
 signal eliminated
 signal revived
 
 @export var maximum_health := 100.0
 @export var revive_health := 35.0
+@export var body_part_max_health := 100.0
 
 var current_health := 100.0
 var is_incapacitated := false
+var body_part_health: Dictionary = {}
+var body_part_maximums: Dictionary = {}
+
+const BODY_PART_NAMES := ["head", "torso", "stomach", "lower"]
 
 
 func _ready() -> void:
 	current_health = maximum_health
+	for part_name in BODY_PART_NAMES:
+		body_part_health[part_name] = body_part_max_health
+		body_part_maximums[part_name] = body_part_max_health
 
 
 func apply_damage(amount: float) -> bool:
@@ -33,6 +42,35 @@ func apply_damage(amount: float) -> bool:
 		get_parent().get_node("State").status = PlayerState.LifeStatus.INCAPACITATED
 		incapacitated.emit()
 	return true
+
+
+func apply_body_part_damage(part_name: String, amount: float) -> bool:
+	if not multiplayer.is_server() or amount <= 0.0 or not body_part_health.has(part_name):
+		return false
+	body_part_health[part_name] = maxf(float(body_part_health[part_name]) - amount, 0.0)
+	var health_copy := body_part_health.duplicate()
+	var maximums_copy := body_part_maximums.duplicate()
+	body_part_health_changed.emit(health_copy, maximums_copy)
+	sync_body_part_health.rpc(health_copy)
+	return apply_damage(amount)
+
+
+func reset_body_part_health() -> void:
+	for part_name in BODY_PART_NAMES:
+		body_part_health[part_name] = float(body_part_maximums[part_name])
+	body_part_health_changed.emit(body_part_health.duplicate(), body_part_maximums.duplicate())
+	if multiplayer.is_server():
+		sync_body_part_health.rpc(body_part_health.duplicate())
+
+
+@rpc("authority", "call_remote", "reliable")
+func sync_body_part_health(health: Dictionary) -> void:
+	if multiplayer.is_server():
+		return
+	for part_name in BODY_PART_NAMES:
+		if health.has(part_name):
+			body_part_health[part_name] = float(health[part_name])
+	body_part_health_changed.emit(body_part_health.duplicate(), body_part_maximums.duplicate())
 
 
 func revive() -> bool:
