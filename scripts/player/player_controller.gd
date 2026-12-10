@@ -11,6 +11,8 @@ const MIN_AIM_PITCH := deg_to_rad(-75.0)
 const MAX_AIM_PITCH := deg_to_rad(75.0)
 const ADS_BLEND_SPEED := 3.0
 const LEAN_BLEND_SPEED := 4.0
+const CROUCH_BLEND_SPEED := 5.0
+const CROUCH_SPEED := 3.0
 const RECOIL_RECOVERY_SPEED := 1.0
 const JUMP_VELOCITY := 8.0
 
@@ -63,6 +65,9 @@ var ads_active := false
 var server_ads_active := false
 var ads_blend_value := 0.0
 var default_camera_fov := 80.0
+var crouch_active := false
+var server_crouch_active := false
+var crouch_blend_value := 0.0
 var lean_target := 0.0
 var server_lean_target := 0.0
 var lean_blend_value := 0.0
@@ -119,8 +124,11 @@ func _physics_process(delta: float) -> void:
 		return
 	update_ads_blend(delta)
 	update_lean_blend(delta)
+	update_crouch_blend(delta)
 	update_weapon_recoil_recovery(delta)
 	if peer_id == multiplayer.get_unique_id() and not menu_open:
+		if Input.is_action_just_pressed("crouch"):
+			set_crouch_active(not crouch_active)
 		if Input.is_action_just_pressed("lean_left"):
 			set_lean_target(0.0 if lean_target == -1.0 else -1.0)
 		elif Input.is_action_just_pressed("lean_right"):
@@ -176,7 +184,8 @@ func _physics_process(delta: float) -> void:
 				velocity,
 				is_on_floor(),
 				server_ads_active,
-				server_lean_target
+				server_lean_target,
+				server_crouch_active
 			)
 	else:
 		if peer_id == multiplayer.get_unique_id():
@@ -320,6 +329,20 @@ func update_lean_blend(delta: float) -> void:
 	animation_tree.set("parameters/BlendLean/blend_position", lean_blend_value)
 
 
+func set_crouch_active(active: bool) -> void:
+	crouch_active = active
+	if multiplayer.is_server():
+		server_crouch_active = active
+	if active:
+		sprint_input = false
+
+
+func update_crouch_blend(delta: float) -> void:
+	var target_blend := 1.0 if crouch_active else 0.0
+	crouch_blend_value = move_toward(crouch_blend_value, target_blend, CROUCH_BLEND_SPEED * delta)
+	animation_tree.set("parameters/crouch_add/add_amount", crouch_blend_value)
+
+
 func reset_for_playtest(spawn_position: Vector3) -> void:
 	teleport_for_playtest(spawn_position)
 	velocity = Vector3.ZERO
@@ -327,6 +350,7 @@ func reset_for_playtest(spawn_position: Vector3) -> void:
 	sprint_input = false
 	jump_queued = false
 	set_lean_target(0.0)
+	set_crouch_active(false)
 	input_disabled = false
 	state.status = PlayerState.LifeStatus.ALIVE
 	var health := get_node_or_null("Health") as HealthComponent
@@ -371,7 +395,8 @@ func read_and_send_client_input(delta: float) -> void:
 		jump_queued,
 		not menu_open and Input.is_action_pressed("sprint"),
 		Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT),
-		lean_target
+		lean_target,
+		crouch_active
 	)
 	jump_queued = false
 	if interact_queued:
@@ -396,7 +421,7 @@ func simulate_server_movement(delta: float) -> void:
 	var direction := global_transform.basis * Vector3(move_input.x, 0.0, move_input.y)
 	direction.y = 0.0
 	direction = direction.limit_length(1.0)
-	var movement_speed := SPRINT_SPEED if sprint_input else MOVE_SPEED
+	var movement_speed := CROUCH_SPEED if server_crouch_active else (SPRINT_SPEED if sprint_input else MOVE_SPEED)
 	velocity.x = direction.x * movement_speed
 	velocity.z = direction.z * movement_speed
 	if is_on_floor() and velocity.y <= 0.0:
@@ -419,7 +444,8 @@ func submit_input(
 	jump_pressed: bool,
 	sprint_pressed: bool = false,
 	ads_pressed: bool = false,
-	client_lean_target: float = 0.0
+	client_lean_target: float = 0.0,
+	crouch_pressed: bool = false
 ) -> void:
 	if (
 		not multiplayer.is_server()
@@ -440,12 +466,13 @@ func submit_input(
 	server_aim_pitch = clampf(client_pitch - recoil_pitch_offset, MIN_AIM_PITCH, MAX_AIM_PITCH)
 	set_head_aim_pitch(get_effective_aim_pitch())
 	set_ads_active(ads_pressed)
+	set_crouch_active(crouch_pressed)
 	if is_finite(client_lean_target):
 		set_lean_target(client_lean_target)
 	last_input_received_msec = now
 	if is_finite(input_vector.x) and is_finite(input_vector.y):
 		move_input = input_vector.limit_length(1.0)
-	sprint_input = sprint_pressed
+	sprint_input = sprint_pressed and not server_crouch_active
 	if jump_pressed:
 		jump_queued = true
 
@@ -458,7 +485,8 @@ func replicate_state(
 	server_velocity: Vector3,
 	server_grounded: bool = true,
 	server_ads: bool = false,
-	server_lean: float = 0.0
+	server_lean: float = 0.0,
+	server_crouch: bool = false
 ) -> void:
 	if multiplayer.is_server():
 		return
@@ -471,6 +499,7 @@ func replicate_state(
 	if peer_id != multiplayer.get_unique_id():
 		set_ads_active(server_ads)
 		set_lean_target(server_lean)
+		set_crouch_active(server_crouch)
 
 func switch_perspective() -> void:
 	if camera.position.z == 0.0:

@@ -80,6 +80,9 @@ radius = 0.42
 [sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_ugbui"]
 animation = &"ads"
 
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_uf5tr"]
+animation = &"crouch"
+
 [sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_h17s1"]
 animation = &"standby"
 
@@ -123,21 +126,20 @@ blend_point_2/node = SubResource("AnimationNodeAnimation_kvlxm")
 blend_point_2/pos = 0.0
 blend_point_2/name = &"lean_center"
 
-[sub_resource type="AnimationNodeTimeScale" id="AnimationNodeTimeScale_h17s1"]
-
 [sub_resource type="AnimationNodeBlend2" id="AnimationNodeBlend2_fcs02"]
 filters = ["Armature/Skeleton3D:LeftHand", "Armature/Skeleton3D:RightHand"]
 
-[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_uf5tr"]
-animation = &"rifle_recoil"
+[sub_resource type="AnimationNodeAdd2" id="AnimationNodeAdd2_fm80t"]
+filter_enabled = true
+filters = ["Armature/Skeleton3D:Root", "Armature/Skeleton3D:Stomach", "Armature/Skeleton3D:Torso"]
 
 [sub_resource type="AnimationNodeBlendTree" id="AnimationNodeBlendTree_h17s1"]
-graph_offset = Vector2(-170.50203, 127.63485)
-nodes/output/position = Vector2(960, 213.33333)
+graph_offset = Vector2(-639.102, 319.64468)
+nodes/output/position = Vector2(946.6667, 160)
 nodes/Animation/node = SubResource("AnimationNodeAnimation_h17s1")
 nodes/Animation/position = Vector2(-266.66666, 346.66666)
 nodes/BlendAimPitch/node = SubResource("AnimationNodeBlendSpace1D_gx1jg")
-nodes/BlendAimPitch/position = Vector2(-266.66666, 813.3333)
+nodes/BlendAimPitch/position = Vector2(-266.66666, 1040)
 nodes/Add2/node = SubResource("AnimationNodeAdd2_h17s1")
 nodes/Add2/position = Vector2(160, 253.33333)
 nodes/ads_blend/node = SubResource("AnimationNodeBlend2_fcs02")
@@ -145,14 +147,14 @@ nodes/ads_blend/position = Vector2(-40, 320)
 "nodes/Animation 2/node" = SubResource("AnimationNodeAnimation_ugbui")
 "nodes/Animation 2/position" = Vector2(-266.66666, 573.3333)
 nodes/BlendLean/node = SubResource("AnimationNodeBlendSpace1D_kvlxm")
-nodes/BlendLean/position = Vector2(226.66667, 533.3333)
+nodes/BlendLean/position = Vector2(-266.66666, 1293.3334)
 "nodes/Add2 2/node" = SubResource("AnimationNodeAdd2_je7p5")
-"nodes/Add2 2/position" = Vector2(506.66666, 293.33334)
-nodes/TimeScale/node = SubResource("AnimationNodeTimeScale_h17s1")
-nodes/TimeScale/position = Vector2(666.6667, 706.6667)
-"nodes/recoil 2/node" = SubResource("AnimationNodeAnimation_uf5tr")
-"nodes/recoil 2/position" = Vector2(520, 733.3333)
-node_connections = [&"output", 0, &"Add2 2", &"Add2", 0, &"BlendAimPitch", &"Add2", 1, &"ads_blend", &"ads_blend", 0, &"Animation", &"ads_blend", 1, &"Animation 2", &"Add2 2", 0, &"Add2", &"Add2 2", 1, &"BlendLean", &"TimeScale", 0, &"recoil 2"]
+"nodes/Add2 2/position" = Vector2(360, 213.33333)
+nodes/crouch_add/node = SubResource("AnimationNodeAdd2_fm80t")
+nodes/crouch_add/position = Vector2(640, 186.66667)
+"nodes/Animation 3/node" = SubResource("AnimationNodeAnimation_uf5tr")
+"nodes/Animation 3/position" = Vector2(-266.66666, 813.3333)
+node_connections = [&"output", 0, &"crouch_add", &"Add2", 0, &"BlendAimPitch", &"Add2", 1, &"ads_blend", &"ads_blend", 0, &"Animation", &"ads_blend", 1, &"Animation 2", &"Add2 2", 0, &"Add2", &"Add2 2", 1, &"BlendLean", &"crouch_add", 0, &"Add2 2", &"crouch_add", 1, &"Animation 3"]
 
 [sub_resource type="Animation" id="Animation_je7p5"]
 length = 0.001
@@ -265,6 +267,40 @@ tracks/3/interp = 1
 tracks/3/loop_wrap = true
 tracks/3/keys = PackedFloat32Array(0, 1, 0, 2.4198813, 0)
 
+[sub_resource type="Animation" id="Animation_3j4b4"]
+resource_name = "crouch"
+tracks/0/type = "rotation_3d"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Armature/Skeleton3D:Root")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, 0.5, 0, 0, 0.8660254)
+tracks/1/type = "rotation_3d"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Armature/Skeleton3D:Stomach")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = PackedFloat32Array(0, 1, -0.7933533, 0, 0, 0.6087614)
+tracks/2/type = "rotation_3d"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Armature/Skeleton3D:Torso")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = PackedFloat32Array(0, 1, 0.38268363, 0, 0, 0.92387944)
+
+[sub_resource type="Animation" id="Animation_yj68g"]
+resource_name = "crouch_torso"
+tracks/0/type = "rotation_3d"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Armature/Skeleton3D:Torso")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, 0.38268363, 0, 0, 0.92387944)
+
 [sub_resource type="Animation" id="Animation_fm80t"]
 resource_name = "idle"
 tracks/0/type = "rotation_3d"
@@ -372,7 +408,7 @@ length = 0.001
 tracks/0/type = "rotation_3d"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("Armature/Skeleton3D:Torso")
+tracks/0/path = NodePath("Armature/Skeleton3D:Root")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = PackedFloat32Array(0, 1, 0, 0, 0, 1)
@@ -382,34 +418,20 @@ resource_name = "lean_left"
 tracks/0/type = "rotation_3d"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("Armature/Skeleton3D:Stomach")
+tracks/0/path = NodePath("Armature/Skeleton3D:Root")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
-tracks/0/keys = PackedFloat32Array(0, 1, 0, 0, 0.087155744, 0.9961947)
-tracks/1/type = "rotation_3d"
-tracks/1/imported = false
-tracks/1/enabled = true
-tracks/1/path = NodePath("Armature/Skeleton3D:Lower")
-tracks/1/interp = 1
-tracks/1/loop_wrap = true
-tracks/1/keys = PackedFloat32Array(0, 1, 0, 0, 0.1305262, 0.9914449)
+tracks/0/keys = PackedFloat32Array(0, 1, 0, 0, 0.1305262, 0.9914449)
 
 [sub_resource type="Animation" id="Animation_uf5tr"]
 resource_name = "lean_right"
 tracks/0/type = "rotation_3d"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("Armature/Skeleton3D:Lower")
+tracks/0/path = NodePath("Armature/Skeleton3D:Root")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
-tracks/0/keys = PackedFloat32Array(0, 1, 0, 0, -0.13052619, 0.9914449)
-tracks/1/type = "rotation_3d"
-tracks/1/imported = false
-tracks/1/enabled = true
-tracks/1/path = NodePath("Armature/Skeleton3D:Stomach")
-tracks/1/interp = 1
-tracks/1/loop_wrap = true
-tracks/1/keys = PackedFloat32Array(0, 1, 0, 0, -0.08715576, 0.9961947)
+tracks/0/keys = PackedFloat32Array(0, 1, 0, 0, -0.13052617, 0.9914449)
 
 [sub_resource type="Animation" id="Animation_fcs02"]
 resource_name = "look_center"
@@ -675,6 +697,8 @@ tracks/21/keys = PackedFloat32Array(0, 1, 1.48429535e-08, 2.3283064e-09, 7.91624
 _data = {
 &"RESET": SubResource("Animation_je7p5"),
 &"ads": SubResource("Animation_myrg7"),
+&"crouch": SubResource("Animation_3j4b4"),
+&"crouch_torso": SubResource("Animation_yj68g"),
 &"idle": SubResource("Animation_fm80t"),
 &"lean_center": SubResource("Animation_lgqa7"),
 &"lean_left": SubResource("Animation_kvlxm"),
@@ -715,35 +739,35 @@ bones/0/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 bones/0/enabled = true
 bones/0/position = Vector3(0, 0, 0)
 bones/0/rotation = Quaternion(0, 0, 0, 1)
-bones/0/scale = Vector3(1.0000001, 1.0000001, 1.0000001)
+bones/0/scale = Vector3(1.0000001, 1.0000005, 1.0000005)
 bones/1/name = "Lower"
 bones/1/parent = 0
 bones/1/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 bones/1/enabled = true
 bones/1/position = Vector3(0, 1, 0)
 bones/1/rotation = Quaternion(0, 0, 0, 1)
-bones/1/scale = Vector3(1.0000004, 1.0000004, 1.0000004)
+bones/1/scale = Vector3(1.0000004, 1.0000006, 1.0000006)
 bones/2/name = "Stomach"
 bones/2/parent = 1
 bones/2/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0774877, 0)
 bones/2/enabled = true
 bones/2/position = Vector3(0, 1.0774877, 0)
 bones/2/rotation = Quaternion(0, 0, 0, 1)
-bones/2/scale = Vector3(1.0000013, 1.0000012, 1.0000002)
+bones/2/scale = Vector3(1.0000019, 1.0000017, 1.0000007)
 bones/3/name = "Torso"
 bones/3/parent = 2
 bones/3/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.253248, 0)
 bones/3/enabled = true
 bones/3/position = Vector3(0, 1.253248, 0)
 bones/3/rotation = Quaternion(0, 0, 0, 1)
-bones/3/scale = Vector3(1.0000007, 1.0000001, 1.0000004)
+bones/3/scale = Vector3(1.0000012, 1.0000008, 1)
 bones/4/name = "Torso.001"
 bones/4/parent = 3
 bones/4/rest = Transform3D(0.9975314, -0.070213474, 0.0010474981, 0.069863, 0.9938366, 0.08607132, -0.0070844074, -0.08578567, 0.9962884, 0, 1.3220239, 0)
 bones/4/enabled = true
 bones/4/position = Vector3(0, 1.3220239, 0)
 bones/4/rotation = Quaternion(-0.043030694, 0.002036121, 0.035073288, 0.99845594)
-bones/4/scale = Vector3(0.99999994, 1.0000001, 1)
+bones/4/scale = Vector3(1, 1.0000007, 1.0000001)
 bones/5/name = "Head"
 bones/5/parent = 3
 bones/5/rest = Transform3D(1.4337876, 0, 0, 0, 1.4337876, 0, 0, 0, 1.4337876, 0, 2.0177941, 0)
@@ -793,7 +817,7 @@ skin = SubResource("Skin_owoq0")
 skeleton = NodePath("..")
 
 [node name="left_hand_bone" type="BoneAttachment3D" parent="Torso/Armature/Skeleton3D" unique_id=1003561023]
-transform = Transform3D(0.8724078, 0, 0, 0, 0.8724075, 0, 0, 0, 0.87240654, 1.1773688, 4.3677783, -1.6256564)
+transform = Transform3D(0.8724087, 0, 0, 0, 0.87240905, 0, 0, 0, 0.87240714, 1.17737, 4.3677826, -1.6256574)
 bone_name = "LeftHand"
 bone_idx = 7
 
@@ -826,7 +850,7 @@ transform = Transform3D(1.7, 0, 0, 0, 1.7, 0, 0, 0, 1.7, 0, 0, 0)
 transform = Transform3D(-2.5712586e-08, 0, -0.5882353, 0, 0.5882352, 0, 0.5882354, 0, -2.5712582e-08, 0.6200206, 0.16346431, 0)
 
 [node name="right_hand_bone" type="BoneAttachment3D" parent="Torso/Armature/Skeleton3D" unique_id=932030933]
-transform = Transform3D(-0.05971303, -0.7475556, 0.23423892, 0.78294086, -0.048947472, 0.043377418, -0.026680043, 0.23672235, 0.7486801, 1.1106747, 4.708224, -3.3715858)
+transform = Transform3D(-0.05971309, -0.74755645, 0.23423918, 0.7829423, -0.04894756, 0.043377496, -0.026680063, 0.23672251, 0.74868065, 1.1106759, 4.7082286, -3.3715882)
 bone_name = "RightHand"
 bone_idx = 9
 
@@ -835,7 +859,7 @@ transform = Transform3D(0.5834409, 0, 0, 0, 0.5834409, 0, 0, 0, 0.5834409, 0, 0,
 mesh = SubResource("SphereMesh_1x3kl")
 
 [node name="head_bone" type="BoneAttachment3D" parent="Torso/Armature/Skeleton3D" unique_id=61484041]
-transform = Transform3D(1.4337922, 0, 0, 0, 1.4337914, 0, 0, 0, 1.4337903, 0, 5.750624, 0)
+transform = Transform3D(1.4337938, 0, 0, 0, 1.4337939, 0, 0, 0, 1.4337914, 0, 5.750631, 0)
 bone_name = "Head"
 bone_idx = 5
 
@@ -878,7 +902,7 @@ parameters/Add2/add_amount = 1.0
 parameters/ads_blend/blend_amount = 0.0
 parameters/BlendLean/blend_position = 0.0
 "parameters/Add2 2/add_amount" = 1.0
-parameters/TimeScale/scale = 20.0
+parameters/crouch_add/add_amount = 0.0
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="Torso" unique_id=1632684046]
 libraries/ = SubResource("AnimationLibrary_je7p5")
