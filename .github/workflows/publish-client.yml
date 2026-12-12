@@ -1,9 +1,6 @@
 name: Publish Windows client to itch.io
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
@@ -69,13 +66,6 @@ jobs:
 
       - name: Install Butler
         uses: remarkablegames/setup-butler@v3.0.4
-
-      - name: Upload versioned Windows ZIP
-        uses: actions/upload-artifact@v4
-        with:
-          name: Abyss-${{ steps.version.outputs.client_version }}-windows
-          path: builds/Abyss-${{ steps.version.outputs.client_version }}-windows.zip
-          if-no-files-found: error
 
       - name: Push Windows beta to itch.io
         shell: bash
