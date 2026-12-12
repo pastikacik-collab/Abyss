@@ -3,16 +3,12 @@
 [ext_resource type="Script" uid="uid://cbstvkgiw8ipc" path="res://scripts/player/player_controller.gd" id="1_player"]
 [ext_resource type="Script" uid="uid://cswcjo1fo3n6t" path="res://scripts/player/player_state.gd" id="2_state"]
 [ext_resource type="Script" uid="uid://lrqry13gsuk1" path="res://scripts/player/health_component.gd" id="3_health"]
-[ext_resource type="PackedScene" uid="uid://c8edupetyryj7" path="res://resources/weapons/rifle_AR15.res" id="4_0owmy"]
+[ext_resource type="PackedScene" path="res://scenes/weapons/rifle_ar15.tscn" id="4_0owmy"]
 [ext_resource type="Script" uid="uid://brd6ghu8eckmo" path="res://scripts/inventory/inventory_component.gd" id="4_inventory"]
-[ext_resource type="Script" uid="uid://cyh40c6tcgtkd" path="res://scripts/weapons/weapon_controller.gd" id="5_weapon"]
-[ext_resource type="Resource" uid="uid://dqgowb513obbt" path="res://resources/weapons/test_weapon.tres" id="6_weapon_definition"]
-[ext_resource type="AudioStream" uid="uid://bqex8c8hbbrn6" path="res://audio/rifles/m4a1_shot.mp3" id="7_shot_audio"]
-[ext_resource type="AudioStream" uid="uid://b523xor7mul67" path="res://audio/rifles/m4a1_reload.mp3" id="8_reload_audio"]
 [ext_resource type="AudioStream" uid="uid://cxvhljs212ci7" path="res://audio/player/Footsteps Grass Sound Effect (HD).mp3" id="10_h17s1"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_kdqbs"]
-size = Vector3(0.9398041, 1.6032715, 0.41397858)
+size = Vector3(0.9398041, 1.6032715, 1.2495623)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_imfod"]
 resource_name = "Material"
@@ -138,6 +134,9 @@ blend_point_2/node = SubResource("AnimationNodeAnimation_kvlxm")
 blend_point_2/pos = 0.0
 blend_point_2/name = &"lean_center"
 
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_recoil"]
+animation = &"rifle_recoil"
+
 [sub_resource type="AnimationNodeBlend2" id="AnimationNodeBlend2_fcs02"]
 filters = ["Armature/Skeleton3D:LeftHand", "Armature/Skeleton3D:RightHand"]
 
@@ -145,12 +144,15 @@ filters = ["Armature/Skeleton3D:LeftHand", "Armature/Skeleton3D:RightHand"]
 filter_enabled = true
 filters = ["Armature/Skeleton3D:Root", "Armature/Skeleton3D:Stomach", "Armature/Skeleton3D:Torso"]
 
+[sub_resource type="AnimationNodeOneShot" id="AnimationNodeOneShot_recoil"]
+filter_enabled = true
+filters = ["Armature/Skeleton3D:LeftHand", "Armature/Skeleton3D:RightHand"]
+
 [sub_resource type="AnimationNodeOneShot" id="AnimationNodeOneShot_8ydkj"]
 filter_enabled = true
 filters = ["Armature/Skeleton3D:LeftHand", "Armature/Skeleton3D:RightHand"]
 
 [sub_resource type="AnimationNodeBlendTree" id="AnimationNodeBlendTree_h17s1"]
-graph_offset = Vector2(-277.1604, 79.79806)
 nodes/output/position = Vector2(1013.3333, 200)
 nodes/Animation/node = SubResource("AnimationNodeAnimation_h17s1")
 nodes/Animation/position = Vector2(-266.66666, 346.66666)
@@ -174,7 +176,11 @@ nodes/crouch_add/position = Vector2(560, 186.66667)
 "nodes/Animation 4/position" = Vector2(413.33334, 640)
 nodes/rifle_reload/node = SubResource("AnimationNodeOneShot_8ydkj")
 nodes/rifle_reload/position = Vector2(813.3333, 200)
-node_connections = [&"output", 0, &"rifle_reload", &"Add2", 0, &"BlendAimPitch", &"Add2", 1, &"ads_blend", &"ads_blend", 0, &"Animation", &"ads_blend", 1, &"Animation 2", &"Add2 2", 0, &"Add2", &"Add2 2", 1, &"BlendLean", &"crouch_add", 0, &"Add2 2", &"crouch_add", 1, &"Animation 3", &"rifle_reload", 0, &"crouch_add", &"rifle_reload", 1, &"Animation 4"]
+nodes/RecoilAnimation/node = SubResource("AnimationNodeAnimation_recoil")
+nodes/RecoilAnimation/position = Vector2(813.3333, 426.66666)
+nodes/recoil/node = SubResource("AnimationNodeOneShot_recoil")
+nodes/recoil/position = Vector2(1013.3333, 426.66666)
+node_connections = [&"output", 0, &"recoil", &"Add2", 0, &"BlendAimPitch", &"Add2", 1, &"ads_blend", &"ads_blend", 0, &"Animation", &"ads_blend", 1, &"Animation 2", &"Add2 2", 0, &"Add2", &"Add2 2", 1, &"BlendLean", &"crouch_add", 0, &"Add2 2", &"crouch_add", 1, &"Animation 3", &"rifle_reload", 0, &"crouch_add", &"rifle_reload", 1, &"Animation 4", &"recoil", 0, &"rifle_reload"]
 
 [sub_resource type="Animation" id="Animation_je7p5"]
 length = 0.001
@@ -264,14 +270,14 @@ tracks/0/enabled = true
 tracks/0/path = NodePath("Armature/Skeleton3D:LeftHand")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
-tracks/0/keys = PackedFloat32Array(0, 1, 0.023, 1.401, -1.214)
+tracks/0/keys = PackedFloat32Array(0, 1, 0.67953545, 1.295499, -1.2140013)
 tracks/1/type = "position_3d"
 tracks/1/imported = false
 tracks/1/enabled = true
 tracks/1/path = NodePath("Armature/Skeleton3D:RightHand")
 tracks/1/interp = 1
 tracks/1/loop_wrap = true
-tracks/1/keys = PackedFloat32Array(0, 1, 0.054800723, 1.7308731, -3.4601634)
+tracks/1/keys = PackedFloat32Array(0, 1, 0.6905986, 1.6102716, -3.3062005)
 tracks/2/type = "rotation_3d"
 tracks/2/imported = false
 tracks/2/enabled = true
@@ -285,7 +291,14 @@ tracks/3/enabled = true
 tracks/3/path = NodePath("Armature/Skeleton3D:Head")
 tracks/3/interp = 1
 tracks/3/loop_wrap = true
-tracks/3/keys = PackedFloat32Array(0, 1, 0, 2.4198813, 0)
+tracks/3/keys = PackedFloat32Array(0, 1, 0.17621087, 2.290246, 0)
+tracks/4/type = "rotation_3d"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Armature/Skeleton3D:Head")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = PackedFloat32Array(0, 1, 0, 0, -0.0874682, 0.9961673)
 
 [sub_resource type="Animation" id="Animation_3j4b4"]
 resource_name = "crouch"
@@ -761,8 +774,7 @@ collision_layer = 0
 script = ExtResource("1_player")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1285711176]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0018692017, 0.83518064, -0.0017356873)
-visible = false
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0018692017, 0.83518064, -0.30317354)
 shape = SubResource("BoxShape3D_kdqbs")
 
 [node name="State" type="Node" parent="." unique_id=1922302913]
@@ -822,7 +834,7 @@ bones/5/rest = Transform3D(1.4337876, 0, 0, 0, 1.4337876, 0, 0, 0, 1.4337876, 0,
 bones/5/enabled = true
 bones/5/position = Vector3(0, 2.4198813, 0)
 bones/5/rotation = Quaternion(0, 0, 0, 1)
-bones/5/scale = Vector3(1.4337887, 1.4337888, 1.4337888)
+bones/5/scale = Vector3(1.4337894, 1.4337894, 1.4337891)
 bones/6/name = "Bone"
 bones/6/parent = 5
 bones/6/rest = Transform3D(0.99999994, 0, 0, 0, 0.99999994, 0, 0, 0, 0.99999994, 0, 0, 0)
@@ -836,7 +848,7 @@ bones/7/rest = Transform3D(-0.03194537, 0.8711451, -0.034267426, -0.83329225, -0
 bones/7/enabled = true
 bones/7/position = Vector3(1.1773658, 1.0370378, -1.6256546)
 bones/7/rotation = Quaternion(0, 0, 0, 1)
-bones/7/scale = Vector3(0.8724057, 0.8724061, 0.87240577)
+bones/7/scale = Vector3(0.87240696, 0.8724071, 0.87240756)
 bones/8/name = "Bone_2"
 bones/8/parent = 7
 bones/8/rest = Transform3D(1.0000001, -5.1222737e-09, 4.48199e-08, 5.122274e-09, 0.99999994, 8.149073e-09, -4.48199e-08, -8.149072e-09, 1.0000001, -1.1920929e-06, -9.685755e-08, 2.0861626e-07)
@@ -850,7 +862,7 @@ bones/9/rest = Transform3D(-0.05971285, -0.7475533, 0.23423815, 0.7829378, -0.04
 bones/9/enabled = true
 bones/9/position = Vector3(1.110672, 1.3774829, -3.3715823)
 bones/9/rotation = Quaternion(0.091342315, 0.12326622, 0.7230539, 0.6735392)
-bones/9/scale = Vector3(0.7856668, 0.78566563, 0.78566575)
+bones/9/scale = Vector3(0.7856679, 0.78566587, 0.7856667)
 bones/10/name = "Bone_3"
 bones/10/parent = 9
 bones/10/rest = Transform3D(1, -1.5832484e-08, 4.6566133e-09, 1.5832484e-08, 1, -2.9685907e-08, -4.6566124e-09, 2.9685907e-08, 1, -7.147901e-07, 9.834766e-07, 2.9802322e-08)
@@ -865,7 +877,7 @@ skin = SubResource("Skin_owoq0")
 skeleton = NodePath("..")
 
 [node name="left_hand_bone" type="BoneAttachment3D" parent="Torso/Armature/Skeleton3D" unique_id=1003561023]
-transform = Transform3D(0.8724088, 0, 0, 0, 0.8724092, 0, 0, 0, 0.8724073, 1.17737, 4.3677826, -1.6256574)
+transform = Transform3D(0.87241006, 0, 0, 0, 0.8724102, 0, 0, 0, 0.8724091, 1.17737, 4.3677826, -1.6256574)
 bone_name = "LeftHand"
 bone_idx = 7
 
@@ -874,31 +886,12 @@ transform = Transform3D(0.5834409, 0, 0, 0, 0.5834409, 0, 0, 0, 0.5834409, 0, 0,
 mesh = SubResource("SphereMesh_1x3kl")
 
 [node name="Weapon" type="Node3D" parent="Torso/Armature/Skeleton3D/left_hand_bone" unique_id=1834193637]
-transform = Transform3D(3.343868, 0, 0, 0, 3.3438668, 0, 0, 0, 3.3438668, -0.055752277, -0.26041794, 0)
-script = ExtResource("5_weapon")
-definition = ExtResource("6_weapon_definition")
-
-[node name="ShotAudio" type="AudioStreamPlayer3D" parent="Torso/Armature/Skeleton3D/left_hand_bone/Weapon" unique_id=2042089141]
-transform = Transform3D(0.99999917, -3.5527137e-15, -3.3527613e-08, 7.1054274e-15, 0.9999988, -1.6819879e-14, 0, 2.942091e-15, 0.99999905, 1.0070444, 0.28783834, -0.041746885)
-stream = ExtResource("7_shot_audio")
-unit_size = 8.0
-max_distance = 55.0
-max_polyphony = 8
-
-[node name="ReloadAudio" type="AudioStreamPlayer3D" parent="Torso/Armature/Skeleton3D/left_hand_bone/Weapon" unique_id=117117480]
-transform = Transform3D(0.99999917, -7.1054274e-15, -3.3527613e-08, 1.0658141e-14, 0.9999988, -1.8596236e-14, 0, 4.82947e-15, 0.99999905, 0.26466095, 0.20369625, -0.010971487)
-stream = ExtResource("8_reload_audio")
-unit_size = 6.0
-max_distance = 30.0
+transform = Transform3D(-1.461651e-07, 0, -3.3438668, 0, 3.3438668, 0, 3.343868, 0, -1.4616506e-07, -0.055752277, -0.26041794, 0)
 
 [node name="rifle_AR15" parent="Torso/Armature/Skeleton3D/left_hand_bone/Weapon" unique_id=1366363718 instance=ExtResource("4_0owmy")]
-transform = Transform3D(1.7, 0, 0, 0, 1.7, 0, 0, 0, 1.7, 0, 0, 0)
-
-[node name="muzzle" type="Node3D" parent="Torso/Armature/Skeleton3D/left_hand_bone/Weapon/rifle_AR15" unique_id=712715583]
-transform = Transform3D(-2.5712586e-08, 0, -0.5882353, 0, 0.5882352, 0, 0.5882354, 0, -2.5712582e-08, 0.6200206, 0.16346431, 0)
 
 [node name="right_hand_bone" type="BoneAttachment3D" parent="Torso/Armature/Skeleton3D" unique_id=932030933]
-transform = Transform3D(-0.059713118, -0.7475568, 0.23423931, 0.78294265, -0.048947588, 0.04337752, -0.026680076, 0.23672263, 0.74868107, 1.1106759, 4.7082286, -3.3715882)
+transform = Transform3D(-0.0597132, -0.74755704, 0.2342396, 0.7829437, -0.048947603, 0.04337757, -0.026680112, 0.23672271, 0.74868196, 1.1106759, 4.7082286, -3.3715882)
 bone_name = "RightHand"
 bone_idx = 9
 
@@ -907,7 +900,7 @@ transform = Transform3D(0.5834409, 0, 0, 0, 0.5834409, 0, 0, 0, 0.5834409, 0, 0,
 mesh = SubResource("SphereMesh_1x3kl")
 
 [node name="head_bone" type="BoneAttachment3D" parent="Torso/Armature/Skeleton3D" unique_id=61484041]
-transform = Transform3D(1.4337938, 0, 0, 0, 1.4337939, 0, 0, 0, 1.4337914, 0, 5.750631, 0)
+transform = Transform3D(1.4337945, 0, 0, 0, 1.4337945, 0, 0, 0, 1.4337918, 0, 5.750631, 0)
 bone_name = "Head"
 bone_idx = 5
 
@@ -937,7 +930,7 @@ metadata/body_part = "head"
 shape = SubResource("SphereShape3D_head_hitbox")
 
 [node name="CameraHolder" type="Node3D" parent="Torso/Armature/Skeleton3D/head_bone" unique_id=982614748]
-transform = Transform3D(2.917204, 0, 0, 0, 2.917204, 0, 0, 0, 2.917204, 0, 0, -0.434)
+transform = Transform3D(2.917204, 0, 0, 0, 2.9172044, 0, 0, 0, 2.9172034, 0.32403198, 0.075939655, -0.434)
 
 [node name="Camera3D" type="Camera3D" parent="Torso/Armature/Skeleton3D/head_bone/CameraHolder" unique_id=1563387230]
 transform = Transform3D(0.6974502, 0, 0, 0, 0.69745016, 0, 0, 0, 0.69745135, 0, 0, 4.0233135e-07)
@@ -998,6 +991,9 @@ parameters/crouch_add/add_amount = 0.0
 parameters/rifle_reload/active = false
 parameters/rifle_reload/internal_active = false
 parameters/rifle_reload/request = 0
+parameters/recoil/active = false
+parameters/recoil/internal_active = false
+parameters/recoil/request = 0
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="Torso" unique_id=1632684046]
 libraries/ = SubResource("AnimationLibrary_je7p5")

@@ -25,9 +25,6 @@ var wander_random := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	add_to_group("bots")
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color("#d0d0d0")
-	(get_node("Visual") as MeshInstance3D).material_override = material
 	var state := get_node("State") as PlayerState
 	state.peer_id = -bot_id
 	state.team_id = -1

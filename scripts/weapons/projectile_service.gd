@@ -10,9 +10,17 @@ const MAX_ACTIVE_PROJECTILES := 512
 const WHIZZ_DISTANCE := 2.0
 const MIN_RICOCHET_INCIDENCE := 0.9
 const SURFACE_OFFSET := 0.015
+const HIT_MARKER_RADIUS := 0.05
+const HIT_MARKER_LIFETIME := 3.0
+const BULLET_WHIZZ_STREAMS: Array[AudioStream] = [
+	preload("res://audio/effects/whizz1.mp3"),
+	preload("res://audio/effects/whizz2.mp3")
+]
+const WHIZZ_MIN_PITCH_SCALE := 0.85
+const WHIZZ_MAX_PITCH_SCALE := 1.2
+const WHIZZ_MIN_VOLUME_DB := -8.0
+const WHIZZ_MAX_VOLUME_DB := -2.0
 const PROJECTILE_VISUAL_SCENE: PackedScene = preload("res://scenes/weapons/projectile_visual.tscn")
-
-@export var bullet_whizz_stream: AudioStream
 
 @onready var combat_service: CombatService = get_node("/root/GameRoot/CombatService")
 @onready var players: PlayerRegistry = get_node("/root/GameRoot/World/Players")
@@ -122,6 +130,8 @@ func simulate_projectiles(delta: float) -> void:
 
 		var impact_position: Vector3 = hit.position
 		var impact_normal: Vector3 = hit.normal
+		create_hit_marker(impact_position)
+		create_hit_marker.rpc(impact_position)
 		projectile.distance_travelled = float(projectile.distance_travelled) + start_position.distance_to(impact_position)
 		projectile.position = impact_position
 		projectile.velocity = velocity
@@ -229,10 +239,12 @@ func check_for_bullet_whizz(
 
 
 func play_bullet_whizz(pass_position: Vector3) -> void:
-	if bullet_whizz_stream == null:
+	if BULLET_WHIZZ_STREAMS.is_empty():
 		return
 	var audio_player := AudioStreamPlayer3D.new()
-	audio_player.stream = bullet_whizz_stream
+	audio_player.stream = BULLET_WHIZZ_STREAMS[random.randi_range(0, BULLET_WHIZZ_STREAMS.size() - 1)]
+	audio_player.pitch_scale = random.randf_range(WHIZZ_MIN_PITCH_SCALE, WHIZZ_MAX_PITCH_SCALE)
+	audio_player.volume_db = random.randf_range(WHIZZ_MIN_VOLUME_DB, WHIZZ_MAX_VOLUME_DB)
 	audio_player.max_distance = 24.0
 	add_child(audio_player)
 	audio_player.global_position = pass_position
@@ -387,6 +399,18 @@ func projectile_fired(
 	client_shot_id: int
 ) -> void:
 	if not multiplayer.is_server():
+		var visual_origin := origin
+		var visual_velocity := velocity
+		if owner_peer_id != multiplayer.get_unique_id():
+			var shooter := players.get_player(owner_peer_id)
+			if shooter != null:
+				if shooter.has_method("play_recoil_animation"):
+					shooter.call("play_recoil_animation")
+				var held_weapon := shooter.get("held_weapon") as Weapon
+				if held_weapon != null and held_weapon.muzzle != null:
+					visual_origin = held_weapon.muzzle.global_position
+					var visible_muzzle_direction := -held_weapon.muzzle.global_transform.basis.z.normalized()
+					visual_velocity = visible_muzzle_direction * velocity.length()
 		if (
 			owner_peer_id == multiplayer.get_unique_id()
 			and client_shot_id > 0
@@ -403,8 +427,8 @@ func projectile_fired(
 		create_projectile_visual(
 			projectile_id,
 			owner_peer_id,
-			origin,
-			velocity,
+			visual_origin,
+			visual_velocity,
 			gravity_scale,
 			maximum_range
 		)
@@ -428,6 +452,24 @@ func projectile_impacted(projectile_id: int, impact_position: Vector3) -> void:
 		return
 	projectile_impact.emit(projectile_id, impact_position)
 	remove_projectile_visual(projectile_id)
+
+
+@rpc("authority", "call_remote", "reliable")
+func create_hit_marker(impact_position: Vector3) -> void:
+	var marker := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = HIT_MARKER_RADIUS
+	sphere.height = HIT_MARKER_RADIUS * 2.0
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color.RED
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	marker.mesh = sphere
+	marker.material_override = material
+	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	marker.top_level = true
+	add_child(marker)
+	marker.global_position = impact_position
+	get_tree().create_timer(HIT_MARKER_LIFETIME).timeout.connect(marker.queue_free)
 
 
 @rpc("authority", "call_remote", "reliable")

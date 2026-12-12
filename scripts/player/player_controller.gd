@@ -13,7 +13,7 @@ const ADS_BLEND_SPEED := 3.0
 const LEAN_BLEND_SPEED := 4.0
 const CROUCH_BLEND_SPEED := 5.0
 const CROUCH_SPEED := 3.0
-const RECOIL_RECOVERY_SPEED := 1.0
+const RECOIL_RECOVERY_SPEED := 0.45
 const JUMP_VELOCITY := 8.0
 
 @export var peer_id := 1
@@ -31,13 +31,12 @@ const JUMP_VELOCITY := 8.0
 @onready var head_bone_index: int = skeleton.find_bone("Head")
 @onready var camera: Camera3D = $Torso/Armature/Skeleton3D/head_bone/CameraHolder/Camera3D
 @onready var animation_tree: AnimationTree = $Torso/AnimationTree
-@onready var weapon_muzzle: Node3D = $Torso/Armature/Skeleton3D/left_hand_bone/Weapon/rifle_AR15/muzzle
-@onready var projectile_service: ProjectileService = get_node("/root/GameRoot/World/ProjectileService")
 @onready var state: PlayerState = $State
-@onready var combat_service: CombatService = get_node("/root/GameRoot/CombatService")
 @onready var interaction_service: InteractionService = get_node("/root/GameRoot/InteractionService")
-@onready var weapon_controller: WeaponController = $Torso/Armature/Skeleton3D/left_hand_bone/Weapon
+@onready var weapon_holder: Node3D = $Torso/Armature/Skeleton3D/left_hand_bone/Weapon
 @onready var footsteps: AudioStreamPlayer3D = $Footsteps
+
+var held_weapon: Weapon
 
 var move_input := Vector2.ZERO
 var sprint_input := false
@@ -50,7 +49,6 @@ var jump_queued := false
 var fire_queued := false
 var interact_queued := false
 var reload_queued := false
-var next_client_shot_id := 1
 var input_disabled := false
 var menu_open := false
 var server_is_on_floor: bool = true
@@ -74,12 +72,14 @@ var lean_blend_value := 0.0
 
 
 func _ready() -> void:
+	for child in weapon_holder.get_children():
+		if child is Weapon:
+			held_weapon = child as Weapon
+			break
+	if held_weapon == null:
+		push_error("Player %d has no Weapon scene under its left-hand weapon holder" % peer_id)
 	state.peer_id = peer_id
 	state.team_id = team_id
-	if multiplayer.is_server():
-		weapon_controller.initialize_starter_loadout()
-	else:
-		weapon_controller.initialize_client_ammo_prediction()
 	var material := StandardMaterial3D.new()
 	material.albedo_color = player_color
 	visual.material_override = material
@@ -135,13 +135,14 @@ func _physics_process(delta: float) -> void:
 			set_lean_target(0.0 if lean_target == 1.0 else 1.0)
 		if Input.is_action_just_pressed("jump"):
 			jump_queued = true
-		if weapon_controller.is_automatic():
-			if multiplayer.is_server():
-				fire_queued = Input.is_action_pressed("fire")
-			elif Input.is_action_pressed("fire") and weapon_controller.can_client_fire():
+		if held_weapon != null:
+			if held_weapon.is_automatic():
+				if multiplayer.is_server():
+					fire_queued = Input.is_action_pressed("fire")
+				elif Input.is_action_pressed("fire") and held_weapon.can_client_fire():
+					fire_queued = true
+			elif Input.is_action_just_pressed("fire"):
 				fire_queued = true
-		elif Input.is_action_just_pressed("fire"):
-			fire_queued = true
 		sprint_input = Input.is_action_pressed("sprint")
 		if Input.is_action_just_pressed("interact"):
 			interact_queued = true
@@ -163,16 +164,16 @@ func _physics_process(delta: float) -> void:
 			rotation.y = get_effective_aim_yaw()
 			set_head_aim_pitch(get_effective_aim_pitch())
 			if fire_queued:
-				combat_service.fire_for_peer(peer_id)
-				if not weapon_controller.is_automatic():
+				if held_weapon != null:
+					held_weapon.press_trigger()
+				if held_weapon == null or not held_weapon.is_automatic():
 					fire_queued = false
 			if interact_queued:
 				interaction_service.interact_for_peer(peer_id)
 				interact_queued = false
 			if reload_queued:
-				if weapon_controller.reload():
-					weapon_controller.broadcast_reload_sound(peer_id)
-					play_reload_animation_for_all()
+				if held_weapon != null:
+					held_weapon.request_reload()
 				reload_queued = false
 		simulate_server_movement(delta)
 		state_timer += delta
@@ -191,8 +192,13 @@ func _physics_process(delta: float) -> void:
 	else:
 		if peer_id == multiplayer.get_unique_id():
 			if fire_queued:
-				request_local_fire()
+				if held_weapon != null:
+					held_weapon.press_trigger()
 				fire_queued = false
+			if reload_queued:
+				if held_weapon != null:
+					held_weapon.request_reload()
+				reload_queued = false
 			read_and_send_client_input(delta)
 		global_position = global_position.lerp(target_position, minf(delta * 14.0, 1.0))
 		if peer_id != multiplayer.get_unique_id():
@@ -219,31 +225,6 @@ func read_local_movement() -> Vector2:
 	return Input.get_vector("move_left", "move_right", "move_forward", "move_back").limit_length(1.0)
 
 
-func request_local_fire() -> void:
-	if not weapon_controller.consume_client_round():
-		return
-	var client_shot_id := next_client_shot_id
-	next_client_shot_id += 1
-	var muzzle_position := weapon_muzzle.global_position
-	var client_yaw := get_effective_aim_yaw()
-	var client_pitch := get_effective_aim_pitch()
-	var bullet_definition := weapon_controller.definition.bullet
-	if bullet_definition != null:
-		weapon_controller.play_predicted_shot_sound()
-		var aim_direction: Vector3 = -weapon_muzzle.global_transform.basis.z.normalized()
-		var initial_velocity := aim_direction.normalized() * bullet_definition.muzzle_velocity
-		projectile_service.create_predicted_projectile_visual(
-			client_shot_id,
-			peer_id,
-			muzzle_position,
-			initial_velocity,
-			bullet_definition.gravity_scale,
-			bullet_definition.maximum_range
-		)
-	combat_service.request_fire.rpc_id(1, client_shot_id, muzzle_position, client_yaw, client_pitch)
-	apply_weapon_recoil(client_shot_id)
-
-
 func disable_after_elimination() -> void:
 	input_disabled = true
 	set_process_input(false)
@@ -261,23 +242,23 @@ func set_head_aim_pitch(pitch: float) -> void:
 	animation_tree.set("parameters/BlendAimPitch/blend_position", normalized_pitch)
 
 
-func apply_weapon_recoil(shot_id: int = -1) -> void:
-	if weapon_controller.definition == null:
-		return
-	if multiplayer.is_server():
-		play_recoil_animation.rpc()
+func apply_weapon_recoil(
+	shot_id: int = -1,
+	vertical_recoil_degrees: float = 1.2,
+	horizontal_recoil_degrees: float = 0.4
+) -> void:
+	play_recoil_animation()
 	if shot_id < 0:
-		shot_id = next_client_shot_id
-		next_client_shot_id += 1
+		shot_id = Time.get_ticks_msec()
 	var recoil_rng := RandomNumberGenerator.new()
 	recoil_rng.seed = (peer_id * 73856093) ^ (shot_id * 19349663)
 	var horizontal_kick := recoil_rng.randf_range(
-		-weapon_controller.definition.horizontal_recoil_degrees,
-		weapon_controller.definition.horizontal_recoil_degrees
+		-horizontal_recoil_degrees,
+		horizontal_recoil_degrees
 	)
 	# Add a short-lived aim offset; recovery preserves the player's live aim.
 	recoil_pitch_offset = minf(
-		recoil_pitch_offset + deg_to_rad(weapon_controller.definition.vertical_recoil_degrees),
+		recoil_pitch_offset + deg_to_rad(vertical_recoil_degrees),
 		MAX_AIM_PITCH - server_aim_pitch
 	)
 	recoil_yaw_offset += deg_to_rad(horizontal_kick)
@@ -303,6 +284,13 @@ func play_reload_animation() -> void:
 
 func get_effective_aim_pitch() -> float:
 	return clampf(server_aim_pitch + recoil_pitch_offset, MIN_AIM_PITCH, MAX_AIM_PITCH)
+
+
+func apply_requested_aim(client_yaw: float, client_pitch: float) -> void:
+	server_aim_yaw = wrapf(client_yaw - recoil_yaw_offset, -PI, PI)
+	rotation.y = get_effective_aim_yaw()
+	server_aim_pitch = clampf(client_pitch - recoil_pitch_offset, MIN_AIM_PITCH, MAX_AIM_PITCH)
+	set_head_aim_pitch(get_effective_aim_pitch())
 
 
 func get_effective_aim_yaw() -> float:
@@ -430,13 +418,6 @@ func read_and_send_client_input(delta: float) -> void:
 	if interact_queued:
 		interaction_service.request_interaction.rpc_id(1)
 		interact_queued = false
-	if reload_queued:
-		if weapon_controller.predict_client_reload():
-			weapon_controller.play_predicted_reload_sound()
-		combat_service.request_reload.rpc_id(1)
-		reload_queued = false
-
-
 func simulate_server_movement(delta: float) -> void:
 	var is_alive := state.status == PlayerState.LifeStatus.ALIVE
 	if not is_alive:
