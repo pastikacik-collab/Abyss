@@ -3,10 +3,9 @@
 [ext_resource type="Script" uid="uid://cbstvkgiw8ipc" path="res://scripts/player/player_controller.gd" id="1_player"]
 [ext_resource type="Script" uid="uid://cswcjo1fo3n6t" path="res://scripts/player/player_state.gd" id="2_state"]
 [ext_resource type="Script" uid="uid://lrqry13gsuk1" path="res://scripts/player/health_component.gd" id="3_health"]
-[ext_resource type="PackedScene" path="res://scenes/weapons/rifle_ar15.tscn" id="4_0owmy"]
 [ext_resource type="Script" uid="uid://brd6ghu8eckmo" path="res://scripts/inventory/inventory_component.gd" id="4_inventory"]
 [ext_resource type="Script" path="res://scripts/inventory/hotbar_component.gd" id="5_hotbar"]
-[ext_resource type="Script" path="res://scripts/weapons/grenade_thrower.gd" id="6_grenade_thrower"]
+[ext_resource type="Script" path="res://scripts/player/equipment_controller.gd" id="6_equipment"]
 [ext_resource type="AudioStream" uid="uid://cxvhljs212ci7" path="res://audio/player/Footsteps Grass Sound Effect (HD).mp3" id="10_h17s1"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_kdqbs"]
@@ -791,8 +790,8 @@ script = ExtResource("4_inventory")
 [node name="Hotbar" type="Node" parent="." unique_id=1730452611]
 script = ExtResource("5_hotbar")
 
-[node name="GrenadeThrower" type="Node" parent="."]
-script = ExtResource("6_grenade_thrower")
+[node name="Equipment" type="Node" parent="."]
+script = ExtResource("6_equipment")
 
 [node name="Torso" type="Node3D" parent="." unique_id=1650687927]
 transform = Transform3D(1.2, 0, 0, 0, 1.2, 0, 0, 0, 1.2, 0, 0, 0)
@@ -895,8 +894,6 @@ mesh = SubResource("SphereMesh_1x3kl")
 
 [node name="Weapon" type="Node3D" parent="Torso/Armature/Skeleton3D/left_hand_bone" unique_id=1834193637]
 transform = Transform3D(-1.461651e-07, 0, -3.3438668, 0, 3.3438668, 0, 3.343868, 0, -1.4616506e-07, -0.055752277, -0.26041794, 0)
-
-[node name="rifle_AR15" parent="Torso/Armature/Skeleton3D/left_hand_bone/Weapon" unique_id=1366363718 instance=ExtResource("4_0owmy")]
 
 [node name="right_hand_bone" type="BoneAttachment3D" parent="Torso/Armature/Skeleton3D" unique_id=932030933]
 transform = Transform3D(-0.0597132, -0.74755704, 0.2342396, 0.7829437, -0.048947603, 0.04337757, -0.026680112, 0.23672271, 0.74868196, 1.1106759, 4.7082286, -3.3715882)

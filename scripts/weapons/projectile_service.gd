@@ -512,7 +512,7 @@ func projectile_fired(
 			if shooter != null:
 				if shooter.has_method("play_recoil_animation"):
 					shooter.call("play_recoil_animation")
-				var held_weapon := shooter.get("held_weapon") as Weapon
+				var held_weapon: Weapon = shooter.call("get_equipped_weapon") if shooter.has_method("get_equipped_weapon") else null
 				if held_weapon != null and held_weapon.muzzle != null:
 					visual_origin = held_weapon.muzzle.global_position
 					var visible_muzzle_direction := -held_weapon.muzzle.global_transform.basis.z.normalized()

@@ -57,9 +57,9 @@ func test_hotbar_component() -> void:
 
 
 func test_item_catalog() -> void:
-	expect_eq(ItemCatalog.get_display_name(ItemCatalog.RIFLE_AR15), "AR-15", "rifle should display as AR-15")
-	expect_eq(ItemCatalog.get_display_name("unknown_item"), "unknown_item", "unknown items should fall back to their id")
-	expect_eq(ItemCatalog.get_display_name(""), "", "empty slot should display nothing")
+	expect_eq(ItemRegistry.get_display_name("rifle_ar15"), "AR-15", "rifle should display as AR-15")
+	expect_eq(ItemRegistry.get_display_name("unknown_item"), "unknown_item", "unknown items should fall back to their id")
+	expect_eq(ItemRegistry.get_display_name(""), "", "empty slot should display nothing")
 
 
 func test_hotbar_ui() -> void:
@@ -70,7 +70,7 @@ func test_hotbar_ui() -> void:
 
 	var hotbar := HotbarComponent.new()
 	root.add_child(hotbar)
-	hotbar.set_slot(0, ItemCatalog.RIFLE_AR15)
+	hotbar.set_slot(0, "rifle_ar15")
 	ui.call("bind_hotbar", hotbar)
 	var item_labels: Array[Label] = ui.get("item_labels")
 	expect(ui.visible, "hotbar UI should show once bound")
@@ -106,27 +106,27 @@ func test_player_starts_with_rifle() -> void:
 	var hotbar := player.get_node_or_null("Hotbar") as HotbarComponent
 	expect(hotbar != null, "player should have a Hotbar component")
 	if hotbar != null:
-		expect_eq(hotbar.get_slot_item(0), ItemCatalog.RIFLE_AR15, "player should start with the AR-15 in slot 1")
+		expect_eq(hotbar.get_slot_item(0), "rifle_ar15", "player should start with the AR-15 in slot 1")
 		expect_eq(hotbar.selected_slot, 0, "rifle slot should be selected at spawn")
 		await test_equip_and_holster(player, hotbar)
 	fixture.game_root.free()
 
 
 func test_equip_and_holster(player: CharacterBody3D, hotbar: HotbarComponent) -> void:
-	var weapon: Node3D = player.get("held_weapon")
-	var weapon_holder := player.get("weapon_holder") as Node3D
+	var equipment: EquipmentController = player.get_node("Equipment")
+	var weapon: Weapon = equipment.get_equippable(0) as Weapon
 	expect(weapon != null, "player should hold a weapon")
 	expect(player.get("weapon_equipped"), "rifle should be equipped at spawn")
-	expect(weapon_holder.visible, "equipped rifle should be visible")
+	expect(weapon.visible, "equipped rifle should be visible")
 	expect(player.call("get_equipped_weapon") == weapon, "get_equipped_weapon should return the rifle")
 
 	player.call("set_ads_active", true)
-	player.set("fire_queued", true)
-	player.call("select_hotbar_slot", 1)
+	hotbar.clear_slot(4)
+	player.call("select_hotbar_slot", 4)
 	expect(not player.get("weapon_equipped"), "selecting an empty slot should holster the rifle")
-	expect(not weapon_holder.visible, "holstered rifle should be hidden")
+	expect(not weapon.visible, "holstered rifle should be hidden")
+	expect(is_instance_valid(weapon) and weapon.is_inside_tree(), "the holstered rifle is kept (with its ammo)")
 	expect(not player.get("ads_active"), "holstering should cancel aiming")
-	expect(not player.get("fire_queued"), "holstering should drop a queued shot")
 	expect(player.call("get_equipped_weapon") == null, "no weapon should be equipped while holstered")
 	expect(not weapon.call("is_equipped_by", player), "weapon should report holstered wielder")
 	await physics_frame
@@ -140,7 +140,8 @@ func test_equip_and_holster(player: CharacterBody3D, hotbar: HotbarComponent) ->
 	player.call("request_hotbar_slot", 0)
 	expect_eq(hotbar.selected_slot, 0, "server should accept the owner's slot request")
 	expect(player.get("weapon_equipped"), "selecting the rifle slot should equip it again")
-	expect(weapon_holder.visible, "re-equipped rifle should be visible")
+	expect(weapon.visible, "re-equipped rifle should be visible")
+	expect(equipment.get_equippable(0) == weapon, "re-equipping brings back the same rifle")
 	expect(weapon.call("fire_authoritatively"), "server should fire once the rifle is equipped again")
 
 	player.set("peer_id", 7)

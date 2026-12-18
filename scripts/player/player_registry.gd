@@ -28,7 +28,10 @@ func spawn_player(peer_id: int, player_name: String = "Player") -> bool:
 	if not multiplayer.is_server() or players_by_peer.has(peer_id):
 		return false
 	if players_by_peer.size() >= MAX_PLAYERS:
-		NetworkSession.disconnect_peer(peer_id)
+		# Looked up at runtime so gameplay scripts compile without the autoload (headless tests).
+		var session := get_node_or_null("/root/NetworkSession")
+		if session != null:
+			session.call("disconnect_peer", peer_id)
 		return false
 	var slot := players_by_peer.size()
 	var angle := TAU * float(slot) / float(MAX_PLAYERS)
