@@ -13,6 +13,8 @@ func get_player_name(_peer_id: int) -> String:
 const ALIVE := 0
 const GRENADE_ITEM := "grenade_frag"
 const GRENADE_SLOT := 1
+const SMOKE_ITEM := "grenade_smoke"
+const SMOKE_SLOT := 2
 
 var fixture: RefCounted
 
@@ -30,6 +32,9 @@ func run_tests() -> Variant:
 	test_self_kill()
 	await test_cooking_explodes_in_hand()
 	await test_thrown_grenade_explodes()
+	test_smoke_throw()
+	await test_smoke_grenade_lingers()
+	await test_smoke_cooked_in_hand_drops()
 	fixture.dispose()
 	return true
 
@@ -238,6 +243,68 @@ func test_thrown_grenade_explodes() -> void:
 		await physics_frame
 	expect_eq(live_grenades(), 0, "the grenade is removed when it explodes")
 	expect(int(player.get_node("State").get("status")) != ALIVE, "the thrown grenade's blast hits the player")
+
+
+func test_smoke_throw() -> void:
+	clear_grenades()
+	var player := fresh_player(11, Vector3(60.0, 0.0, 0.0))
+	var hotbar: Node = player.get_node("Hotbar")
+	var thrower := thrower_of(player)
+	expect_eq(hotbar.call("get_slot_item", SMOKE_SLOT), SMOKE_ITEM, "players spawn with smoke in slot 3")
+	expect_eq(hotbar.call("get_slot_count", SMOKE_SLOT), 2, "players spawn with 2 smokes")
+	hotbar.call("select_slot", SMOKE_SLOT)
+	thrower.set("last_throw_msec", -100000)
+	expect(thrower.call("server_pull_pin"), "the smoke grenade's pin can be pulled")
+	var pulled: Resource = thrower.get("pulled_definition")
+	expect(pulled != null and str(pulled.get("item_id")) == SMOKE_ITEM, "the thrower knows a smoke is in hand")
+	expect_near(float(thrower.get("fuse_remaining")), float(pulled.get("fuse_time")), 0.001, "smoke uses its own fuse")
+	expect(thrower.call("server_throw", 0.0, 0.3), "the smoke grenade can be thrown")
+	expect_eq(hotbar.call("get_slot_count", SMOKE_SLOT), 1, "a smoke throw uses one smoke")
+	expect_eq(hotbar.call("get_slot_count", GRENADE_SLOT), 2, "throwing smoke leaves the frags alone")
+	var thrown: Array = fixture.grenades.get_children().filter(func(n: Node) -> bool: return n is Grenade)
+	expect_eq(thrown.size(), 1, "one smoke grenade is in the world")
+	if thrown.size() == 1:
+		var grenade: Grenade = thrown[0]
+		expect(grenade.is_smoke(), "the thrown grenade is a smoke grenade")
+		expect(grenade.get_node("CollisionShape3D").shape is CylinderShape3D, "the smoke grenade is a cylinder")
+	clear_grenades()
+
+
+func test_smoke_grenade_lingers() -> void:
+	clear_grenades()
+	var player := fresh_player(12, Vector3(-60.0, 0.0, 0.0))
+	var torso: Area3D = player.find_child("TorsoHitbox", true, false)
+	var center: Vector3 = fixture.explosion_service.get_hitbox_center(torso)
+	var definition: GrenadeDefinition = (load("res://resources/weapons/smoke_grenade.tres") as GrenadeDefinition).duplicate()
+	definition.smoke_duration = 0.3
+	var grenade: Grenade = fixture.grenades.call("spawn_grenade", 9, center, Vector3.ZERO, 0.05, definition, null)
+	expect(grenade != null, "the director spawns a smoke grenade")
+	for _frame in range(10):
+		await physics_frame
+	expect(is_instance_valid(grenade) and grenade.exploded, "the smoke grenade pops when its fuse ends")
+	expect_eq(live_grenades(), 1, "the smoke grenade stays in the world while it smokes")
+	var health: Node = player.get_node("Health")
+	expect_eq(float(health.body_part_health["torso"]), 100.0, "smoke doesn't hurt anyone")
+	expect_eq(int(player.get_node("State").get("status")), ALIVE, "smoke doesn't take anyone down")
+	await create_timer(0.5).timeout
+	expect_eq(live_grenades(), 0, "the smoke grenade is removed once its smoke time is up")
+
+
+func test_smoke_cooked_in_hand_drops() -> void:
+	clear_grenades()
+	var player := fresh_player(13, Vector3(0.0, 0.0, 60.0))
+	var hotbar: Node = player.get_node("Hotbar")
+	var thrower := thrower_of(player)
+	hotbar.call("select_slot", SMOKE_SLOT)
+	thrower.set("last_throw_msec", -100000)
+	expect(thrower.call("server_pull_pin"), "pin pulled for the smoke cooking test")
+	thrower.set("fuse_remaining", 0.05)
+	for _frame in range(10):
+		await physics_frame
+	expect(not bool(thrower.get("pin_pulled")), "the smoke fuse ending clears the pin")
+	expect_eq(int(player.get_node("State").get("status")), ALIVE, "cooking a smoke too long doesn't hurt you")
+	expect_eq(live_grenades(), 1, "an over-cooked smoke drops and starts smoking")
+	clear_grenades()
 
 
 func clear_grenades() -> void:

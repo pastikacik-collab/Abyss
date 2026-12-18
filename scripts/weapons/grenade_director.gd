@@ -54,14 +54,17 @@ func spawn_grenade(
 
 
 func create_grenade(data: Variant) -> Node:
-	var grenade := GRENADE_SCENE.instantiate() as Grenade
+	var definition: GrenadeDefinition = null
+	var definition_path := str(data.get("definition_path", ""))
+	if definition_path.begins_with("res://") and ResourceLoader.exists(definition_path):
+		definition = load(definition_path) as GrenadeDefinition
+	var scene := definition.scene if definition != null and definition.scene != null else GRENADE_SCENE
+	var grenade := scene.instantiate() as Grenade
 	grenade.name = "Grenade_%d" % int(data.grenade_id)
 	grenade.grenade_id = int(data.grenade_id)
 	grenade.owner_peer_id = int(data.owner_peer_id)
 	grenade.position = data.position
 	grenade.linear_velocity = data.velocity
 	grenade.fuse_remaining = float(data.fuse_remaining)
-	var definition_path := str(data.get("definition_path", ""))
-	if definition_path.begins_with("res://") and ResourceLoader.exists(definition_path):
-		grenade.definition = load(definition_path) as GrenadeDefinition
+	grenade.definition = definition
 	return grenade

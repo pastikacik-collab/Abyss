@@ -33,6 +33,22 @@ static func spawn_impact(parent: Node, point: Vector3, normal: Vector3, kind: in
 	return spawn_scene(get_impact_scene(kind), parent, point, normal)
 
 
+## A lasting smoke cloud from `scene` (a SmokeCloud) that pours out for `seconds` and follows
+## `follow_target` while it exists.
+static func spawn_smoke(scene: PackedScene, parent: Node, point: Vector3, seconds: float, follow_target: Node3D = null) -> Node3D:
+	if not can_show() or scene == null or parent == null or not point.is_finite():
+		return null
+	var cloud := scene.instantiate() as Node3D
+	if cloud == null:
+		return null
+	cloud.top_level = true
+	cloud.position = point
+	cloud.set("duration", maxf(seconds, 0.5))
+	cloud.set("follow_target", follow_target)
+	parent.add_child(cloud)
+	return cloud
+
+
 static func get_impact_scene(kind: int) -> PackedScene:
 	return FLESH_IMPACT_SCENE if kind == ImpactKind.FLESH else SURFACE_IMPACT_SCENE
 

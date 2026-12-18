@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="GrenadeDefinition" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/grenade_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/weapons/smoke_grenade.tscn" id="2_scene"]
+[ext_resource type="PackedScene" path="res://scenes/effects/smoke_cloud.tscn" id="3_cloud"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hand"]
+albedo_color = Color(0.5, 0.5, 0.52, 1)
+metallic = 0.3
+roughness = 0.55
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_hand"]
+material = SubResource("StandardMaterial3D_hand")
+top_radius = 0.04
+bottom_radius = 0.04
+height = 0.16
+
+[resource]
+script = ExtResource("1_script")
+kind = 1
+item_id = "grenade_smoke"
+scene = ExtResource("2_scene")
+hand_mesh = SubResource("CylinderMesh_hand")
+starting_slot = 2
+fuse_time = 2.0
+blast_radius = 0.0
+fragment_count = 0
+starting_count = 2
+smoke_duration = 20.0
+smoke_scene = ExtResource("3_cloud")

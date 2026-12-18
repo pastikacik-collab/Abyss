@@ -1,6 +1,6 @@
 class_name GrenadeThrower
 extends Node
-## Pin, cook and throw for the player's grenade slot. The server owns the fuse and the count;
+## Pin, cook and throw for the player's grenade slots (frag and smoke). The server owns the fuse and the count;
 ## the owning client predicts the pin state and sends requests.
 ##
 ## Controls (grenade slot selected): hold left click = pull pin (fuse starts),
@@ -9,16 +9,20 @@ extends Node
 const HAND_HEIGHT := 1.5
 const THROW_FORWARD_OFFSET := 0.5
 const HAND_VISUAL_OFFSET := Vector3(0.0, 0.0, -0.1)
-const HAND_VISUAL_RADIUS := 0.07
-const HAND_VISUAL_COLOR := Color(0.15, 0.75, 0.2, 1.0)
 
-@export var definition: GrenadeDefinition = preload("res://resources/weapons/frag_grenade.tres")
+## Every grenade type the player can throw, matched to hotbar items by item_id.
+@export var definitions: Array[GrenadeDefinition] = [
+	preload("res://resources/weapons/frag_grenade.tres"),
+	preload("res://resources/weapons/smoke_grenade.tres"),
+]
 
 @onready var player: CharacterBody3D = get_parent() as CharacterBody3D
 @onready var hotbar: HotbarComponent = get_parent().get_node("Hotbar") as HotbarComponent
 
 var pin_pulled: bool = false
 var pulled_slot: int = -1
+## The kind of grenade whose pin is out.
+var pulled_definition: GrenadeDefinition
 var fuse_remaining: float = 0.0
 var last_throw_msec: int = -100000
 var right_button_was_down: bool = false
@@ -60,7 +64,20 @@ func handle_local_input() -> void:
 
 
 func is_grenade_selected() -> bool:
-	return hotbar.get_selected_item() == ItemCatalog.GRENADE_FRAG
+	return get_selected_definition() != null
+
+
+func get_selected_definition() -> GrenadeDefinition:
+	return get_definition_for_item(hotbar.get_selected_item())
+
+
+func get_definition_for_item(item_id: String) -> GrenadeDefinition:
+	if item_id.is_empty():
+		return null
+	for grenade_definition in definitions:
+		if grenade_definition != null and grenade_definition.item_id == item_id:
+			return grenade_definition
+	return null
 
 
 func is_owner_active() -> bool:
@@ -78,6 +95,7 @@ func pull_pin() -> void:
 		return
 	pin_pulled = true
 	pulled_slot = hotbar.selected_slot
+	pulled_definition = get_selected_definition()
 	update_hand_visual()
 	request_pull_pin.rpc_id(1)
 
@@ -131,33 +149,36 @@ func is_request_from_owner() -> bool:
 # --- Server authority ------------------------------------------------------------------------
 
 func server_pull_pin() -> bool:
-	if not multiplayer.is_server() or pin_pulled or definition == null:
+	var selected := get_selected_definition()
+	if not multiplayer.is_server() or pin_pulled or selected == null:
 		return false
-	if not is_owner_active() or not is_grenade_selected() or hotbar.get_selected_count() <= 0:
+	if not is_owner_active() or hotbar.get_selected_count() <= 0:
 		return false
-	if Time.get_ticks_msec() - last_throw_msec < int(definition.throw_cooldown * 1000.0):
+	if Time.get_ticks_msec() - last_throw_msec < int(selected.throw_cooldown * 1000.0):
 		return false
 	pin_pulled = true
 	pulled_slot = hotbar.selected_slot
-	fuse_remaining = definition.fuse_time
+	pulled_definition = selected
+	fuse_remaining = selected.fuse_time
 	update_hand_visual()
 	return true
 
 
 func server_throw(client_yaw: float, client_pitch: float) -> bool:
-	if not multiplayer.is_server() or not pin_pulled:
+	if not multiplayer.is_server() or not pin_pulled or pulled_definition == null:
 		return false
+	var thrown := pulled_definition
 	if is_finite(client_yaw) and is_finite(client_pitch):
 		player.call("apply_requested_aim", client_yaw, client_pitch)
 	var direction := get_throw_direction(
 		float(player.call("get_effective_aim_yaw")), float(player.call("get_effective_aim_pitch"))
 	)
 	var origin := get_hand_position() + direction * THROW_FORWARD_OFFSET
-	var velocity := direction * definition.throw_speed + Vector3.UP * definition.throw_lift
+	var velocity := direction * thrown.throw_speed + Vector3.UP * thrown.throw_lift
 	var thrown_fuse := fuse_remaining
 	finish_pull(true)
 	last_throw_msec = Time.get_ticks_msec()
-	spawn_live_grenade(origin, velocity, thrown_fuse)
+	spawn_live_grenade(origin, velocity, thrown_fuse, thrown)
 	return true
 
 
@@ -166,29 +187,38 @@ func server_cancel() -> void:
 		finish_pull(false)
 
 
-## The fuse ran out while held.
+## The fuse ran out while held. A smoke grenade just drops and starts smoking.
 func explode_in_hand() -> void:
 	var center := get_hand_position()
+	var held := pulled_definition
 	finish_pull(true)
+	if held == null:
+		return
+	if held.kind == GrenadeDefinition.Kind.SMOKE:
+		spawn_live_grenade(center, Vector3.ZERO, 0.0, held)
+		return
 	var explosion_service := get_node_or_null("/root/GameRoot/ExplosionService")
 	if explosion_service != null:
-		explosion_service.call("explode", center, definition, int(player.get("peer_id")))
+		explosion_service.call("explode", center, held, int(player.get("peer_id")))
 
 
 ## The holder went down with the pin out: the grenade falls at their feet and keeps cooking.
 func drop_live_grenade() -> void:
 	var remaining := fuse_remaining
+	var held := pulled_definition
 	finish_pull(true)
-	spawn_live_grenade(player.global_position + Vector3.UP * 0.3, Vector3.ZERO, remaining)
+	spawn_live_grenade(player.global_position + Vector3.UP * 0.3, Vector3.ZERO, remaining, held)
 
 
 ## Ends a pull. `used` takes the grenade out of the slot.
 func finish_pull(used: bool) -> void:
 	var slot := pulled_slot
+	var item_id := pulled_definition.item_id if pulled_definition != null else ""
 	pin_pulled = false
 	pulled_slot = -1
+	pulled_definition = null
 	fuse_remaining = 0.0
-	if used and hotbar.get_slot_item(slot) == ItemCatalog.GRENADE_FRAG:
+	if used and not item_id.is_empty() and hotbar.get_slot_item(slot) == item_id:
 		hotbar.consume_from_slot(slot)
 		broadcast_slot(slot)
 	update_hand_visual()
@@ -197,34 +227,42 @@ func finish_pull(used: bool) -> void:
 		sync_pin_state.rpc_id(owner_peer, false)
 
 
-func spawn_live_grenade(origin: Vector3, velocity: Vector3, fuse: float) -> void:
+func spawn_live_grenade(origin: Vector3, velocity: Vector3, fuse: float, grenade_definition: GrenadeDefinition) -> void:
 	var director := get_node_or_null("/root/GameRoot/World/Grenades")
-	if director != null:
-		director.call("spawn_grenade", int(player.get("peer_id")), origin, velocity, fuse, definition, player)
+	if director != null and grenade_definition != null:
+		director.call("spawn_grenade", int(player.get("peer_id")), origin, velocity, fuse, grenade_definition, player)
 
 
 ## Server: refill grenades (respawn).
 func reset_grenades() -> void:
 	pin_pulled = false
 	pulled_slot = -1
+	pulled_definition = null
 	fuse_remaining = 0.0
-	var slot := give_starting_grenades()
-	if multiplayer.is_server() and slot >= 0:
-		broadcast_slot(slot)
+	var filled := give_starting_grenades()
+	if multiplayer.is_server():
+		for slot in filled:
+			broadcast_slot(slot)
 	update_hand_visual()
 
 
-## Puts the starting stack in slot 2 (or the slot that already holds grenades). Returns the slot.
-func give_starting_grenades() -> int:
-	if definition == null or definition.starting_count <= 0:
-		return -1
-	var slot := hotbar.slots.find(ItemCatalog.GRENADE_FRAG)
-	if slot == -1:
-		slot = 1 if hotbar.get_slot_item(1).is_empty() else hotbar.slots.find("")
-	if slot == -1:
-		return -1
-	hotbar.set_slot(slot, ItemCatalog.GRENADE_FRAG, definition.starting_count)
-	return slot
+## Puts each grenade type's starting stack in its starting slot (frag: 2, smoke: 3), or in the
+## slot that already holds that type, or the first free one. Returns the slots filled.
+func give_starting_grenades() -> Array[int]:
+	var filled: Array[int] = []
+	for grenade_definition in definitions:
+		if grenade_definition == null or grenade_definition.starting_count <= 0:
+			continue
+		var item_id := grenade_definition.item_id
+		var slot := hotbar.slots.find(item_id)
+		if slot == -1:
+			var wanted := grenade_definition.starting_slot
+			slot = wanted if hotbar.get_slot_item(wanted).is_empty() else hotbar.slots.find("")
+		if slot == -1:
+			continue
+		hotbar.set_slot(slot, item_id, grenade_definition.starting_count)
+		filled.append(slot)
+	return filled
 
 
 func broadcast_slot(slot: int) -> void:
@@ -245,6 +283,7 @@ func sync_pin_state(server_pin_pulled: bool) -> void:
 	pin_pulled = server_pin_pulled
 	if not pin_pulled:
 		pulled_slot = -1
+		pulled_definition = null
 	update_hand_visual()
 
 
@@ -267,20 +306,16 @@ func create_hand_visual() -> void:
 		return
 	hand_visual = MeshInstance3D.new()
 	hand_visual.name = "GrenadeInHand"
-	var sphere := SphereMesh.new()
-	sphere.radius = HAND_VISUAL_RADIUS
-	sphere.height = HAND_VISUAL_RADIUS * 2.0
-	var material := StandardMaterial3D.new()
-	material.albedo_color = HAND_VISUAL_COLOR
-	sphere.material = material
-	hand_visual.mesh = sphere
 	hand_visual.position = HAND_VISUAL_OFFSET
 	hand.add_child(hand_visual)
 
 
 func update_hand_visual() -> void:
-	if hand_visual != null:
-		hand_visual.visible = is_grenade_selected() and (hotbar.get_selected_count() > 0 or pin_pulled)
+	if hand_visual == null:
+		return
+	var shown := pulled_definition if pin_pulled and pulled_definition != null else get_selected_definition()
+	hand_visual.mesh = shown.hand_mesh if shown != null else null
+	hand_visual.visible = shown != null and (hotbar.get_selected_count() > 0 or pin_pulled)
 
 
 func _on_selected_slot_changed(index: int) -> void:
@@ -290,6 +325,7 @@ func _on_selected_slot_changed(index: int) -> void:
 		else:
 			pin_pulled = false
 			pulled_slot = -1
+			pulled_definition = null
 	update_hand_visual()
 
 

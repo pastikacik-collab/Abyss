@@ -62,6 +62,20 @@ func run_tests() -> Variant:
 		expect_near(absf(basis.determinant()), 1.0, 0.001, "effect basis stays orthonormal for %s" % normal)
 	expect(effects.basis_with_up(Vector3.ZERO).y.is_equal_approx(Vector3.UP), "a missing normal points up")
 
+	# The smoke cloud keeps pouring for its duration, then stops, fades and frees itself.
+	var cloud: Node3D = load("res://scenes/effects/smoke_cloud.tscn").instantiate()
+	cloud.set("duration", 0.2)
+	root.add_child(cloud)
+	var cloud_layers: Array = cloud.call("get_particle_systems")
+	expect(cloud_layers.size() >= 1 and (cloud_layers[0] as GPUParticles3D).emitting, "smoke pours out once placed")
+	expect(not (cloud_layers[0] as GPUParticles3D).one_shot, "smoke keeps emitting, not one burst")
+	await create_timer(0.35).timeout
+	expect(bool(cloud.get("stopped")), "smoke stops pouring after its duration")
+	expect(not (cloud_layers[0] as GPUParticles3D).emitting, "the emitters are off once stopped")
+	cloud.queue_free()
+	expect(effects.spawn_smoke(load("res://scenes/effects/smoke_cloud.tscn"), root, Vector3.ZERO, 5.0) == null,
+		"no smoke particles on a headless server")
+
 	# A headless dedicated server never builds particles.
 	expect(effects.spawn_explosion(root, Vector3.ZERO, 1.0) == null, "no explosion particles on a headless server")
 	expect(effects.spawn_impact(root, Vector3.ZERO, Vector3.UP, flesh) == null, "no impact particles on a headless server")
