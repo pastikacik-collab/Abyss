@@ -1,7 +1,7 @@
 class_name ExplosionService
 extends Node3D
 ## Server: resolves grenade blasts (body parts in range drop to 0, then a shrapnel burst).
-## Clients: draw the flash.
+## Clients: draw the explosion particles.
 
 const FLASH_LIFETIME := 0.35
 const FLASH_COLOR := Color(1.0, 0.6, 0.15, 0.85)
@@ -150,30 +150,15 @@ func explosion_happened(center: Vector3, radius: float) -> void:
 		show_explosion(center, radius)
 
 
-## A short flash: an unshaded orange ball the size of the blast that fades out, plus a light.
+## Fireball, sparks, dirt and smoke particles, plus a short light flash.
 func show_explosion(center: Vector3, radius: float) -> void:
-	var flash := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = radius
-	sphere.height = radius * 2.0
-	var material := StandardMaterial3D.new()
-	material.albedo_color = FLASH_COLOR
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	flash.mesh = sphere
-	flash.material_override = material
-	flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	flash.top_level = true
-	add_child(flash)
-	flash.global_position = center
+	var effect := ParticleEffects.spawn_explosion(self, center, radius)
+	if effect == null:
+		return
 	var light := OmniLight3D.new()
 	light.light_color = FLASH_COLOR
 	light.light_energy = 6.0
 	light.omni_range = radius * 6.0
-	flash.add_child(light)
-	var tween := flash.create_tween()
-	tween.set_parallel(true)
-	tween.tween_property(flash, "scale", Vector3.ONE * 1.6, FLASH_LIFETIME)
-	tween.tween_property(material, "albedo_color:a", 0.0, FLASH_LIFETIME)
+	effect.add_child(light)
+	var tween := light.create_tween()
 	tween.tween_property(light, "light_energy", 0.0, FLASH_LIFETIME)
-	tween.chain().tween_callback(flash.queue_free)
