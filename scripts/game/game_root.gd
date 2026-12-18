@@ -401,4 +401,4 @@ func refresh_body_part_health_text() -> void:
 
 func update_status(message: String) -> void:
 	if is_instance_valid(status_label):
-		status_label.text = "%s\nWASD move | Shift sprint | Space jump | Mouse look | Left click fire | R reload | Q/E lean | F interact/extract | 1-5 hotbar | Grenades: RMB pull/replace pin (hold to cook), LMB throw - pin in = dud" % message
+		status_label.text = "%s\nWASD move | Shift sprint | Space jump | Mouse look | Left click fire | R reload | Q/E lean | F interact/extract | 1-5 hotbar | Grenades: hold RMB to wind up, release to throw (longer = farther), LMB while winding = release lever (cook)" % message

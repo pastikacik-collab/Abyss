@@ -15,10 +15,14 @@ enum Kind { FRAG, SMOKE }
 ## Hotbar slot index the starting stack goes into, if free.
 @export_range(0, 9) var starting_slot: int = 1
 
-## Seconds from pulling the pin to the explosion. Holding the grenade "cooks" it.
+## Seconds from the lever coming off to the explosion. Letting it go before throwing "cooks" it.
 @export_range(0.5, 10.0, 0.1) var fuse_time: float = 3.5
-## Launch speed along the aim direction, in m/s.
+## Launch speed along the aim direction for a fully charged throw, in m/s.
 @export_range(1.0, 40.0, 0.5) var throw_speed: float = 14.0
+## A tap of right click throws at this fraction of throw_speed (a gentle lob).
+@export_range(0.05, 1.0, 0.05) var min_throw_fraction: float = 0.3
+## Seconds right click must be held for a full-strength throw.
+@export_range(0.1, 3.0, 0.05) var full_charge_time: float = 1.0
 ## Extra upward launch speed so throws arc, in m/s.
 @export_range(0.0, 10.0, 0.1) var throw_lift: float = 2.0
 ## Every body part within this distance (and in line of sight) drops to 0 health.
