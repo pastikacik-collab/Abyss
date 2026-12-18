@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_definition.gd" id="1_item"]
+[ext_resource type="Resource" uid="uid://cx3ihgkepxao6" path="res://resources/weapons/test_bullet.tres" id="2_bullet"]
+
+[resource]
+script = ExtResource("1_item")
+id = "ammo_556"
+display_name = "5.56"
+kind = 3
+max_stack = 120
+data = ExtResource("2_bullet")
+starting_count = 60
+starting_slot = 5

@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## Server firing (Weapon.fire_authoritatively) and CombatService hit resolution.
+## Server firing (Firearm.fire_authoritatively) and CombatService hit resolution.
 
 const GAME_ROOT_STUB_SOURCE := """extends Node3D
 var eliminations: Array = []
@@ -51,7 +51,7 @@ func run_tests() -> Variant:
 	expect(not weapon.fire_authoritatively(2, muzzle_pos + Vector3(10.0, 0.0, 0.0), 0.0, 0.0), "distant client muzzle rejected")
 
 	# Valid fire spawns a projectile that ignores the shooter's own body and hitboxes
-	weapon.last_fire_time_msec = -1
+	weapon.mechanism.last_shot_msec = -1
 	expect(weapon.fire_authoritatively(3, muzzle_pos + Vector3(0.1, 0.0, 0.0), 0.0, 0.0), "valid near-muzzle shot succeeds")
 	expect_eq(ps.active_projectiles.size(), 1, "one projectile spawned in ProjectileService")
 	var proj: Dictionary = ps.active_projectiles.values()[0]
@@ -96,11 +96,11 @@ func run_tests() -> Variant:
 	expect(not fixture.bots.bots.has(bot_id), "eliminated bot removed from BotDirector")
 
 	# Dry weapon & projectile capacity cap
-	weapon.last_fire_time_msec = -1
-	var saved_round: RefCounted = weapon.chambered_round
-	weapon.chambered_round = null
+	weapon.mechanism.last_shot_msec = -1
+	var saved_round: String = weapon.mechanism.chamber
+	weapon.mechanism.chamber = ""
 	expect(not weapon.fire_authoritatively(), "dry weapon cannot fire")
-	weapon.chambered_round = saved_round
+	weapon.mechanism.chamber = saved_round
 	for i in range(ps.MAX_ACTIVE_PROJECTILES):
 		ps.active_projectiles[10000 + i] = {}
 	expect(not weapon.fire_authoritatively(), "fire rejected at MAX_ACTIVE_PROJECTILES")

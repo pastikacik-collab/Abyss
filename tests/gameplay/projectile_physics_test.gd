@@ -98,7 +98,7 @@ func run_tests() -> Variant:
 	)
 
 	ps.create_predicted_projectile_visual(77, 1, Vector3.ZERO, Vector3(0.0, 0.0, -40.0), 0.0, 20.0)
-	expect(ps.predicted_visuals_by_shot.has(77), "predicted visual should be tracked")
+	expect(ps.predicted_visuals_by_shot.has(ps.get_prediction_key(77)), "predicted visual should be tracked")
 	expect(ps.confirm_predicted_projectile_visual(77, 500, 1, Vector3(0.0, 0.0, -50.0), 0.0, 20.0), "confirm should remap id")
 	expect(ps.projectile_visuals.has(500), "confirmed visual should exist under server id")
 	ps.update_projectile_visuals(0.1)
@@ -114,7 +114,7 @@ func run_tests() -> Variant:
 	# Reject predicted shot removes visual
 	ps.create_predicted_projectile_visual(88, 1, Vector3.ZERO, Vector3(0.0, 0.0, -40.0), 0.0, 20.0)
 	ps.reject_predicted_projectile_visual(88)
-	expect(not ps.predicted_visuals_by_shot.has(88), "rejected shot should be removed from predicted map")
+	expect(ps.predicted_visuals_by_shot.is_empty(), "rejected shot should be removed from predicted map")
 
 	# Steep wall hit with no ricochet & zero ricochet_chance
 	var no_ric_def: Resource = bullet_definition_script.new()
@@ -156,7 +156,17 @@ func run_tests() -> Variant:
 
 	ps.create_predicted_projectile_visual(91, 1, Vector3.ZERO, Vector3(0.0, 0.0, -20.0), 0.0, 50.0)
 	ps.reject_client_shot(91)
-	expect(not ps.predicted_visuals_by_shot.has(91), "client reject_client_shot removes predicted visual")
+	expect(not ps.predicted_visuals_by_shot.has(ps.get_prediction_key(91)), "client reject_client_shot removes predicted visual")
+	# A shotgun shot predicts one tracer per pellet; rejecting the shot removes them all.
+	for pellet in range(8):
+		ps.create_predicted_projectile_visual(92, 1, Vector3.ZERO, Vector3(0.0, 0.0, -20.0), 0.0, 50.0, pellet)
+	expect_eq(ps.predicted_visuals_by_shot.size(), 8, "each pellet gets its own predicted tracer")
+	ps.projectile_fired(950, ps.multiplayer.get_unique_id(), Vector3.ZERO, Vector3(0.0, 0.0, -20.0), 0.0, 50.0, 92, 3)
+	expect(ps.projectile_visuals.has(950) and not ps.predicted_visuals_by_shot.has(ps.get_prediction_key(92, 3)),
+		"the server's pellet 3 takes over predicted pellet 3")
+	ps.reject_client_shot(92)
+	expect(ps.predicted_visuals_by_shot.is_empty(), "rejecting the shot removes its other 7 pellets")
+	expect_eq(ps.get_prediction_key(5, ps.MAX_PELLETS_PER_SHOT), 0, "a pellet index past the limit has no key")
 	use_server_peer()
 
 	await test_fragments_expire_at_range(ps)

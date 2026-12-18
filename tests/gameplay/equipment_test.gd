@@ -48,12 +48,12 @@ func spawn(peer_id: int) -> CharacterBody3D:
 
 func test_starting_loadout_and_equip() -> void:
 	var player := await spawn(31)
-	var hotbar: HotbarComponent = player.get_node("Hotbar")
+	var hotbar: ItemContainer = player.get_node("Inventory")
 	var equipment: EquipmentController = player.get_node("Equipment")
-	expect_eq(hotbar.slots, ["rifle_ar15", "grenade_frag", "grenade_smoke", "", ""] as Array[String],
+	expect_eq(hotbar.get_hotbar_snapshot(), ["rifle_ar15", "grenade_frag", "grenade_smoke", "", ""] as Array[String],
 		"the starting loadout comes from the item files' starting slots")
 	var rifle := equipment.get_current()
-	expect(rifle is Weapon, "the rifle is in hand at spawn")
+	expect(rifle is Firearm, "the rifle is in hand at spawn")
 	expect_eq(rifle.name, "Slot0_rifle_ar15", "held items are named by slot and item, the same on every peer")
 	expect(rifle.get_parent().name == "Weapon", "guns hang from the weapon grip")
 	expect(equipment.get_equippable(1) == null, "items are only built once their slot is selected")
@@ -67,14 +67,14 @@ func test_starting_loadout_and_equip() -> void:
 
 	# The rifle keeps its ammo while put away.
 	hotbar.select_slot(0)
-	var weapon := rifle as Weapon
-	weapon.last_fire_time_msec = -1
+	var weapon := rifle as Firearm
+	weapon.mechanism.last_shot_msec = -1
 	expect(weapon.fire_authoritatively(), "the rifle fires")
-	var rounds_after_shot: int = weapon.loaded_magazine.get_round_count()
+	var rounds_after_shot: int = weapon.mechanism.get_round_count()
 	hotbar.select_slot(1)
 	hotbar.select_slot(0)
 	expect(equipment.get_current() == weapon, "switching back brings the same rifle")
-	expect_eq(weapon.loaded_magazine.get_round_count(), rounds_after_shot, "the rifle keeps its ammo while put away")
+	expect_eq(weapon.mechanism.get_round_count(), rounds_after_shot, "the rifle keeps its ammo while put away")
 
 
 func test_new_item_from_data_only() -> void:
@@ -87,12 +87,12 @@ func test_new_item_from_data_only() -> void:
 	pistol.data = load("res://resources/weapons/test_weapon.tres")
 	expect(ItemRegistry.register(pistol), "a new item can be registered")
 	var player := await spawn(32)
-	var hotbar: HotbarComponent = player.get_node("Hotbar")
+	var hotbar: ItemContainer = player.get_node("Inventory")
 	var equipment: EquipmentController = player.get_node("Equipment")
 	hotbar.set_slot(3, "test_pistol")
 	hotbar.select_slot(3)
 	var held := equipment.get_current()
-	expect(held is Weapon and held.name == "Slot3_test_pistol", "a data-only item is held without code changes")
+	expect(held is Firearm and held.name == "Slot3_test_pistol", "a data-only item is held without code changes")
 	expect(player.get_equipped_weapon() == held, "the player treats it as the equipped gun")
 	expect(player.weapon_equipped, "weapon_equipped follows any gun, not just the AR-15")
 	ItemRegistry.unregister("test_pistol")
@@ -100,7 +100,7 @@ func test_new_item_from_data_only() -> void:
 
 func test_slot_changes_and_names() -> void:
 	var player := await spawn(33)
-	var hotbar: HotbarComponent = player.get_node("Hotbar")
+	var hotbar: ItemContainer = player.get_node("Inventory")
 	var equipment: EquipmentController = player.get_node("Equipment")
 	hotbar.select_slot(2)
 	var smoke := equipment.get_current()
@@ -124,21 +124,21 @@ func test_slot_changes_and_names() -> void:
 func test_input_routing() -> void:
 	var player := await spawn(34)
 	var equipment: EquipmentController = player.get_node("Equipment")
-	var weapon := equipment.get_current() as Weapon
-	weapon.last_fire_time_msec = -1
-	var before: int = weapon.loaded_magazine.get_round_count()
+	var weapon := equipment.get_current() as Firearm
+	weapon.mechanism.last_shot_msec = -1
+	var before: int = weapon.mechanism.get_round_count()
 	var input := EquipInput.new()
 	input.primary_pressed = true
 	input.primary_down = true
 	weapon.handle_owner_input(input)
-	expect_eq(weapon.loaded_magazine.get_round_count(), before - 1, "left click fires the held gun")
+	expect_eq(weapon.mechanism.get_round_count(), before - 1, "left click fires the held gun")
 	expect(weapon.supports_ads(), "guns aim down sights")
 	expect(equipment.current_supports_ads(), "the equipment reports ADS for a held gun")
-	player.get_node("Hotbar").select_slot(1)
+	player.get_node("Inventory").select_slot(1)
 	expect(not equipment.current_supports_ads(), "grenades don't aim down sights")
 	player.set_ads_active(true)
-	player.get_node("Hotbar").select_slot(0)
-	player.get_node("Hotbar").select_slot(1)
+	player.get_node("Inventory").select_slot(0)
+	player.get_node("Inventory").select_slot(1)
 	expect(not player.ads_active, "switching to a grenade drops out of ADS")
 
 	# The shot sound plays at the volume set in the rifle scene, with only a little variation.
@@ -150,7 +150,7 @@ func test_input_routing() -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = 7
 	for _shot in range(50):
-		var variation := Weapon.get_shot_audio_variation(random)
+		var variation := Firearm.get_shot_audio_variation(random)
 		if absf(variation.y) > 1.2 or variation.x < 0.96 or variation.x > 1.04:
 			expect(false, "per-shot variation stays within ±1.2 dB and ±4% pitch")
 			break

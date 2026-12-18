@@ -1,5 +1,7 @@
+class_name HotbarUI
 extends CanvasLayer
-## Bottom-of-screen hotbar showing the local player's slots, with the selected slot highlighted.
+## Bottom-of-screen hotbar showing the local player's hotbar slots (the first slots of their
+## inventory), with the selected slot highlighted, and the held gun's ammo.
 
 const SLOT_SIZE := Vector2(96.0, 64.0)
 const BACKGROUND_COLOR := Color(0.08, 0.08, 0.08, 0.75)
@@ -8,12 +10,42 @@ const SELECTED_BORDER_COLOR := Color(0.95, 0.8, 0.35, 1.0)
 
 @onready var slot_row: HBoxContainer = $Bottom/Slots
 
-var hotbar: HotbarComponent
+var hotbar: ItemContainer
 var slot_panels: Array[PanelContainer] = []
 var item_labels: Array[Label] = []
+var ammo_label: Label
 
 
-func bind_hotbar(new_hotbar: HotbarComponent) -> void:
+func _ready() -> void:
+	ammo_label = Label.new()
+	ammo_label.name = "Ammo"
+	ammo_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	ammo_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	ammo_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	ammo_label.offset_left = -220.0
+	ammo_label.offset_top = -64.0
+	ammo_label.offset_right = -24.0
+	ammo_label.offset_bottom = -24.0
+	ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ammo_label.add_theme_font_size_override("font_size", 22)
+	ammo_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(ammo_label)
+
+
+## "rounds in the gun / rounds carried" for the held gun; "" hides it.
+func set_ammo_text(text: String) -> void:
+	if ammo_label != null and ammo_label.text != text:
+		ammo_label.text = text
+
+
+static func get_ammo_text(firearm: Firearm) -> String:
+	if firearm == null or firearm.mechanism == null:
+		return ""
+	var text := "%d / %d" % [firearm.mechanism.get_round_count(), firearm.get_reserve()]
+	return text + "  reloading" if firearm.mechanism.is_reloading() else text
+
+
+func bind_hotbar(new_hotbar: ItemContainer) -> void:
 	if new_hotbar == hotbar:
 		return
 	if is_instance_valid(hotbar):
@@ -35,7 +67,7 @@ func rebuild_slots() -> void:
 	visible = is_instance_valid(hotbar)
 	if not visible:
 		return
-	for index in range(hotbar.slot_count):
+	for index in range(hotbar.hotbar_size):
 		var panel := PanelContainer.new()
 		panel.custom_minimum_size = SLOT_SIZE
 		var content := VBoxContainer.new()

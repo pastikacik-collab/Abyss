@@ -31,8 +31,8 @@ enum Mount {
 @export_group("Starting loadout")
 ## How many every player spawns with (0 = none).
 @export_range(0, 999) var starting_count: int = 0
-## Hotbar slot index for the starting stack; -1 = first free slot.
-@export_range(-1, 9) var starting_slot: int = -1
+## Inventory slot for the starting stack (0-4 = hotbar, 5+ = backpack); -1 = first free slot.
+@export_range(-1, 59) var starting_slot: int = -1
 
 
 func is_stackable() -> bool:
