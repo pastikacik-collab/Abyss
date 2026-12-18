@@ -234,6 +234,9 @@ func simulate_projectiles(delta: float) -> void:
 		var impact_normal: Vector3 = hit.normal
 		create_hit_marker(impact_position)
 		create_hit_marker.rpc(impact_position)
+		var impact_kind := get_impact_kind(hit.collider)
+		show_impact_effect(impact_position, impact_normal, impact_kind)
+		show_impact_effect_for_peers.rpc(impact_position, impact_normal, impact_kind)
 		projectile.distance_travelled = float(projectile.distance_travelled) + start_position.distance_to(impact_position)
 		projectile.position = impact_position
 		projectile.velocity = velocity
@@ -555,6 +558,28 @@ func projectile_impacted(projectile_id: int, impact_position: Vector3) -> void:
 		return
 	projectile_impact.emit(projectile_id, impact_position)
 	remove_projectile_visual(projectile_id)
+
+
+## Players' body-part hitboxes and bots bleed; anything else throws sparks and dust.
+static func get_impact_kind(collider: Object) -> int:
+	var node := collider as Node
+	if node == null:
+		return ParticleEffects.ImpactKind.SURFACE
+	if node.is_in_group("player_hitboxes") or node.is_in_group("head_hitboxes") or node.is_in_group("bots"):
+		return ParticleEffects.ImpactKind.FLESH
+	return ParticleEffects.ImpactKind.SURFACE
+
+
+func show_impact_effect(impact_position: Vector3, impact_normal: Vector3, impact_kind: int) -> void:
+	if not impact_position.is_finite() or not impact_normal.is_finite():
+		return
+	ParticleEffects.spawn_impact(self, impact_position, impact_normal, impact_kind)
+
+
+@rpc("authority", "call_remote", "unreliable")
+func show_impact_effect_for_peers(impact_position: Vector3, impact_normal: Vector3, impact_kind: int) -> void:
+	if not multiplayer.is_server():
+		show_impact_effect(impact_position, impact_normal, impact_kind)
 
 
 @rpc("authority", "call_remote", "reliable")

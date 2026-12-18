@@ -4,14 +4,16 @@ extends RefCounted
 
 const RIFLE_AR15 := "rifle_ar15"
 const GRENADE_FRAG := "grenade_frag"
+const GRENADE_SMOKE := "grenade_smoke"
 
 const DISPLAY_NAMES: Dictionary[String, String] = {
 	RIFLE_AR15: "AR-15",
 	GRENADE_FRAG: "Frag",
+	GRENADE_SMOKE: "Smoke",
 }
 
 ## Items that stack in one slot and show a count.
-const STACKABLE: Array[String] = [GRENADE_FRAG]
+const STACKABLE: Array[String] = [GRENADE_FRAG, GRENADE_SMOKE]
 
 
 static func get_display_name(item_id: String) -> String:

@@ -1,8 +1,21 @@
-[gd_resource type="Resource" script_class="GrenadeDefinition" format=3]
+[gd_resource type="Resource" script_class="GrenadeDefinition" load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/weapons/grenade_definition.gd" id="1_script"]
 [ext_resource type="Resource" path="res://resources/weapons/shrapnel.tres" id="2_shrapnel"]
+[ext_resource type="PackedScene" path="res://scenes/weapons/frag_grenade.tscn" id="3_scene"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hand"]
+albedo_color = Color(0.15, 0.75, 0.2, 1)
+roughness = 0.6
+
+[sub_resource type="SphereMesh" id="SphereMesh_hand"]
+material = SubResource("StandardMaterial3D_hand")
+radius = 0.07
+height = 0.14
 
 [resource]
 script = ExtResource("1_script")
+item_id = "grenade_frag"
+scene = ExtResource("3_scene")
+hand_mesh = SubResource("SphereMesh_hand")
 fragment_bullet = ExtResource("2_shrapnel")

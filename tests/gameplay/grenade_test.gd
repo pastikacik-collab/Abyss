@@ -13,6 +13,8 @@ func get_player_name(_peer_id: int) -> String:
 const ALIVE := 0
 const GRENADE_ITEM := "grenade_frag"
 const GRENADE_SLOT := 1
+const SMOKE_ITEM := "grenade_smoke"
+const SMOKE_SLOT := 2
 
 var fixture: RefCounted
 
@@ -22,7 +24,8 @@ func run_tests() -> Variant:
 	test_fragment_directions()
 	await setup_world()
 	test_starting_grenades()
-	test_pin_throw_and_cancel()
+	await test_pin_throw_and_cancel()
+	test_throw_force()
 	test_blast_radius()
 	await test_blast_blocked_by_wall()
 	test_fragment_burst()
@@ -30,6 +33,11 @@ func run_tests() -> Variant:
 	test_self_kill()
 	await test_cooking_explodes_in_hand()
 	await test_thrown_grenade_explodes()
+	test_smoke_throw()
+	await test_smoke_grenade_lingers()
+	await test_smoke_cooked_in_hand_drops()
+	test_switching_away_while_cooking_drops_it()
+	await test_throw_charge_bar()
 	fixture.dispose()
 	return true
 
@@ -107,35 +115,80 @@ func test_pin_throw_and_cancel() -> void:
 	var player := fresh_player(1, Vector3(0.0, 0.0, 0.0))
 	var hotbar: Node = player.get_node("Hotbar")
 	var thrower := thrower_of(player)
-	expect(not thrower.call("server_pull_pin"), "the pin can't be pulled with the rifle selected")
+	expect(not bool(thrower.get("pin_pulled")), "with the rifle out, no pin is pulled")
+	expect(not thrower.call("server_wind_up"), "you can't wind up a throw with the rifle selected")
+
+	# Equipping pulls the pin, but the lever holds the fuse.
+	hotbar.call("select_slot", GRENADE_SLOT)
+	expect(bool(thrower.get("pin_pulled")), "equipping a grenade pulls its pin")
+	expect(not bool(thrower.get("lever_released")), "the lever is still held after equipping")
+	for _frame in range(5):
+		await physics_frame
+	expect_eq(int(player.get_node("State").get("status")), ALIVE, "a pinless grenade with the lever held never goes off")
+	expect_eq(hotbar.call("get_slot_count", GRENADE_SLOT), 2, "equipping doesn't use a grenade")
+
+	# Switching away puts the pin back.
+	hotbar.call("select_slot", 0)
+	expect(not bool(thrower.get("pin_pulled")), "switching away puts the pin back")
 	hotbar.call("select_slot", GRENADE_SLOT)
 
-	# Cancel keeps the grenade.
-	expect(thrower.call("server_pull_pin"), "pulling the pin should work with the grenade selected")
-	expect(not thrower.call("server_pull_pin"), "the pin can't be pulled twice")
-	thrower.call("server_cancel")
-	expect(not bool(thrower.get("pin_pulled")), "cancel puts the pin back")
-	expect_eq(hotbar.call("get_slot_count", GRENADE_SLOT), 2, "cancelling doesn't use a grenade")
+	# The lever can only be let go while winding up.
+	expect(not thrower.call("server_release_lever"), "the lever can't be let go without winding up")
+	expect(not thrower.call("server_throw", 0.0, 0.3), "you can't throw without winding up")
+	expect(thrower.call("server_wind_up"), "holding right click winds up the throw")
+	expect(not thrower.call("server_wind_up"), "winding up twice does nothing")
 
-	# Throw spawns one grenade and uses one.
-	thrower.call("server_pull_pin")
-	expect(thrower.call("server_throw", 0.0, 0.3), "throwing with the pin out should work")
+	# Releasing throws one live grenade with the full fuse (the lever flies off on release).
+	expect(thrower.call("server_throw", 0.0, 0.3), "releasing right click throws")
 	expect_eq(live_grenades(), 1, "a throw spawns one live grenade")
 	expect_eq(hotbar.call("get_slot_count", GRENADE_SLOT), 1, "a throw uses one grenade")
-	expect(not thrower.call("server_throw", 0.0, 0.3), "you can't throw without pulling the pin again")
-	expect(not thrower.call("server_pull_pin"), "the throw cooldown blocks an instant second pull")
+	var thrown: Array = fixture.grenades.get_children().filter(func(n: Node) -> bool: return n is Grenade)
+	if thrown.size() == 1:
+		var definition: GrenadeDefinition = load("res://resources/weapons/frag_grenade.tres")
+		expect_near((thrown[0] as Grenade).fuse_remaining, definition.fuse_time, 0.05,
+			"an uncooked throw starts the full fuse as it leaves the hand")
+	expect(bool(thrower.get("pin_pulled")), "the next grenade comes up with its pin out")
+	expect(not thrower.call("server_wind_up"), "the throw cooldown blocks an instant second wind-up")
 
 	# Requests that don't come from the owner are ignored (a direct call has sender 0).
 	thrower.set("last_throw_msec", -100000)
-	thrower.call("request_pull_pin")
-	expect(not bool(thrower.get("pin_pulled")), "a pin request from another peer is ignored")
+	thrower.call("request_wind_up")
+	expect(not bool(thrower.get("winding")), "a wind-up request from another peer is ignored")
 
-	# Throw the last grenade: the slot empties and the pin can't be pulled.
-	thrower.call("server_pull_pin")
+	# Throw the last grenade: the slot empties and nothing is left in hand.
+	thrower.call("server_wind_up")
 	thrower.call("server_throw", 0.0, 0.3)
 	expect_eq(hotbar.call("get_slot_item", GRENADE_SLOT), "", "the last throw empties the slot")
+	expect(not bool(thrower.get("pin_pulled")), "with no grenades left, nothing is in hand")
 	thrower.set("last_throw_msec", -100000)
-	expect(not thrower.call("server_pull_pin"), "an empty slot can't be pulled")
+	expect(not thrower.call("server_wind_up"), "an empty slot can't wind up")
+	clear_grenades()
+
+
+func test_throw_force() -> void:
+	var definition: GrenadeDefinition = load("res://resources/weapons/frag_grenade.tres")
+	var tap: float = GrenadeThrower.get_throw_speed(definition, 0.0)
+	var half: float = GrenadeThrower.get_throw_speed(definition, 0.5)
+	var full: float = GrenadeThrower.get_throw_speed(definition, 1.0)
+	expect_near(tap, definition.throw_speed * definition.min_throw_fraction, 0.001, "a tap is a gentle lob")
+	expect(tap < half and half < full, "holding longer throws harder")
+	expect_near(full, definition.throw_speed, 0.001, "a full hold throws at full speed")
+	expect_near(GrenadeThrower.get_throw_speed(definition, 5.0), full, 0.001, "holding past full charge adds nothing")
+
+	clear_grenades()
+	var player := fresh_player(15, Vector3(0.0, 0.0, -80.0))
+	var hotbar: Node = player.get_node("Hotbar")
+	var thrower := thrower_of(player)
+	hotbar.call("select_slot", GRENADE_SLOT)
+	thrower.set("last_throw_msec", -100000)
+	thrower.call("server_wind_up")
+	thrower.set("wind_start_msec", Time.get_ticks_msec() - int(definition.full_charge_time * 1000.0) - 50)
+	expect_near(float(thrower.call("get_charge")), 1.0, 0.001, "a long hold is fully charged")
+	thrower.call("server_throw", 0.0, 0.0)
+	var thrown: Array = fixture.grenades.get_children().filter(func(n: Node) -> bool: return n is Grenade)
+	if thrown.size() == 1:
+		var speed := Vector2((thrown[0] as Grenade).linear_velocity.x, (thrown[0] as Grenade).linear_velocity.z).length()
+		expect_near(speed, definition.throw_speed, 0.5, "a fully charged throw leaves at full speed")
 	clear_grenades()
 
 
@@ -218,11 +271,15 @@ func test_cooking_explodes_in_hand() -> void:
 	var thrower := thrower_of(player)
 	hotbar.call("select_slot", GRENADE_SLOT)
 	thrower.set("last_throw_msec", -100000)
-	expect(thrower.call("server_pull_pin"), "pin pulled for the cooking test")
+	expect(thrower.call("server_wind_up"), "winding up for the cooking test")
+	expect(thrower.call("server_release_lever"), "left click while winding lets the lever go")
+	var definition: GrenadeDefinition = load("res://resources/weapons/frag_grenade.tres")
+	expect_near(float(thrower.get("fuse_remaining")), definition.fuse_time, 0.001, "letting the lever go starts the fuse")
+	expect(not thrower.call("server_release_lever"), "the lever can't be let go twice")
 	thrower.set("fuse_remaining", 0.05)
 	for _frame in range(10):
 		await physics_frame
-	expect(not bool(thrower.get("pin_pulled")), "the fuse ending clears the pin")
+	expect(not bool(thrower.get("lever_released")), "the fuse ending clears the hand")
 	expect(int(player.get_node("State").get("status")) != ALIVE, "holding past the fuse blows up in your hand")
 
 
@@ -238,6 +295,128 @@ func test_thrown_grenade_explodes() -> void:
 		await physics_frame
 	expect_eq(live_grenades(), 0, "the grenade is removed when it explodes")
 	expect(int(player.get_node("State").get("status")) != ALIVE, "the thrown grenade's blast hits the player")
+
+
+func test_smoke_throw() -> void:
+	clear_grenades()
+	var player := fresh_player(11, Vector3(60.0, 0.0, 0.0))
+	var hotbar: Node = player.get_node("Hotbar")
+	var thrower := thrower_of(player)
+	expect_eq(hotbar.call("get_slot_item", SMOKE_SLOT), SMOKE_ITEM, "players spawn with smoke in slot 3")
+	expect_eq(hotbar.call("get_slot_count", SMOKE_SLOT), 2, "players spawn with 2 smokes")
+	hotbar.call("select_slot", SMOKE_SLOT)
+	thrower.set("last_throw_msec", -100000)
+	var pulled: Resource = thrower.get("pulled_definition")
+	expect(pulled != null and str(pulled.get("item_id")) == SMOKE_ITEM, "the thrower knows a smoke is in hand")
+	expect(thrower.call("server_wind_up"), "the smoke grenade can be wound up")
+	expect(thrower.call("server_release_lever"), "the smoke's lever can be let go")
+	expect_near(float(thrower.get("fuse_remaining")), float(pulled.get("fuse_time")), 0.001, "smoke uses its own fuse")
+	expect(thrower.call("server_throw", 0.0, 0.3), "the smoke grenade can be thrown")
+	expect_eq(hotbar.call("get_slot_count", SMOKE_SLOT), 1, "a smoke throw uses one smoke")
+	expect_eq(hotbar.call("get_slot_count", GRENADE_SLOT), 2, "throwing smoke leaves the frags alone")
+	var thrown: Array = fixture.grenades.get_children().filter(func(n: Node) -> bool: return n is Grenade)
+	expect_eq(thrown.size(), 1, "one smoke grenade is in the world")
+	if thrown.size() == 1:
+		var grenade: Grenade = thrown[0]
+		expect(grenade.is_smoke(), "the thrown grenade is a smoke grenade")
+		expect(grenade.get_node("CollisionShape3D").shape is CylinderShape3D, "the smoke grenade is a cylinder")
+	clear_grenades()
+
+
+func test_smoke_grenade_lingers() -> void:
+	clear_grenades()
+	var player := fresh_player(12, Vector3(-60.0, 0.0, 0.0))
+	var torso: Area3D = player.find_child("TorsoHitbox", true, false)
+	var center: Vector3 = fixture.explosion_service.get_hitbox_center(torso)
+	var definition: GrenadeDefinition = (load("res://resources/weapons/smoke_grenade.tres") as GrenadeDefinition).duplicate()
+	definition.smoke_duration = 0.3
+	var grenade: Grenade = fixture.grenades.call("spawn_grenade", 9, center, Vector3.ZERO, 0.05, definition, null)
+	expect(grenade != null, "the director spawns a smoke grenade")
+	for _frame in range(10):
+		await physics_frame
+	expect(is_instance_valid(grenade) and grenade.exploded, "the smoke grenade pops when its fuse ends")
+	expect_eq(live_grenades(), 1, "the smoke grenade stays in the world while it smokes")
+	var health: Node = player.get_node("Health")
+	expect_eq(float(health.body_part_health["torso"]), 100.0, "smoke doesn't hurt anyone")
+	expect_eq(int(player.get_node("State").get("status")), ALIVE, "smoke doesn't take anyone down")
+	await create_timer(0.5).timeout
+	expect_eq(live_grenades(), 0, "the smoke grenade is removed once its smoke time is up")
+
+
+func test_smoke_cooked_in_hand_drops() -> void:
+	clear_grenades()
+	var player := fresh_player(13, Vector3(0.0, 0.0, 60.0))
+	var hotbar: Node = player.get_node("Hotbar")
+	var thrower := thrower_of(player)
+	hotbar.call("select_slot", SMOKE_SLOT)
+	thrower.set("last_throw_msec", -100000)
+	thrower.call("server_wind_up")
+	expect(thrower.call("server_release_lever"), "lever let go for the smoke cooking test")
+	thrower.set("fuse_remaining", 0.05)
+	for _frame in range(10):
+		await physics_frame
+	expect(not bool(thrower.get("lever_released")), "the smoke fuse ending clears the hand")
+	expect_eq(int(player.get_node("State").get("status")), ALIVE, "cooking a smoke too long doesn't hurt you")
+	expect_eq(live_grenades(), 1, "an over-cooked smoke drops and starts smoking")
+	clear_grenades()
+
+
+func test_switching_away_while_cooking_drops_it() -> void:
+	clear_grenades()
+	var player := fresh_player(14, Vector3(80.0, 0.0, 0.0))
+	var hotbar: Node = player.get_node("Hotbar")
+	var thrower := thrower_of(player)
+	hotbar.call("select_slot", GRENADE_SLOT)
+	thrower.set("last_throw_msec", -100000)
+	thrower.call("server_wind_up")
+	thrower.call("server_release_lever")
+	hotbar.call("select_slot", 0)
+	expect_eq(live_grenades(), 1, "switching away with the lever gone drops the live grenade")
+	expect_eq(hotbar.call("get_slot_count", GRENADE_SLOT), 1, "the dropped grenade is used up")
+	expect(not bool(thrower.get("lever_released")), "nothing is cooking in hand any more")
+
+	# Switching away mid wind-up with the lever held just puts the pin back.
+	hotbar.call("select_slot", GRENADE_SLOT)
+	thrower.set("last_throw_msec", -100000)
+	thrower.call("server_wind_up")
+	hotbar.call("select_slot", 0)
+	expect_eq(live_grenades(), 1, "switching away with the lever held drops nothing")
+	expect_eq(hotbar.call("get_slot_count", GRENADE_SLOT), 1, "and keeps the grenade")
+	expect(not bool(thrower.get("winding")), "the wind-up is cancelled")
+	clear_grenades()
+
+
+func test_throw_charge_bar() -> void:
+	expect_eq(ThrowChargeBar.get_label_text(0.5, false), "THROW 50%", "the bar label shows the charge")
+	expect_eq(ThrowChargeBar.get_label_text(1.0, true), "THROW 100%  |  COOKING", "the label warns when cooking")
+	var bar: ThrowChargeBar = load("res://scenes/ui/throw_charge_bar.tscn").instantiate()
+	root.add_child(bar)
+	await process_frame
+	expect(not bar.visible, "with no thrower bound the bar is hidden")
+	var player := fresh_player(16, Vector3(-80.0, 0.0, 0.0))
+	var thrower: GrenadeThrower = thrower_of(player)
+	bar.bind_thrower(thrower)
+	player.get_node("Hotbar").call("select_slot", GRENADE_SLOT)
+	await process_frame
+	expect(not bar.visible, "the bar stays hidden until right click is held")
+	thrower.last_throw_msec = -100000
+	thrower.server_wind_up()
+	thrower.wind_start_msec = Time.get_ticks_msec() - 500
+	await process_frame
+	expect(bar.visible, "winding up shows the bar")
+	expect_near(bar.bar.value, 0.5, 0.05, "the bar fills with the hold time")
+	expect(bar.fill_style.bg_color.is_equal_approx(bar.charging_color), "a partial charge uses the charging colour")
+	thrower.wind_start_msec = Time.get_ticks_msec() - 2000
+	await process_frame
+	expect(bar.fill_style.bg_color.is_equal_approx(bar.full_color), "a full charge turns the bar green")
+	thrower.server_release_lever()
+	await process_frame
+	expect(bar.fill_style.bg_color.is_equal_approx(bar.cooking_color), "letting the lever go turns the bar red")
+	thrower.server_throw(0.0, 0.3)
+	await process_frame
+	expect(not bar.visible, "the bar hides after the throw")
+	bar.queue_free()
+	clear_grenades()
 
 
 func clear_grenades() -> void:
