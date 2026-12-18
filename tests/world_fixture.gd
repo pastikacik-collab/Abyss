@@ -13,6 +13,7 @@ var extraction_service: Node
 var zone_controller: Node
 var grenades: Node3D
 var explosion_service: Node3D
+var interaction_service: Node
 
 
 static func create(tree: SceneTree, with_floor: bool = false) -> RefCounted:
@@ -84,6 +85,24 @@ static func create(tree: SceneTree, with_floor: bool = false) -> RefCounted:
 	fixture.explosion_service = load("res://scripts/combat/explosion_service.gd").new()
 	fixture.explosion_service.name = "ExplosionService"
 	fixture.game_root.add_child(fixture.explosion_service)
+
+	# InteractionService looks up these warehouse props by path.
+	var warehouse := Node3D.new()
+	warehouse.name = "Warehouse"
+	for prop_name in ["keypad", "notebook"]:
+		var prop := Node3D.new()
+		prop.name = prop_name
+		prop.position = Vector3(0.0, -50.0, 0.0)
+		warehouse.add_child(prop)
+	var bot_spawn := Marker3D.new()
+	bot_spawn.name = "PracticeBotSpawn"
+	bot_spawn.position = Vector3(10.0, 0.0, 10.0)
+	warehouse.add_child(bot_spawn)
+	fixture.world.add_child(warehouse)
+
+	fixture.interaction_service = load("res://scripts/world/interaction_service.gd").new()
+	fixture.interaction_service.name = "InteractionService"
+	fixture.game_root.add_child(fixture.interaction_service)
 
 	fixture.zone_controller = load("res://scripts/world/zone_controller.gd").new()
 	fixture.zone_controller.name = "ZoneController"

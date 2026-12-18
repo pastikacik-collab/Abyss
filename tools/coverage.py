@@ -244,7 +244,7 @@ def stage_project(project_root: Path, temp_root: Path) -> dict[str, list[int]]:
         if src.exists():
             shutil.copytree(src, temp_root / copy_dir)
 
-    for link_dir in ("assets",):
+    for link_dir in ("assets", "audio", "addons"):
         src = project_root / link_dir
         if src.exists():
             link_or_copy_dir(src, temp_root / link_dir)

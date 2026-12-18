@@ -7,7 +7,6 @@ func run_tests() -> Variant:
 	var bullet_instance_script: GDScript = load("res://scripts/weapons/bullet_instance.gd")
 	var weapon_definition_script: GDScript = load("res://scripts/weapons/weapon_definition.gd")
 	var weapon_magazine_script: GDScript = load("res://scripts/weapons/weapon_magazine.gd")
-	var weapon_controller_script: GDScript = load("res://scripts/weapons/weapon_controller.gd")
 
 	var bullet_definition: Resource = bullet_definition_script.new()
 	var weapon_definition: Resource = weapon_definition_script.new()
@@ -38,43 +37,40 @@ func run_tests() -> Variant:
 	var direct_bullet: RefCounted = bullet_instance_script.new(bullet_definition, 42)
 	expect_eq(direct_bullet.serial_number, 42, "BulletInstance should store serial number")
 
-	# WeaponController guard checks before initialization
-	var uninit_weapon: Node3D = weapon_controller_script.new()
-	root.add_child(uninit_weapon)
+	# Weapon (server ammo) needs ProjectileService at its production path.
+	var fixture: RefCounted = (load("res://tests/world_fixture.gd") as GDScript).create(self, false)
+
+	# Guard checks before initialization
+	var uninit_weapon: Node3D = make_weapon(fixture, null)
 	expect(not uninit_weapon.initialize_starter_loadout(), "null definition should fail initialization")
-	expect(uninit_weapon.fire(1000) == null, "uninitialized weapon should not fire")
-	expect(not uninit_weapon.reload(), "uninitialized weapon should not reload")
+	expect(uninit_weapon.take_authoritative_round(1000) == null, "uninitialized weapon should not fire")
+	expect(not uninit_weapon.reload_authoritatively(1), "uninitialized weapon should not reload")
 	expect_eq(uninit_weapon.get_ammo_snapshot().get("magazine_rounds", -1), 0, "uninitialized snapshot has 0 rounds")
 	uninit_weapon.free()
 
 	var no_bullet_def: Resource = weapon_definition_script.new()
-	var no_bullet_weapon: Node3D = weapon_controller_script.new()
-	no_bullet_weapon.definition = no_bullet_def
-	root.add_child(no_bullet_weapon)
+	var no_bullet_weapon: Node3D = make_weapon(fixture, no_bullet_def)
 	expect(not no_bullet_weapon.initialize_starter_loadout(), "weapon definition without bullet should fail init")
 	no_bullet_weapon.free()
 
-	# Full fire/cooldown/reload lifecycle
-	var weapon: Node3D = weapon_controller_script.new()
-	weapon.definition = weapon_definition
-	root.add_child(weapon)
-
-	expect(weapon.initialize_starter_loadout(), "starter loadout should initialize")
+	# Full fire/cooldown/reload lifecycle (the server loads the weapon in _ready)
+	var weapon: Node3D = make_weapon(fixture, weapon_definition)
+	expect(weapon.loadout_initialized, "starter loadout should initialize on the server")
 	expect(not weapon.initialize_starter_loadout(), "starter loadout should not initialize twice")
 	expect(weapon.chambered_round != null, "first round should be chambered")
 	expect_eq(weapon.loaded_magazine.get_round_count(), 1, "loaded magazine should have remaining round")
 
-	expect(weapon.fire(1000) != null, "first shot should fire")
+	expect(weapon.take_authoritative_round(1000) != null, "first shot should fire")
 	expect(weapon.chambered_round != null, "second round should auto-chamber")
-	expect(weapon.fire(1050) == null, "shot within 100ms RPM cooldown should be rejected")
-	expect(weapon.fire(1100) != null, "shot at 100ms cooldown boundary should fire")
+	expect(weapon.take_authoritative_round(1050) == null, "shot within 100ms RPM cooldown should be rejected")
+	expect(weapon.take_authoritative_round(1100) != null, "shot at 100ms cooldown boundary should fire")
 	expect(weapon.chambered_round == null, "chamber should be empty after last round")
-	expect(weapon.fire(1200) == null, "dry weapon should not fire")
+	expect(weapon.take_authoritative_round(1200) == null, "dry weapon should not fire")
 
-	expect(weapon.reload(), "reload with 1 reserve magazine should succeed")
+	expect(weapon.reload_authoritatively(1), "reload with 1 reserve magazine should succeed")
 	expect(weapon.chambered_round != null, "reload on empty chamber should chamber a round")
 	expect_eq(weapon.loaded_magazine.get_round_count(), 1, "reloaded magazine should have 1 remaining round")
-	expect(not weapon.reload(), "reload with empty reserve should fail")
+	expect(not weapon.reload_authoritatively(1), "reload with empty reserve should fail")
 
 	var ammo_snapshot: Dictionary = weapon.get_ammo_snapshot()
 	expect_eq(ammo_snapshot.get("chambered", false), true, "snapshot should report chambered=true")
@@ -82,16 +78,37 @@ func run_tests() -> Variant:
 	expect_eq((ammo_snapshot.get("reserve_magazine_rounds", []) as Array).size(), 0, "snapshot should report 0 reserves")
 
 	# Tactical reload keeping partially filled magazine in reserve
-	weapon_definition.starting_reserve_magazines = 1
-	var tac_weapon: Node3D = weapon_controller_script.new()
-	tac_weapon.definition = weapon_definition
-	root.add_child(tac_weapon)
-	expect(tac_weapon.initialize_starter_loadout(), "tactical weapon should initialize")
-	expect(tac_weapon.reload(), "tactical reload with non-empty mag should swap and keep partial mag")
+	var tac_weapon: Node3D = make_weapon(fixture, weapon_definition)
+	expect(tac_weapon.loadout_initialized, "tactical weapon should initialize")
+	expect(tac_weapon.reload_authoritatively(1), "tactical reload with non-empty mag should swap and keep partial mag")
 	var tac_snap: Dictionary = tac_weapon.get_ammo_snapshot()
 	expect_eq((tac_snap.get("reserve_magazine_rounds", []) as Array).size(), 1, "partial mag should return to reserve")
 	expect_eq((tac_snap.get("reserve_magazine_rounds", []) as Array)[0], 1, "returned mag should retain 1 round")
 
+	# Client ammo prediction mirrors the server's magazine rules
+	var client_weapon: Node3D = make_weapon(fixture, weapon_definition)
+	client_weapon.client_ammo_known = false
+	expect(client_weapon.initialize_client_ammo_prediction(), "client prediction initializes from the definition")
+	expect(client_weapon.consume_client_round(1000), "client predicts the first shot")
+	expect(not client_weapon.consume_client_round(1050), "client respects the RPM cooldown")
+	expect(client_weapon.consume_client_round(1100), "client predicts the second shot")
+	expect(not client_weapon.consume_client_round(1200), "client predicts an empty weapon")
+	expect(client_weapon.predict_client_reload(), "client predicts a reload from reserve")
+	expect(client_weapon.client_chambered_round, "predicted reload chambers a round")
+
 	weapon.free()
 	tac_weapon.free()
+	client_weapon.free()
+	fixture.dispose()
 	return true
+
+
+## A bare Weapon (muzzle only, no audio) parented under the fixture world.
+func make_weapon(fixture: RefCounted, weapon_definition: Resource) -> Node3D:
+	var weapon: Node3D = (load("res://scripts/weapons/weapon.gd") as GDScript).new()
+	weapon.definition = weapon_definition
+	var muzzle := Node3D.new()
+	muzzle.name = "muzzle"
+	weapon.add_child(muzzle)
+	fixture.world.add_child(weapon)
+	return weapon

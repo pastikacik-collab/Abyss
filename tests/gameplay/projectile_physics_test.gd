@@ -133,10 +133,14 @@ func run_tests() -> Variant:
 	expect(not ps.can_ricochet({"ricochets": 1, "bullet": bullet}, Vector3(0.0, -0.1, -1.0), Vector3.UP), "max ricochets reached returns false")
 	expect(not ps.can_ricochet({"ricochets": 0, "bullet": no_ric_bullet}, Vector3(0.0, -0.1, -1.0), Vector3.UP), "zero ricochet_chance returns false")
 
-	# Whizz audio stream instantiation & client RPC handlers
-	ps.bullet_whizz_stream = AudioStreamWAV.new()
+	# Whizz audio picks one of the preloaded whizz sounds & client RPC handlers
+	var audio_before := ps.find_children("*", "AudioStreamPlayer3D", false, false).size()
 	ps.play_bullet_whizz(Vector3.ZERO)
-	expect(ps.get_child_count() > 0, "play_bullet_whizz adds AudioStreamPlayer3D when stream assigned")
+	var whizz_players := ps.find_children("*", "AudioStreamPlayer3D", false, false)
+	expect_eq(whizz_players.size(), audio_before + 1, "play_bullet_whizz adds one AudioStreamPlayer3D")
+	if whizz_players.size() > audio_before:
+		var whizz_stream: AudioStream = (whizz_players[whizz_players.size() - 1] as AudioStreamPlayer3D).stream
+		expect(ps.BULLET_WHIZZ_STREAMS.has(whizz_stream), "whizz uses one of the preloaded whizz sounds")
 
 	use_client_peer()
 	ps.projectile_fired(900, 2, Vector3.ZERO, Vector3(0.0, 0.0, -20.0), 0.0, 50.0, 0)
