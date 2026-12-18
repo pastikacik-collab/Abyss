@@ -59,10 +59,17 @@ func refresh() -> void:
 	if not is_instance_valid(hotbar):
 		return
 	for index in range(slot_panels.size()):
-		item_labels[index].text = ItemCatalog.get_display_name(hotbar.get_slot_item(index))
+		item_labels[index].text = get_slot_text(hotbar.get_slot_item(index), hotbar.get_slot_count(index))
 		slot_panels[index].add_theme_stylebox_override(
 			"panel", create_slot_style(index == hotbar.selected_slot)
 		)
+
+
+static func get_slot_text(item_id: String, count: int) -> String:
+	var display_name := ItemCatalog.get_display_name(item_id)
+	if ItemCatalog.is_stackable(item_id):
+		return "%s x%d" % [display_name, count]
+	return display_name
 
 
 func create_slot_style(selected: bool) -> StyleBoxFlat:

@@ -50,6 +50,8 @@
 [ext_resource type="Texture2D" uid="uid://fsg2md3c4b8h" path="res://assets/Small Props/keypad_2_keypad_2_emission.png" id="38_5inbw"]
 [ext_resource type="Texture2D" uid="uid://4y7my3r1dbop" path="res://assets/Small Props/keypad_2_metal_mp_4.png" id="39_voyyl"]
 [ext_resource type="Script" uid="uid://c3rx0f06kvaci" path="res://scripts/world/interaction_service.gd" id="40_interaction"]
+[ext_resource type="Script" path="res://scripts/weapons/grenade_director.gd" id="44_grenades"]
+[ext_resource type="Script" path="res://scripts/combat/explosion_service.gd" id="45_explosions"]
 [ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="41_pause_menu"]
 [ext_resource type="PackedScene" path="res://scenes/ui/scoreboard.tscn" id="42_scoreboard"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hotbar.tscn" id="43_hotbar"]
@@ -662,6 +664,12 @@ spawn_path = NodePath("..")
 [node name="ProjectileService" type="Node3D" parent="World" unique_id=1247707165]
 script = ExtResource("10_projectiles")
 
+[node name="Grenades" type="Node3D" parent="World"]
+script = ExtResource("44_grenades")
+
+[node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="World/Grenades"]
+spawn_path = NodePath("..")
+
 [node name="WorldObjectives" type="Node3D" parent="World" unique_id=685786716]
 
 [node name="TestExtractionMarker" type="MeshInstance3D" parent="World/WorldObjectives" unique_id=302245582]
@@ -1063,6 +1071,9 @@ shape = SubResource("ConcavePolygonShape3D_mpe48")
 
 [node name="CombatService" type="Node" parent="." unique_id=514212767]
 script = ExtResource("4_combat")
+
+[node name="ExplosionService" type="Node3D" parent="."]
+script = ExtResource("45_explosions")
 
 [node name="LootService" type="Node" parent="." unique_id=2124038103]
 script = ExtResource("5_loot")

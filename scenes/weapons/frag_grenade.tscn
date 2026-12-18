@@ -1,0 +1,32 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/grenade.gd" id="1_grenade"]
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_grenade"]
+friction = 0.8
+bounce = 0.25
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_grenade"]
+radius = 0.07
+
+[sub_resource type="SphereMesh" id="SphereMesh_grenade"]
+radius = 0.07
+height = 0.14
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_grenade"]
+albedo_color = Color(0.15, 0.75, 0.2, 1)
+roughness = 0.6
+
+[node name="FragGrenade" type="RigidBody3D"]
+mass = 0.4
+physics_material_override = SubResource("PhysicsMaterial_grenade")
+continuous_cd = true
+angular_damp = 2.0
+script = ExtResource("1_grenade")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("SphereShape3D_grenade")
+
+[node name="Body" type="MeshInstance3D" parent="."]
+mesh = SubResource("SphereMesh_grenade")
+surface_material_override/0 = SubResource("StandardMaterial3D_grenade")

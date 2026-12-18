@@ -11,6 +11,8 @@ var combat_service: Node
 var loot_service: Node
 var extraction_service: Node
 var zone_controller: Node
+var grenades: Node3D
+var explosion_service: Node3D
 
 
 static func create(tree: SceneTree, with_floor: bool = false) -> RefCounted:
@@ -70,6 +72,18 @@ static func create(tree: SceneTree, with_floor: bool = false) -> RefCounted:
 	fixture.extraction_service = load("res://scripts/world/extraction_service.gd").new()
 	fixture.extraction_service.name = "ExtractionService"
 	fixture.game_root.add_child(fixture.extraction_service)
+
+	fixture.grenades = load("res://scripts/weapons/grenade_director.gd").new()
+	fixture.grenades.name = "Grenades"
+	var grenade_spawner := MultiplayerSpawner.new()
+	grenade_spawner.name = "MultiplayerSpawner"
+	grenade_spawner.spawn_path = NodePath("..")
+	fixture.grenades.add_child(grenade_spawner)
+	fixture.world.add_child(fixture.grenades)
+
+	fixture.explosion_service = load("res://scripts/combat/explosion_service.gd").new()
+	fixture.explosion_service.name = "ExplosionService"
+	fixture.game_root.add_child(fixture.explosion_service)
 
 	fixture.zone_controller = load("res://scripts/world/zone_controller.gd").new()
 	fixture.zone_controller.name = "ZoneController"

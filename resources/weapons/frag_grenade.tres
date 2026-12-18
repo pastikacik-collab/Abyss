@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="GrenadeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/grenade_definition.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/weapons/shrapnel.tres" id="2_shrapnel"]
+
+[resource]
+script = ExtResource("1_script")
+fragment_bullet = ExtResource("2_shrapnel")
