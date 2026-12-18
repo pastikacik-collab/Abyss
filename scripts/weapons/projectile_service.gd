@@ -96,6 +96,108 @@ func spawn_projectile(
 	return projectile_id
 
 
+## Server: launches a burst of fragments from one point. Clients get a single RPC and rebuild
+## the same directions from the seed. Returns the projectile ids created.
+func spawn_fragment_burst(
+	owner_peer_id: int,
+	bullet_definition: BulletDefinition,
+	origin: Vector3,
+	count: int,
+	burst_seed: int
+) -> Array[int]:
+	var ids: Array[int] = []
+	if not multiplayer.is_server() or bullet_definition == null or count <= 0 or not origin.is_finite():
+		return ids
+	var spawn_count := mini(count, MAX_ACTIVE_PROJECTILES - active_projectiles.size())
+	if spawn_count <= 0:
+		return ids
+	var bullet := BulletInstance.new(bullet_definition, 0)
+	var directions := generate_fragment_directions(burst_seed, spawn_count)
+	var first_id := next_projectile_id
+	var no_exclusions: Array[RID] = []
+	for direction in directions:
+		var projectile_id := next_projectile_id
+		next_projectile_id += 1
+		active_projectiles[projectile_id] = {
+			"owner_peer_id": owner_peer_id,
+			"bullet": bullet,
+			"position": origin,
+			"velocity": direction * bullet_definition.muzzle_velocity,
+			"gravity_scale": bullet_definition.gravity_scale,
+			"maximum_range": bullet_definition.maximum_range,
+			"distance_travelled": 0.0,
+			"ricochets": 0,
+			"damage_scale": 1.0,
+			"excluded_rids": no_exclusions.duplicate()
+		}
+		ids.append(projectile_id)
+	fragment_burst_fired.rpc(
+		first_id,
+		spawn_count,
+		owner_peer_id,
+		origin,
+		burst_seed,
+		bullet_definition.muzzle_velocity,
+		bullet_definition.gravity_scale,
+		bullet_definition.maximum_range
+	)
+	if DisplayServer.get_name() != "headless":
+		create_fragment_burst_visuals(
+			first_id, spawn_count, owner_peer_id, origin, burst_seed,
+			bullet_definition.muzzle_velocity, bullet_definition.gravity_scale, bullet_definition.maximum_range
+		)
+	return ids
+
+
+## Same seed and count always give the same directions, on every peer. Fragments fly out in all
+## directions but mostly level or upward, so few are wasted straight into the ground.
+static func generate_fragment_directions(burst_seed: int, count: int) -> Array[Vector3]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = burst_seed
+	var directions: Array[Vector3] = []
+	for _index in range(count):
+		var y := rng.randf_range(-0.15, 1.0)
+		var angle := rng.randf_range(0.0, TAU)
+		var ring := sqrt(maxf(1.0 - y * y, 0.0))
+		directions.append(Vector3(cos(angle) * ring, y, sin(angle) * ring).normalized())
+	return directions
+
+
+func create_fragment_burst_visuals(
+	first_id: int,
+	count: int,
+	owner_peer_id: int,
+	origin: Vector3,
+	burst_seed: int,
+	speed: float,
+	gravity_scale: float,
+	maximum_range: float
+) -> void:
+	var directions := generate_fragment_directions(burst_seed, count)
+	for index in range(directions.size()):
+		create_projectile_visual(
+			first_id + index, owner_peer_id, origin, directions[index] * speed, gravity_scale, maximum_range
+		)
+
+
+@rpc("authority", "call_remote", "reliable")
+func fragment_burst_fired(
+	first_id: int,
+	count: int,
+	owner_peer_id: int,
+	origin: Vector3,
+	burst_seed: int,
+	speed: float,
+	gravity_scale: float,
+	maximum_range: float
+) -> void:
+	if multiplayer.is_server() or count <= 0 or count > MAX_ACTIVE_PROJECTILES:
+		return
+	create_fragment_burst_visuals(
+		first_id, count, owner_peer_id, origin, burst_seed, speed, gravity_scale, maximum_range
+	)
+
+
 func simulate_projectiles(delta: float) -> void:
 	for projectile_id in active_projectiles.keys():
 		if not active_projectiles.has(projectile_id):

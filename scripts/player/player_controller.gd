@@ -39,6 +39,7 @@ const JUMP_VELOCITY := 8.0
 @onready var weapon_holder: Node3D = $Torso/Armature/Skeleton3D/left_hand_bone/Weapon
 @onready var footsteps: AudioStreamPlayer3D = $Footsteps
 @onready var hotbar: HotbarComponent = $Hotbar
+@onready var grenade_thrower: GrenadeThrower = $GrenadeThrower
 
 var held_weapon: Weapon
 var weapon_equipped := true
@@ -86,6 +87,7 @@ func _ready() -> void:
 		push_error("Player %d has no Weapon scene under its left-hand weapon holder" % peer_id)
 	else:
 		hotbar.set_slot(0, ItemCatalog.RIFLE_AR15)
+	grenade_thrower.give_starting_grenades()
 	hotbar.selected_slot_changed.connect(_on_hotbar_selected_slot_changed)
 	apply_weapon_equipped_from_hotbar()
 	state.peer_id = peer_id
@@ -164,6 +166,7 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_pressed("switch_perspective"):
 			switch_perspective()
 		read_hotbar_selection()
+		grenade_thrower.handle_local_input()
 	elif peer_id == multiplayer.get_unique_id():
 		move_input = Vector2.ZERO
 		set_lean_target(0.0)
@@ -427,6 +430,7 @@ func reset_for_playtest(spawn_position: Vector3) -> void:
 		health.is_incapacitated = false
 		health.health_changed.emit(health.current_health, health.maximum_health)
 		health.reset_body_part_health()
+	grenade_thrower.reset_grenades()
 	set_process_input(true)
 	set_physics_process(true)
 	show_respawned.rpc()

@@ -54,6 +54,13 @@ func run_tests() -> Variant:
 	expect_near(player.velocity.x, 0.0, 0.001, "incapacitated player should have zero x velocity")
 	expect_near(player.velocity.z, 0.0, 0.001, "incapacitated player should have zero z velocity")
 
+	# Input from a downed player is ignored; it is accepted again once they're alive.
+	player.last_input_received_msec = -1000
+	player.submit_input(1, Vector2(1.0, 0.0), 0.0, 0.5, false)
+	expect_eq(player.last_received_sequence, -1, "input from an incapacitated player is ignored")
+	player.state.status = player_state_script.LifeStatus.ALIVE
+	player.jump_queued = false
+
 	# submit_input validation (OfflineMultiplayerPeer remote sender id == 0 matches peer_id == 0)
 	player.last_input_received_msec = -1000
 	player.submit_input(1, Vector2(2.0, 0.0), PI * 3.0, deg_to_rad(120.0), true)

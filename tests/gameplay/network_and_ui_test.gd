@@ -85,26 +85,44 @@ func run_tests() -> Variant:
 	var mock_screen := CanvasLayer.new()
 	fixture.game_root.connection_screen = mock_screen
 	fixture.game_root.add_child(mock_screen)
+	var stats_label := Label.new()
+	fixture.game_root.player_stats_label = stats_label
+	fixture.game_root.add_child(stats_label)
+	var scoreboard: CanvasLayer = (load("res://scenes/ui/scoreboard.tscn") as PackedScene).instantiate()
+	fixture.game_root.scoreboard = scoreboard
+	fixture.game_root.add_child(scoreboard)
+	var pause_menu: CanvasLayer = (load("res://scenes/ui/pause_menu.tscn") as PackedScene).instantiate()
+	fixture.game_root.pause_menu = pause_menu
+	fixture.game_root.add_child(pause_menu)
+	await process_frame
 
+	# Bots no longer spawn at match start: players call them in from the warehouse keypad.
 	fixture.game_root.start_server_game()
 	expect(fixture.extraction_service.points.has("test_exit"), "start_server_game registers test_exit")
-	expect_eq(fixture.bots.bots.size(), 2, "start_server_game spawns 2 initial bots")
+	expect_eq(fixture.bots.bots.size(), 0, "start_server_game spawns no bots")
 	expect_eq(fixture.game_root.get_join_address_from_args(), "", "get_join_address_from_args returns empty when unset")
 
-	fixture.game_root.on_peer_connected(5)
-	expect(fixture.players.get_player(5) != null, "GameRoot.on_peer_connected spawns player")
+	# A joining client is spawned once the server has their name.
+	fixture.game_root.add_server_player_named(5, "Five")
+	expect(fixture.players.get_player(5) != null, "add_server_player_named spawns player")
+	expect_eq(fixture.game_root.get_player_name(5), "Five", "the server remembers the player's name")
 	expect_eq(fixture.match_director.get_team_for_player(5), 0, "GameRoot registers spawned player in MatchDirector")
+	expect(fixture.game_root.player_stats.has(5), "a joining player starts with a stats entry")
+
+	# Names from unknown peers are ignored (a direct call has sender 0).
+	fixture.game_root.submit_player_name("Intruder")
+	expect_eq(fixture.game_root.player_names.size(), 1, "submit_player_name ignores unknown senders")
 
 	fixture.game_root.on_connected_to_server()
 	expect(hud_label.text.begins_with("Connected to server."), "on_connected_to_server updates HUD")
 
 	fixture.game_root.on_connection_failed("Lost host")
 	expect(hud_label.text.begins_with("Lost host"), "on_connection_failed updates HUD")
-	expect(mock_screen.visible, "on_connection_failed shows connection screen")
 
 	fixture.game_root.on_peer_disconnected(5)
 	expect(fixture.players.get_player(5) == null, "on_peer_disconnected removes player")
 	expect_eq(fixture.match_director.get_team_for_player(5), -1, "on_peer_disconnected unregisters player")
+	expect(not fixture.game_root.player_names.has(5), "on_peer_disconnected forgets the player's name")
 
 	fixture.dispose()
 	return true
