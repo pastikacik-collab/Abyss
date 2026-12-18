@@ -935,7 +935,7 @@ transform = Transform3D(2.917204, 0, 0, 0, 2.9172044, 0, 0, 0, 2.9172034, 0.3240
 
 [node name="Camera3D" type="Camera3D" parent="Torso/Armature/Skeleton3D/head_bone/CameraHolder" unique_id=1563387230]
 transform = Transform3D(0.6974502, 0, 0, 0, 0.69745016, 0, 0, 0, 0.69745135, 0, 0, 4.0233135e-07)
-current = true
+current = false
 fov = 80.0
 
 [node name="torso_bone" type="BoneAttachment3D" parent="Torso/Armature/Skeleton3D" unique_id=740047513]

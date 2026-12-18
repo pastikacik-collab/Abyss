@@ -19,6 +19,8 @@ var active := false
 var target: CharacterBody3D
 var retarget_at_msec := 0
 var spring_arm: SpringArm3D
+## Only exists while spectating. A Camera3D in the tree can be picked as the view whenever the
+## current camera goes away, so an idle one would steal the view from a living player.
 var camera: Camera3D
 
 
@@ -29,9 +31,6 @@ func _ready() -> void:
 	spring_arm.margin = 0.2
 	spring_arm.rotation.x = deg_to_rad(ARM_PITCH_DEGREES)
 	add_child(spring_arm)
-	camera = Camera3D.new()
-	camera.name = "Camera"
-	spring_arm.add_child(camera)
 	set_process(false)
 
 
@@ -41,6 +40,10 @@ func start(team_id: int, from_position: Vector3 = Vector3.ZERO) -> void:
 	active = true
 	global_position = from_position + Vector3.UP * PIVOT_HEIGHT
 	retarget_at_msec = 0
+	if camera == null:
+		camera = Camera3D.new()
+		camera.name = "Camera"
+		spring_arm.add_child(camera)
 	camera.make_current()
 	set_process(true)
 	var targets := get_spectate_targets()
@@ -53,8 +56,10 @@ func stop() -> void:
 	active = false
 	set_process(false)
 	set_target(null)
-	if camera.current:
-		camera.clear_current(false)
+	if camera != null:
+		spring_arm.remove_child(camera)
+		camera.free()
+		camera = null
 
 
 func get_spectate_targets() -> Array[CharacterBody3D]:

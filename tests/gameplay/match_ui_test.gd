@@ -178,6 +178,20 @@ func test_spectator_camera() -> void:
 	var camera := SpectatorCamera.new()
 	camera.registry = registry
 	fixture.game_root.add_child(camera)
+	expect(camera.find_children("*", "Camera3D", true, false).is_empty(), "an idle spectator has no camera to steal the view with")
+
+	# Regression: the view stays on the local player's camera when another player spawns.
+	var local_view := Camera3D.new()
+	local_view.name = "LocalView"
+	fixture.game_root.add_child(local_view)
+	local_view.make_current()
+	registry.spawn_player(60)
+	await process_frame
+	expect(root.get_camera_3d() == local_view, "another player spawning does not take the view")
+	var scene_camera: Camera3D = (load("res://scenes/player/player.tscn") as PackedScene).instantiate().get_node("Torso/Armature/Skeleton3D/head_bone/CameraHolder/Camera3D")
+	expect(not scene_camera.current, "player bodies start with their camera off")
+	scene_camera.get_owner().free()
+	registry.remove_player(60)
 	var watched: Array[String] = []
 	camera.target_changed.connect(func(player_name: String) -> void: watched.append(player_name))
 
@@ -201,7 +215,7 @@ func test_spectator_camera() -> void:
 
 	camera.stop()
 	expect(not camera.active, "stop ends spectating")
-	expect(not camera.camera.current, "and gives the view back")
+	expect(camera.camera == null, "and removes its camera")
 	expect_eq(watched.back(), "", "nobody is watched any more")
 	camera.start(Team.Id.NONE)
 	expect_eq(camera.get_spectate_targets().size(), 3, "a spectator can watch both teams")
