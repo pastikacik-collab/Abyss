@@ -1,0 +1,149 @@
+extends "res://tests/test_case.gd"
+
+
+func run_tests() -> Variant:
+	test_hotbar_component()
+	test_item_catalog()
+	await test_hotbar_ui()
+	await test_player_starts_with_rifle()
+	return true
+
+
+func test_hotbar_component() -> void:
+	var hotbar := HotbarComponent.new()
+	expect_eq(hotbar.slots.size(), 5, "hotbar should default to 5 slots")
+	expect_eq(hotbar.selected_slot, 0, "first slot should be selected by default")
+	expect_eq(hotbar.get_selected_item(), "", "slots should start empty")
+
+	var slot_emissions: Array[Array] = []
+	var selection_emissions: Array[int] = []
+	hotbar.slots_changed.connect(func(snapshot: Array[String]) -> void: slot_emissions.append(snapshot))
+	hotbar.selected_slot_changed.connect(func(index: int) -> void: selection_emissions.append(index))
+
+	expect(hotbar.set_slot(0, "rifle_ar15"), "set_slot should accept a valid slot")
+	expect(not hotbar.set_slot(0, "rifle_ar15"), "set_slot should ignore setting the same item")
+	expect(not hotbar.set_slot(-1, "rifle_ar15"), "set_slot should reject negative index")
+	expect(not hotbar.set_slot(5, "rifle_ar15"), "set_slot should reject index past the end")
+	expect(not hotbar.set_slot(1, ""), "set_slot should reject empty item id")
+	expect_eq(hotbar.get_selected_item(), "rifle_ar15", "selected slot 0 should hold the rifle")
+
+	expect_eq(hotbar.add_item("medkit"), 1, "add_item should fill the first empty slot")
+	expect_eq(hotbar.add_item(""), -1, "add_item should reject empty item id")
+	for index in range(2, 5):
+		hotbar.add_item("filler_%d" % index)
+	expect_eq(hotbar.add_item("overflow"), -1, "add_item should fail when every slot is full")
+
+	expect(hotbar.select_slot(1), "select_slot should accept a valid slot")
+	expect(not hotbar.select_slot(1), "select_slot should ignore reselecting the same slot")
+	expect(not hotbar.select_slot(9), "select_slot should reject an invalid slot")
+	expect_eq(hotbar.get_selected_item(), "medkit", "selected item should follow selection")
+
+	expect(hotbar.clear_slot(1), "clear_slot should empty a filled slot")
+	expect(not hotbar.clear_slot(1), "clear_slot should ignore an already empty slot")
+	expect_eq(hotbar.get_slot_item(1), "", "cleared slot should be empty")
+	expect_eq(hotbar.get_slot_item(42), "", "out-of-range slot should read as empty")
+
+	var snapshot := hotbar.get_slots_snapshot()
+	snapshot[0] = "tampered"
+	expect_eq(hotbar.get_slot_item(0), "rifle_ar15", "mutating a snapshot should not change the hotbar")
+
+	expect_eq(slot_emissions.size(), 6, "slots_changed should emit only for real changes")
+	expect_eq(selection_emissions, [1] as Array[int], "selected_slot_changed should emit once")
+
+	hotbar.slot_count = 3
+	hotbar.resize_slots()
+	expect_eq(hotbar.slots.size(), 3, "resize_slots should shrink to slot_count")
+	hotbar.free()
+
+
+func test_item_catalog() -> void:
+	expect_eq(ItemCatalog.get_display_name(ItemCatalog.RIFLE_AR15), "AR-15", "rifle should display as AR-15")
+	expect_eq(ItemCatalog.get_display_name("unknown_item"), "unknown_item", "unknown items should fall back to their id")
+	expect_eq(ItemCatalog.get_display_name(""), "", "empty slot should display nothing")
+
+
+func test_hotbar_ui() -> void:
+	var ui: CanvasLayer = (load("res://scenes/ui/hotbar.tscn") as PackedScene).instantiate()
+	root.add_child(ui)
+	await process_frame
+	expect(not ui.visible, "hotbar UI should be hidden without a bound hotbar")
+
+	var hotbar := HotbarComponent.new()
+	root.add_child(hotbar)
+	hotbar.set_slot(0, ItemCatalog.RIFLE_AR15)
+	ui.call("bind_hotbar", hotbar)
+	var item_labels: Array[Label] = ui.get("item_labels")
+	expect(ui.visible, "hotbar UI should show once bound")
+	expect_eq(item_labels.size(), 5, "hotbar UI should build one panel per slot")
+	expect_eq(item_labels[0].text, "AR-15", "first slot should show the rifle name")
+	expect_eq(item_labels[1].text, "", "empty slots should show no text")
+	expect(is_slot_highlighted(ui, 0), "selected slot should be highlighted")
+
+	hotbar.select_slot(2)
+	expect(is_slot_highlighted(ui, 2), "highlight should follow the selected slot")
+	expect(not is_slot_highlighted(ui, 0), "previous slot should lose the highlight")
+	hotbar.set_slot(1, "medkit")
+	expect_eq(item_labels[1].text, "medkit", "UI should refresh when slots change")
+
+	ui.call("bind_hotbar", null)
+	expect(not ui.visible, "unbinding should hide the hotbar UI")
+	hotbar.select_slot(3)
+	ui.free()
+	hotbar.free()
+
+
+func is_slot_highlighted(ui: CanvasLayer, index: int) -> bool:
+	var panels: Array[PanelContainer] = ui.get("slot_panels")
+	var style := panels[index].get_theme_stylebox("panel") as StyleBoxFlat
+	return style != null and style.border_width_top == 3
+
+
+func test_player_starts_with_rifle() -> void:
+	var fixture: RefCounted = (load("res://tests/world_fixture.gd") as GDScript).create(self, true)
+	await physics_frame
+	fixture.players.spawn_player(0)
+	var player: CharacterBody3D = fixture.players.get_player(0)
+	var hotbar := player.get_node_or_null("Hotbar") as HotbarComponent
+	expect(hotbar != null, "player should have a Hotbar component")
+	if hotbar != null:
+		expect_eq(hotbar.get_slot_item(0), ItemCatalog.RIFLE_AR15, "player should start with the AR-15 in slot 1")
+		expect_eq(hotbar.selected_slot, 0, "rifle slot should be selected at spawn")
+		await test_equip_and_holster(player, hotbar)
+	fixture.game_root.free()
+
+
+func test_equip_and_holster(player: CharacterBody3D, hotbar: HotbarComponent) -> void:
+	var weapon: Node3D = player.get("held_weapon")
+	var weapon_holder := player.get("weapon_holder") as Node3D
+	expect(weapon != null, "player should hold a weapon")
+	expect(player.get("weapon_equipped"), "rifle should be equipped at spawn")
+	expect(weapon_holder.visible, "equipped rifle should be visible")
+	expect(player.call("get_equipped_weapon") == weapon, "get_equipped_weapon should return the rifle")
+
+	player.call("set_ads_active", true)
+	player.set("fire_queued", true)
+	player.call("select_hotbar_slot", 1)
+	expect(not player.get("weapon_equipped"), "selecting an empty slot should holster the rifle")
+	expect(not weapon_holder.visible, "holstered rifle should be hidden")
+	expect(not player.get("ads_active"), "holstering should cancel aiming")
+	expect(not player.get("fire_queued"), "holstering should drop a queued shot")
+	expect(player.call("get_equipped_weapon") == null, "no weapon should be equipped while holstered")
+	expect(not weapon.call("is_equipped_by", player), "weapon should report holstered wielder")
+	await physics_frame
+	expect(not weapon.call("fire_authoritatively"), "server should refuse to fire a holstered rifle")
+	expect(not weapon.call("reload_authoritatively", 0), "server should refuse to reload a holstered rifle")
+
+	player.call("submit_input", 100, Vector2.ZERO, 0.0, 0.0, false, false, true)
+	expect(not player.get("server_ads_active"), "server should ignore ADS input while holstered")
+
+	# Remote request path: OfflineMultiplayerPeer sender id 0 matches peer_id 0.
+	player.call("request_hotbar_slot", 0)
+	expect_eq(hotbar.selected_slot, 0, "server should accept the owner's slot request")
+	expect(player.get("weapon_equipped"), "selecting the rifle slot should equip it again")
+	expect(weapon_holder.visible, "re-equipped rifle should be visible")
+	expect(weapon.call("fire_authoritatively"), "server should fire once the rifle is equipped again")
+
+	player.set("peer_id", 7)
+	player.call("request_hotbar_slot", 2)
+	expect_eq(hotbar.selected_slot, 0, "server should ignore slot requests from another peer")
+	player.set("peer_id", 0)

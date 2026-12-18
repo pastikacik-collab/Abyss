@@ -11,9 +11,16 @@ const MAX_REMOTE_PEERS := 30
 
 var peer: ENetMultiplayerPeer
 var skip_next_startup_connection := false
+var player_name := "Player"
 
 
 func _ready() -> void:
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--name="):
+			var requested_name := argument.trim_prefix("--name=").strip_edges()
+			if not requested_name.is_empty():
+				player_name = requested_name
+				break
 	multiplayer.peer_connected.connect(on_peer_connected)
 	multiplayer.peer_disconnected.connect(on_peer_disconnected)
 	multiplayer.connected_to_server.connect(on_connected_to_server)

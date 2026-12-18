@@ -73,6 +73,13 @@ text = "SERVER ADDRESS"
 placeholder_text = "IP address or hostname"
 clear_button_enabled = true
 
+[node name="PlayerNameLabel" type="Label" parent="Center/Panel/Margin/Content"]
+text = "PLAYER NAME"
+
+[node name="PlayerName" type="LineEdit" parent="Center/Panel/Margin/Content"]
+placeholder_text = "Enter your player name"
+clear_button_enabled = true
+
 [node name="JoinButton" type="Button" parent="Center/Panel/Margin/Content"]
 custom_minimum_size = Vector2(0, 44)
 theme_override_colors/font_color = Color(0.03, 0.08, 0.09, 1)

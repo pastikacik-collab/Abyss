@@ -51,6 +51,8 @@
 [ext_resource type="Texture2D" uid="uid://4y7my3r1dbop" path="res://assets/Small Props/keypad_2_metal_mp_4.png" id="39_voyyl"]
 [ext_resource type="Script" uid="uid://c3rx0f06kvaci" path="res://scripts/world/interaction_service.gd" id="40_interaction"]
 [ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="41_pause_menu"]
+[ext_resource type="PackedScene" path="res://scenes/ui/scoreboard.tscn" id="42_scoreboard"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hotbar.tscn" id="43_hotbar"]
 [ext_resource type="VoxelGIData" uid="uid://c1vefxdismfqh" path="res://scenes/game/game_root.VoxelGI_data.res" id="50_5inbw"]
 
 [sub_resource type="StandardMaterial3D" id="Material_exit"]
@@ -619,7 +621,7 @@ sky = SubResource("Sky_1x3kl")
 fog_density = 0.005
 fog_sky_affect = 0.667
 volumetric_fog_enabled = true
-volumetric_fog_density = 0.02
+volumetric_fog_density = 0.005
 
 [node name="GameRoot" type="Node3D" unique_id=2021324390]
 script = ExtResource("1_root")
@@ -671,7 +673,7 @@ mesh = SubResource("CylinderMesh_exit")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="World/Floor" unique_id=1190744307]
-transform = Transform3D(5, 0, 0, 0, 5, 0, 0, 0, 5, -0.264534, 0.39984083, -0.0138988495)
+transform = Transform3D(5, 0, 0, 0, 5, 0, 0, 0, 5, -0.24996376, 0.355268, -0.005540848)
 material_override = SubResource("StandardMaterial3D_i88f8")
 mesh = SubResource("BoxMesh_floor")
 
@@ -1083,8 +1085,8 @@ offset_right = 560.0
 offset_bottom = 104.0
 text = "Starting network session…"
 
-[node name="BodyPartHealth" type="Label" parent="HUD"]
-anchors_preset = 15
+[node name="BodyPartHealth" type="Label" parent="HUD" unique_id=1150988943]
+anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
@@ -1100,15 +1102,38 @@ theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.8)
 theme_override_constants/shadow_offset_x = 1
 theme_override_constants/shadow_offset_y = 1
 theme_override_font_sizes/font_size = 17
-text = "BODY HEALTH\nHEAD  100 / 100\nTORSO  100 / 100\nSTOMACH  100 / 100\nLOWER  100 / 100"
+text = "BODY HEALTH
+HEAD  100 / 100
+TORSO  100 / 100
+STOMACH  100 / 100
+LOWER  100 / 100"
 horizontal_alignment = 2
 vertical_alignment = 2
+
+[node name="PlayerStats" type="Label" parent="HUD" unique_id=1588004237]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -42.0
+offset_right = 180.0
+offset_bottom = -16.0
+grow_vertical = 0
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.8)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 18
+text = "K 0   D 0"
 
 [node name="ConnectionScreen" parent="." unique_id=1838743462 instance=ExtResource("9_connection")]
 
 [node name="EliminationScreen" parent="." unique_id=229491763 instance=ExtResource("36_elimination_screen")]
 
 [node name="PauseMenu" parent="." unique_id=605512932 instance=ExtResource("41_pause_menu")]
+
+[node name="Scoreboard" parent="." unique_id=1434927272 instance=ExtResource("42_scoreboard")]
+
+[node name="Hotbar" parent="." unique_id=1872094415 instance=ExtResource("43_hotbar")]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1475552958]
 environment = SubResource("Environment_ifeun")

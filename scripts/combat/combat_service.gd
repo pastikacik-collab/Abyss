@@ -6,7 +6,7 @@ extends Node
 @onready var match_director: MatchDirector = get_node("../MatchDirector")
 
 
-func apply_projectile_hit(collider: Object, bullet: BulletInstance, damage_scale: float) -> bool:
+func apply_projectile_hit(collider: Object, bullet: BulletInstance, damage_scale: float, attacker_peer_id: int = 0) -> bool:
 	if not multiplayer.is_server() or collider == null or bullet == null or bullet.definition == null:
 		return false
 	var hitbox := collider as Node3D
@@ -50,5 +50,5 @@ func apply_projectile_hit(collider: Object, bullet: BulletInstance, damage_scale
 			get_node("../World/Bots").remove_bot(int(target.get("bot_id")))
 		else:
 			match_director.eliminate_player(target_state.peer_id)
-			players.eliminate_player(target_state.peer_id)
+			players.eliminate_player(target_state.peer_id, attacker_peer_id)
 	return true

@@ -4,6 +4,10 @@ extends Node3D
 
 const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
 const MAX_PLAYERS := 30
+## Seconds an eliminated body stays visible before it is freed and despawned on clients.
+const ELIMINATED_BODY_LIFETIME := 0.25
+## Set on a player whose elimination or removal has started; such a body is never returned or reused.
+const DESPAWNING_META := &"despawning"
 const PLAYER_COLORS: Array[Color] = [
 	Color("#e45757"), Color("#4d9de0"), Color("#f3a712"), Color("#55a868"),
 	Color("#b279c2"), Color("#e17c55"), Color("#72b7b2"), Color("#d45087")
@@ -20,7 +24,7 @@ func _ready() -> void:
 	spawn_random.randomize()
 
 
-func spawn_player(peer_id: int) -> bool:
+func spawn_player(peer_id: int, player_name: String = "Player") -> bool:
 	if not multiplayer.is_server() or players_by_peer.has(peer_id):
 		return false
 	if players_by_peer.size() >= MAX_PLAYERS:
@@ -32,6 +36,7 @@ func spawn_player(peer_id: int) -> bool:
 	var color := PLAYER_COLORS[absi(peer_id) % PLAYER_COLORS.size()]
 	spawner.spawn({
 		"peer_id": peer_id,
+		"player_name": player_name,
 		"team_id": floori(float(slot) / 4.0),
 		"color": color,
 		"position": spawn_position
@@ -44,34 +49,70 @@ func remove_player(peer_id: int) -> void:
 		return
 	var player := get_player(peer_id)
 	if is_instance_valid(player):
-		players_by_peer.erase(peer_id)
+		mark_despawning(player)
 		player.queue_free()
 
 
-func eliminate_player(peer_id: int) -> void:
+## Idempotent: only the first call for a living body records the kill, shows the
+## elimination screen and schedules the despawn. Later hits on the body do nothing.
+func eliminate_player(peer_id: int, killer_peer_id: int = 0) -> bool:
 	if not multiplayer.is_server():
-		return
+		return false
 	var player := get_player(peer_id)
 	if not is_instance_valid(player):
-		return
-	player.call("disable_after_elimination")
+		return false
+	mark_despawning(player)
 	var game_root := get_node_or_null("/root/GameRoot") as Node
 	if game_root != null:
+		game_root.call("record_player_elimination", killer_peer_id, peer_id)
+	player.call("disable_after_elimination")
+	if game_root != null:
 		game_root.call("notify_player_eliminated", peer_id)
-	players_by_peer.erase(peer_id)
-	get_tree().create_timer(0.25).timeout.connect(player.queue_free)
+	get_tree().create_timer(ELIMINATED_BODY_LIFETIME).timeout.connect(player.queue_free)
+	return true
+
+
+## Takes a body out of lookups and makes its hitboxes unhittable, ahead of freeing it.
+func mark_despawning(player: CharacterBody3D) -> void:
+	player.set_meta(DESPAWNING_META, true)
+	var peer_id := int(player.get("peer_id"))
+	if players_by_peer.get(peer_id) == player:
+		players_by_peer.erase(peer_id)
+	for hitbox in player.find_children("*", "Area3D", true, false):
+		(hitbox as Area3D).collision_layer = 0
+
+
+static func is_live_body(candidate: Variant) -> bool:
+	if not is_instance_valid(candidate) or not candidate is Node:
+		return false
+	var node := candidate as Node
+	return not node.is_queued_for_deletion() and not node.has_meta(DESPAWNING_META)
 
 
 func get_player(peer_id: int) -> CharacterBody3D:
 	var player: Variant = players_by_peer.get(peer_id)
-	if is_instance_valid(player) and int(player.get("peer_id")) == peer_id:
+	if is_live_body(player) and int(player.get("peer_id")) == peer_id:
 		return player as CharacterBody3D
 	players_by_peer.erase(peer_id)
 	for child in get_children():
-		if child is CharacterBody3D and int(child.get("peer_id")) == peer_id:
+		if child is CharacterBody3D and is_live_body(child) and int(child.get("peer_id")) == peer_id:
 			players_by_peer[peer_id] = child
 			return child as CharacterBody3D
 	return null
+
+
+## Frees any despawning body still holding this peer's node name, so a new body
+## can be spawned under the same name without a clash on server or clients.
+func free_despawning_bodies(peer_id: int) -> void:
+	for child in get_children():
+		if (
+			child is CharacterBody3D
+			and is_instance_valid(child)
+			and int(child.get("peer_id")) == peer_id
+			and not is_live_body(child)
+		):
+			remove_child(child)
+			child.queue_free()
 
 
 func get_player_count() -> int:
@@ -82,7 +123,7 @@ func get_players() -> Array[CharacterBody3D]:
 	var result: Array[CharacterBody3D] = []
 	for peer_id in players_by_peer.keys():
 		var player: Variant = players_by_peer[peer_id]
-		if not is_instance_valid(player):
+		if not is_live_body(player):
 			players_by_peer.erase(peer_id)
 		else:
 			result.append(player as CharacterBody3D)
@@ -110,9 +151,13 @@ func respawn_peers(peer_ids: Array[int]) -> void:
 		var spawn_position: Vector3 = spawn_positions[index]
 		var player := get_player(peer_id)
 		if player == null:
+			free_despawning_bodies(peer_id)
 			var slot := get_players().size()
+			var game_root := get_node_or_null("/root/GameRoot")
+			var player_name := str(game_root.call("get_player_name", peer_id)) if game_root != null else "Player"
 			var data := {
 				"peer_id": peer_id,
+				"player_name": player_name,
 				"team_id": floori(float(slot) / 4.0),
 				"color": PLAYER_COLORS[absi(peer_id) % PLAYER_COLORS.size()],
 				"position": spawn_position
@@ -129,6 +174,7 @@ func create_player_from_spawn_data(data: Variant) -> Node:
 	var player := PLAYER_SCENE.instantiate() as CharacterBody3D
 	player.name = "Player_%d" % int(data.peer_id)
 	player.set("peer_id", int(data.peer_id))
+	player.set("player_name", str(data.get("player_name", "Player")))
 	player.set("team_id", int(data.team_id))
 	player.set("player_color", data.color)
 	player.position = data.position

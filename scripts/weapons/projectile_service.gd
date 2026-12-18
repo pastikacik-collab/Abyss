@@ -139,7 +139,8 @@ func simulate_projectiles(delta: float) -> void:
 		if combat_service.apply_projectile_hit(
 			hit.collider,
 			projectile.bullet,
-			float(projectile.damage_scale)
+			float(projectile.damage_scale),
+			int(projectile.owner_peer_id)
 		):
 			projectile_impacted.rpc(projectile_id, impact_position)
 			projectile_impact.emit(projectile_id, impact_position)

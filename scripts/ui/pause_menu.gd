@@ -9,6 +9,12 @@ signal randomize_spawns_requested
 
 @onready var volume_slider: HSlider = $Center/Panel/Margin/Content/VolumeSlider
 @onready var volume_label: Label = $Center/Panel/Margin/Content/VolumeLabel
+@onready var respawn_all_button: Button = $Center/Panel/Margin/Content/RespawnAllButton
+@onready var respawn_self_button: Button = $Center/Panel/Margin/Content/RespawnSelfButton
+@onready var random_spawns_button: Button = $Center/Panel/Margin/Content/RandomSpawnsButton
+
+var admin_controls_allowed := false
+var self_respawn_available := false
 
 
 func _ready() -> void:
@@ -26,12 +32,20 @@ func _ready() -> void:
 
 
 func set_match_controls_visible(visible_p: bool) -> void:
+	set_admin_controls_visible(visible_p)
+
+
+func set_admin_controls_visible(visible_p: bool) -> void:
+	admin_controls_allowed = visible_p
 	$Center/Panel/Margin/Content/MatchControlsLabel.visible = visible_p
-	$Center/Panel/Margin/Content/RandomSpawnsButton.visible = visible_p
+	respawn_all_button.visible = visible_p
+	respawn_self_button.visible = visible_p and self_respawn_available
+	random_spawns_button.visible = visible_p
 
 
 func set_self_respawn_visible(visible_p: bool) -> void:
-	$Center/Panel/Margin/Content/RespawnSelfButton.visible = visible_p
+	self_respawn_available = visible_p
+	respawn_self_button.visible = admin_controls_allowed and visible_p
 
 
 func _on_volume_changed(value: float) -> void:

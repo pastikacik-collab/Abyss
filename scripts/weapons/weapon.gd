@@ -3,9 +3,11 @@ extends Node3D
 ## A held weapon owns its muzzle, ammo, firing cadence, audio, reload, and recoil.
 
 const MAX_CLIENT_MUZZLE_OFFSET := 1.5
+const BRASS_CASING_SCENE: PackedScene = preload("res://scenes/weapons/brass_casing.tscn")
 
 @export var definition: WeaponDefinition
 @export_node_path("Node3D") var muzzle_path: NodePath = NodePath("muzzle")
+@export_range(0.0, 0.6, 0.01) var casing_ejection_force := 0.06
 
 var loaded_magazine: WeaponMagazine
 var reserve_magazines: Array[WeaponMagazine] = []
@@ -21,6 +23,7 @@ var next_client_shot_id := 1
 var shot_audio_random := RandomNumberGenerator.new()
 
 @onready var muzzle: Node3D = get_node_or_null(muzzle_path) as Node3D
+@onready var ejection_port: Node3D = get_node_or_null("ejection_port") as Node3D
 @onready var shot_audio: AudioStreamPlayer3D = get_node_or_null("ShotAudio") as AudioStreamPlayer3D
 @onready var reload_audio: AudioStreamPlayer3D = get_node_or_null("ReloadAudio") as AudioStreamPlayer3D
 @onready var projectile_service: ProjectileService = get_node("/root/GameRoot/World/ProjectileService")
@@ -54,6 +57,14 @@ func initialize_starter_loadout() -> bool:
 	chambered_round = loaded_magazine.take_round()
 	loadout_initialized = true
 	return true
+
+
+## Server-side check that the wielder has this weapon out (not holstered via the hotbar).
+func is_equipped_by(wielder: Node) -> bool:
+	if wielder == null:
+		return false
+	var equipped: Variant = wielder.get("weapon_equipped")
+	return equipped == null or bool(equipped)
 
 
 func is_automatic() -> bool:
@@ -154,6 +165,8 @@ func fire_authoritatively(
 	var wielder := get_wielder()
 	if wielder == null or not (wielder.get_node("State") as PlayerState).is_active():
 		return false
+	if not is_equipped_by(wielder):
+		return false
 	if not projectile_service.can_spawn_projectile():
 		return false
 	if client_shot_id > 0:
@@ -233,6 +246,9 @@ func request_reload_from_client() -> void:
 
 func reload_authoritatively(owner_peer_id: int) -> bool:
 	if not multiplayer.is_server() or not loadout_initialized or reserve_magazines.is_empty():
+		return false
+	var reloading_wielder := get_wielder()
+	if reloading_wielder != null and not is_equipped_by(reloading_wielder):
 		return false
 	var replacement_magazine := reserve_magazines.pop_front() as WeaponMagazine
 	if loaded_magazine != null and loaded_magazine.get_round_count() > 0:
@@ -341,10 +357,45 @@ func play_reload_sound_for_peers(owner_peer_id: int) -> void:
 
 
 func play_local_shot_sound() -> void:
+	spawn_brass_casing()
 	if is_instance_valid(shot_audio) and DisplayServer.get_name() != "headless" and shot_audio.stream != null:
 		shot_audio.pitch_scale = shot_audio_random.randf_range(0.96, 1.04)
 		shot_audio.volume_db = shot_audio_random.randf_range(-1.2, 1.2)
 		shot_audio.play()
+
+
+func spawn_brass_casing() -> void:
+	if DisplayServer.get_name() == "headless" or muzzle == null:
+		return
+	var effect_parent := get_tree().current_scene
+	if effect_parent == null:
+		effect_parent = get_tree().root
+	var casing := BRASS_CASING_SCENE.instantiate() as RigidBody3D
+	effect_parent.add_child(casing)
+	var wielder := get_wielder()
+	if wielder != null:
+		casing.add_collision_exception_with(wielder)
+	var ejection_transform := ejection_port.global_transform if is_instance_valid(ejection_port) else muzzle.global_transform
+	var weapon_basis := ejection_transform.basis
+	var ejection_position := ejection_transform.origin
+	if not is_instance_valid(ejection_port):
+		ejection_position += weapon_basis.x * 0.12 + weapon_basis.y * 0.02 + weapon_basis.z * 0.2
+	casing.global_transform = Transform3D(
+		weapon_basis,
+		ejection_position
+	)
+	var eject_direction := (
+		weapon_basis.x * shot_audio_random.randf_range(1.4, 2.2)
+		+ weapon_basis.y * shot_audio_random.randf_range(0.8, 1.6)
+		+ weapon_basis.z * shot_audio_random.randf_range(-0.2, 0.5)
+	).normalized()
+	var eject_force := casing_ejection_force * shot_audio_random.randf_range(0.75, 1.25)
+	casing.apply_central_impulse(eject_direction * eject_force)
+	casing.apply_torque_impulse(Vector3(
+		shot_audio_random.randf_range(-0.14, 0.14),
+		shot_audio_random.randf_range(-0.14, 0.14),
+		shot_audio_random.randf_range(-0.14, 0.14)
+	))
 
 
 func play_local_reload_sound() -> void:

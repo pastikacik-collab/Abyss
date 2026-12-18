@@ -5,6 +5,7 @@
 [ext_resource type="Script" uid="uid://lrqry13gsuk1" path="res://scripts/player/health_component.gd" id="3_health"]
 [ext_resource type="PackedScene" path="res://scenes/weapons/rifle_ar15.tscn" id="4_0owmy"]
 [ext_resource type="Script" uid="uid://brd6ghu8eckmo" path="res://scripts/inventory/inventory_component.gd" id="4_inventory"]
+[ext_resource type="Script" path="res://scripts/inventory/hotbar_component.gd" id="5_hotbar"]
 [ext_resource type="AudioStream" uid="uid://cxvhljs212ci7" path="res://audio/player/Footsteps Grass Sound Effect (HD).mp3" id="10_h17s1"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_kdqbs"]
@@ -785,6 +786,9 @@ script = ExtResource("3_health")
 
 [node name="Inventory" type="Node" parent="." unique_id=1367861167]
 script = ExtResource("4_inventory")
+
+[node name="Hotbar" type="Node" parent="." unique_id=1730452611]
+script = ExtResource("5_hotbar")
 
 [node name="Torso" type="Node3D" parent="." unique_id=1650687927]
 transform = Transform3D(1.2, 0, 0, 0, 1.2, 0, 0, 0, 1.2, 0, 0, 0)

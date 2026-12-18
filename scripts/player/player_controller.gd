@@ -14,9 +14,12 @@ const LEAN_BLEND_SPEED := 4.0
 const CROUCH_BLEND_SPEED := 5.0
 const CROUCH_SPEED := 3.0
 const RECOIL_RECOVERY_SPEED := 0.45
+const RECOIL_PITCH_RECOVERY_SPEED := 1.5
+const RECOIL_RECOVERY_DURATION := 0.5
 const JUMP_VELOCITY := 8.0
 
 @export var peer_id := 1
+@export var player_name := "Player"
 @export var team_id := 0
 @export var player_color := Color.WHITE
 @export var camera_offset := 4.5
@@ -35,8 +38,10 @@ const JUMP_VELOCITY := 8.0
 @onready var interaction_service: InteractionService = get_node("/root/GameRoot/InteractionService")
 @onready var weapon_holder: Node3D = $Torso/Armature/Skeleton3D/left_hand_bone/Weapon
 @onready var footsteps: AudioStreamPlayer3D = $Footsteps
+@onready var hotbar: HotbarComponent = $Hotbar
 
 var held_weapon: Weapon
+var weapon_equipped := true
 
 var move_input := Vector2.ZERO
 var sprint_input := false
@@ -59,6 +64,7 @@ var server_aim_pitch := 0.0
 var server_aim_yaw := 0.0
 var recoil_pitch_offset := 0.0
 var recoil_yaw_offset := 0.0
+var recoil_recovery_remaining := 0.0
 var ads_active := false
 var server_ads_active := false
 var ads_blend_value := 0.0
@@ -78,6 +84,10 @@ func _ready() -> void:
 			break
 	if held_weapon == null:
 		push_error("Player %d has no Weapon scene under its left-hand weapon holder" % peer_id)
+	else:
+		hotbar.set_slot(0, ItemCatalog.RIFLE_AR15)
+	hotbar.selected_slot_changed.connect(_on_hotbar_selected_slot_changed)
+	apply_weapon_equipped_from_hotbar()
 	state.peer_id = peer_id
 	state.team_id = team_id
 	var material := StandardMaterial3D.new()
@@ -106,7 +116,7 @@ func _input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
-			set_ads_active(event.pressed)
+			set_ads_active(event.pressed and weapon_equipped)
 		if event.pressed and camera.current:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -135,21 +145,25 @@ func _physics_process(delta: float) -> void:
 			set_lean_target(0.0 if lean_target == 1.0 else 1.0)
 		if Input.is_action_just_pressed("jump"):
 			jump_queued = true
-		if held_weapon != null:
-			if held_weapon.is_automatic():
+		var equipped_weapon := get_equipped_weapon()
+		if equipped_weapon != null:
+			if equipped_weapon.is_automatic():
 				if multiplayer.is_server():
 					fire_queued = Input.is_action_pressed("fire")
-				elif Input.is_action_pressed("fire") and held_weapon.can_client_fire():
+				elif Input.is_action_pressed("fire") and equipped_weapon.can_client_fire():
 					fire_queued = true
 			elif Input.is_action_just_pressed("fire"):
 				fire_queued = true
+		else:
+			fire_queued = false
 		sprint_input = Input.is_action_pressed("sprint")
 		if Input.is_action_just_pressed("interact"):
 			interact_queued = true
-		if Input.is_action_just_pressed("reload"):
+		if Input.is_action_just_pressed("reload") and weapon_equipped:
 			reload_queued = true
 		if Input.is_action_just_pressed("switch_perspective"):
 			switch_perspective()
+		read_hotbar_selection()
 	elif peer_id == multiplayer.get_unique_id():
 		move_input = Vector2.ZERO
 		set_lean_target(0.0)
@@ -164,15 +178,16 @@ func _physics_process(delta: float) -> void:
 			rotation.y = get_effective_aim_yaw()
 			set_head_aim_pitch(get_effective_aim_pitch())
 			if fire_queued:
-				if held_weapon != null:
-					held_weapon.press_trigger()
-				if held_weapon == null or not held_weapon.is_automatic():
+				var server_weapon := get_equipped_weapon()
+				if server_weapon != null:
+					server_weapon.press_trigger()
+				if server_weapon == null or not server_weapon.is_automatic():
 					fire_queued = false
 			if interact_queued:
 				interaction_service.interact_for_peer(peer_id)
 				interact_queued = false
 			if reload_queued:
-				if held_weapon != null:
+				if get_equipped_weapon() != null:
 					held_weapon.request_reload()
 				reload_queued = false
 		simulate_server_movement(delta)
@@ -187,16 +202,17 @@ func _physics_process(delta: float) -> void:
 				is_on_floor(),
 				server_ads_active,
 				server_lean_target,
-				server_crouch_active
+				server_crouch_active,
+				hotbar.selected_slot
 			)
 	else:
 		if peer_id == multiplayer.get_unique_id():
 			if fire_queued:
-				if held_weapon != null:
+				if get_equipped_weapon() != null:
 					held_weapon.press_trigger()
 				fire_queued = false
 			if reload_queued:
-				if held_weapon != null:
+				if get_equipped_weapon() != null:
 					held_weapon.request_reload()
 				reload_queued = false
 			read_and_send_client_input(delta)
@@ -217,6 +233,51 @@ func update_footsteps() -> void:
 		footsteps.play()
 	elif not should_play and footsteps.playing:
 		footsteps.stop()
+
+
+func read_hotbar_selection() -> void:
+	for index in range(hotbar.slot_count):
+		var action := "hotbar_%d" % (index + 1)
+		if InputMap.has_action(action) and Input.is_action_just_pressed(action):
+			select_hotbar_slot(index)
+			return
+
+
+## Local player selection: applied immediately, then confirmed by the server.
+func select_hotbar_slot(index: int) -> void:
+	if not hotbar.select_slot(index):
+		return
+	if not multiplayer.is_server():
+		request_hotbar_slot.rpc_id(1, index)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_hotbar_slot(index: int) -> void:
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != peer_id:
+		return
+	hotbar.select_slot(index)
+
+
+func _on_hotbar_selected_slot_changed(_index: int) -> void:
+	apply_weapon_equipped_from_hotbar()
+
+
+func apply_weapon_equipped_from_hotbar() -> void:
+	set_weapon_equipped(hotbar.get_selected_item() == ItemCatalog.RIFLE_AR15)
+
+
+## Shows or holsters the held weapon. Holstering cancels aiming and any queued shot or reload.
+func set_weapon_equipped(equipped: bool) -> void:
+	weapon_equipped = equipped and held_weapon != null
+	weapon_holder.visible = weapon_equipped
+	if not weapon_equipped:
+		set_ads_active(false)
+		fire_queued = false
+		reload_queued = false
+
+
+func get_equipped_weapon() -> Weapon:
+	return held_weapon if weapon_equipped else null
 
 
 func read_local_movement() -> Vector2:
@@ -248,6 +309,7 @@ func apply_weapon_recoil(
 	horizontal_recoil_degrees: float = 0.4
 ) -> void:
 	play_recoil_animation()
+	recoil_recovery_remaining = RECOIL_RECOVERY_DURATION
 	if shot_id < 0:
 		shot_id = Time.get_ticks_msec()
 	var recoil_rng := RandomNumberGenerator.new()
@@ -298,9 +360,14 @@ func get_effective_aim_yaw() -> float:
 
 
 func update_weapon_recoil_recovery(delta: float) -> void:
-	var recovery := minf(RECOIL_RECOVERY_SPEED * delta, 1.0)
-	recoil_pitch_offset = lerpf(recoil_pitch_offset, 0.0, recovery)
-	recoil_yaw_offset = lerpf(recoil_yaw_offset, 0.0, recovery)
+	if recoil_recovery_remaining > 0.0:
+		var pitch_recovery := minf(RECOIL_PITCH_RECOVERY_SPEED * delta, 1.0)
+		recoil_pitch_offset = lerpf(recoil_pitch_offset, 0.0, pitch_recovery)
+		if absf(recoil_pitch_offset) < 0.0001:
+			recoil_pitch_offset = 0.0
+		recoil_recovery_remaining = maxf(recoil_recovery_remaining - delta, 0.0)
+	var yaw_recovery := minf(RECOIL_RECOVERY_SPEED * delta, 1.0)
+	recoil_yaw_offset = lerpf(recoil_yaw_offset, 0.0, yaw_recovery)
 	if peer_id == multiplayer.get_unique_id():
 		rotation.y = get_effective_aim_yaw()
 	set_head_aim_pitch(get_effective_aim_pitch())
@@ -474,7 +541,7 @@ func submit_input(
 	rotation.y = get_effective_aim_yaw()
 	server_aim_pitch = clampf(client_pitch - recoil_pitch_offset, MIN_AIM_PITCH, MAX_AIM_PITCH)
 	set_head_aim_pitch(get_effective_aim_pitch())
-	set_ads_active(ads_pressed)
+	set_ads_active(ads_pressed and weapon_equipped)
 	set_crouch_active(crouch_pressed)
 	if is_finite(client_lean_target):
 		set_lean_target(client_lean_target)
@@ -495,7 +562,8 @@ func replicate_state(
 	server_grounded: bool = true,
 	server_ads: bool = false,
 	server_lean: float = 0.0,
-	server_crouch: bool = false
+	server_crouch: bool = false,
+	server_hotbar_slot: int = 0
 ) -> void:
 	if multiplayer.is_server():
 		return
@@ -509,6 +577,7 @@ func replicate_state(
 		set_ads_active(server_ads)
 		set_lean_target(server_lean)
 		set_crouch_active(server_crouch)
+		hotbar.select_slot(server_hotbar_slot)
 
 func switch_perspective() -> void:
 	if camera.position.z == 0.0:

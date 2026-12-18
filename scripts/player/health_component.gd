@@ -27,8 +27,17 @@ func _ready() -> void:
 		body_part_maximums[part_name] = body_part_max_health
 
 
+## True once the owner is eliminated or extracted: no further damage, death or kill credit.
+func is_finished() -> bool:
+	var state := get_parent().get_node_or_null("State") as PlayerState
+	return state != null and (
+		state.status == PlayerState.LifeStatus.ELIMINATED
+		or state.status == PlayerState.LifeStatus.EXTRACTED
+	)
+
+
 func apply_damage(amount: float) -> bool:
-	if not multiplayer.is_server() or amount <= 0.0:
+	if not multiplayer.is_server() or amount <= 0.0 or is_finished():
 		return false
 	if is_incapacitated:
 		var state := get_parent().get_node("State") as PlayerState
@@ -45,7 +54,7 @@ func apply_damage(amount: float) -> bool:
 
 
 func apply_body_part_damage(part_name: String, amount: float) -> bool:
-	if not multiplayer.is_server() or amount <= 0.0 or not body_part_health.has(part_name):
+	if not multiplayer.is_server() or amount <= 0.0 or not body_part_health.has(part_name) or is_finished():
 		return false
 	body_part_health[part_name] = maxf(float(body_part_health[part_name]) - amount, 0.0)
 	var health_copy := body_part_health.duplicate()
