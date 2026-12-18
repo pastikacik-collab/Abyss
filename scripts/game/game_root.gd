@@ -12,7 +12,6 @@ const STARTUP_JOIN_RETRY_DELAY := 1.0
 @onready var elimination_screen: CanvasLayer = $EliminationScreen
 @onready var pause_menu: CanvasLayer = $PauseMenu
 @onready var body_part_health_label: Label = $HUD/BodyPartHealth
-@onready var player_stats_label: Label = $HUD/PlayerStats
 @onready var scoreboard: CanvasLayer = $Scoreboard
 @onready var hotbar_ui: CanvasLayer = $Hotbar
 @onready var throw_charge_ui: CanvasLayer = $ThrowChargeBar
@@ -265,12 +264,6 @@ func refresh_scoreboard() -> void:
 @rpc("authority", "call_local", "reliable")
 func receive_scoreboard(entries: Array) -> void:
 	scoreboard.call("set_entries", entries)
-	var local_peer_id := multiplayer.get_unique_id()
-	for entry in entries:
-		if int(entry.get("peer_id", 0)) == local_peer_id:
-			player_stats_label.text = "K %d   D %d" % [int(entry.get("kills", 0)), int(entry.get("deaths", 0))]
-			return
-	player_stats_label.text = "K 0   D 0"
 
 
 func respawn_everybody_for_playtest() -> void:
@@ -695,4 +688,4 @@ func refresh_body_part_health_text() -> void:
 
 func update_status(message: String) -> void:
 	if is_instance_valid(status_label):
-		status_label.text = "%s\nWASD move | Shift sprint | Space jump | Mouse look | Left click fire | R reload | Q/E lean | F interact/extract | 1-5 hotbar | Grenades: hold RMB to wind up, release to throw (longer = farther), LMB while winding = release lever (cook)" % message
+		status_label.text = message

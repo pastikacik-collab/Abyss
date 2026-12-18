@@ -1167,21 +1167,6 @@ LOWER  100 / 100"
 horizontal_alignment = 2
 vertical_alignment = 2
 
-[node name="PlayerStats" type="Label" parent="HUD" unique_id=1588004237]
-anchors_preset = 2
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 16.0
-offset_top = -42.0
-offset_right = 180.0
-offset_bottom = -16.0
-grow_vertical = 0
-theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.8)
-theme_override_constants/shadow_offset_x = 1
-theme_override_constants/shadow_offset_y = 1
-theme_override_font_sizes/font_size = 18
-text = "K 0   D 0"
-
 [node name="ConnectionScreen" parent="." unique_id=1838743462 instance=ExtResource("9_connection")]
 
 [node name="EliminationScreen" parent="." unique_id=229491763 instance=ExtResource("36_elimination_screen")]
