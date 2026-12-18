@@ -1,0 +1,109 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/effects/one_shot_effect.gd" id="1_7uh2p"]
+[ext_resource type="Texture2D" path="res://resources/effects/soft_dot_texture.tres" id="2_yk0va"]
+
+[sub_resource type="Gradient" id="Gradient_40l4n"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(0.55, 0, 0, 1, 0.55, 0, 0, 0.8, 0.55, 0, 0, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_wvrxm"]
+gradient = SubResource("Gradient_40l4n")
+
+[sub_resource type="Curve" id="Curve_uuyy1"]
+_limits = [0.0, 4.0, 0.0, 1.0]
+_data = [Vector2(0, 0.6), 0.0, 0.0, 0, 0, Vector2(0.5, 1.2), 0.0, 0.0, 0, 0, Vector2(1, 1.6), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_cavdd"]
+curve = SubResource("Curve_uuyy1")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_n5pjy"]
+angle_max = 360.0
+direction = Vector3(0, 1, 0)
+initial_velocity_min = 0.8
+initial_velocity_max = 2.5
+gravity = Vector3(0, 0, 0)
+damping_min = 2.25
+damping_max = 3.0
+scale_min = 0.7
+scale_max = 1.2
+scale_curve = SubResource("CurveTexture_cavdd")
+color_ramp = SubResource("GradientTexture1D_wvrxm")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_0dk0t"]
+transparency = 1
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("2_yk0va")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="QuadMesh" id="QuadMesh_stlpj"]
+material = SubResource("StandardMaterial3D_0dk0t")
+size = Vector2(0.2, 0.2)
+
+[sub_resource type="Gradient" id="Gradient_5g4y3"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(0.55, 0, 0, 1, 0.55, 0, 0, 0.8, 0.55, 0, 0, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_157mh"]
+gradient = SubResource("Gradient_5g4y3")
+
+[sub_resource type="Curve" id="Curve_smlcr"]
+_limits = [0.0, 4.0, 0.0, 1.0]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.5, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.5), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_ud56q"]
+curve = SubResource("Curve_smlcr")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_nposc"]
+angle_max = 360.0
+direction = Vector3(0, 1, 0)
+spread = 35.0
+initial_velocity_min = 1.5
+initial_velocity_max = 3.5
+scale_min = 0.7
+scale_max = 1.2
+scale_curve = SubResource("CurveTexture_ud56q")
+color_ramp = SubResource("GradientTexture1D_157mh")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fpeiq"]
+transparency = 1
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("2_yk0va")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="QuadMesh" id="QuadMesh_ko3lc"]
+material = SubResource("StandardMaterial3D_fpeiq")
+size = Vector2(0.05, 0.05)
+
+[node name="FleshImpact" type="Node3D" unique_id=1981162495]
+script = ExtResource("1_7uh2p")
+
+[node name="BloodMist" type="GPUParticles3D" parent="." unique_id=1769275404]
+cast_shadow = 0
+amount = 14
+lifetime = 0.5
+one_shot = true
+explosiveness = 1.0
+visibility_aabb = AABB(-8, -8, -8, 16, 16, 16)
+process_material = SubResource("ParticleProcessMaterial_n5pjy")
+draw_pass_1 = SubResource("QuadMesh_stlpj")
+
+[node name="BloodDrops" type="GPUParticles3D" parent="." unique_id=1503645390]
+cast_shadow = 0
+amount = 6
+lifetime = 0.6
+one_shot = true
+explosiveness = 1.0
+visibility_aabb = AABB(-8, -8, -8, 16, 16, 16)
+process_material = SubResource("ParticleProcessMaterial_nposc")
+draw_pass_1 = SubResource("QuadMesh_ko3lc")

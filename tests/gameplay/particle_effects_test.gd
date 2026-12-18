@@ -22,23 +22,38 @@ func run_tests() -> Variant:
 	body_part.free()
 	bot.free()
 
-	# A burst is a one-shot, explosive GPU particle system with its look set up.
-	var burst: GPUParticles3D = effects.create_burst({
-		"amount": 12, "lifetime": 0.5, "velocity": Vector2(2.0, 4.0), "spread": 30.0,
-		"quad": 0.1, "colors": effects.fade(Color.RED, 1.0), "unshaded": true
-	})
-	expect_eq(burst.amount, 12, "burst uses the requested particle count")
-	expect(burst.one_shot and burst.emitting, "burst fires once, immediately")
-	expect_near(burst.explosiveness, 1.0, 0.001, "burst emits everything at once by default")
-	var process: ParticleProcessMaterial = burst.process_material
-	expect_near(process.initial_velocity_min, 2.0, 0.001, "minimum speed set")
-	expect_near(process.initial_velocity_max, 4.0, 0.001, "maximum speed set")
-	expect(process.color_ramp != null and process.scale_curve != null, "colour and size change over the particle's life")
-	var colors: Array[Color] = effects.fade(Color.RED, 1.0)
-	expect_near(colors[colors.size() - 1].a, 0.0, 0.001, "particles fade out completely")
-	var quad: QuadMesh = burst.draw_pass_1
-	expect(quad != null and quad.material != null, "particles draw as textured quads")
-	burst.free()
+	# Each effect is an editable scene: a OneShotEffect root with one-shot particle systems.
+	var scenes := {
+		"explosion": effects.EXPLOSION_SCENE,
+		"surface impact": effects.SURFACE_IMPACT_SCENE,
+		"flesh impact": effects.FLESH_IMPACT_SCENE,
+	}
+	for label in scenes:
+		var effect: Node3D = (scenes[label] as PackedScene).instantiate()
+		expect(effect.has_method("play") and effect.has_method("get_duration"), "%s root plays itself" % label)
+		var systems: Array = effect.call("get_particle_systems")
+		expect(systems.size() >= 2, "%s has its particle layers" % label)
+		var all_one_shot := true
+		for particles in systems:
+			if not (particles as GPUParticles3D).one_shot:
+				all_one_shot = false
+		expect(all_one_shot, "%s particles fire once" % label)
+		expect(float(effect.call("get_duration")) > 0.2, "%s knows how long it lasts" % label)
+		effect.free()
+	var explosion: Node3D = effects.EXPLOSION_SCENE.instantiate()
+	expect(explosion.get("flash_light") is Light3D, "the explosion flashes a light")
+	expect(float(explosion.call("get_duration")) >= 3.0, "the explosion lasts as long as its smoke")
+	explosion.free()
+	expect(effects.get_impact_scene(flesh) == effects.FLESH_IMPACT_SCENE, "flesh hits use the blood scene")
+	expect(effects.get_impact_scene(surface) == effects.SURFACE_IMPACT_SCENE, "surface hits use the sparks scene")
+
+	# Spawning places the scene at the hit, facing out of the surface, and it frees itself.
+	var spawned: Node3D = effects.spawn_scene(effects.SURFACE_IMPACT_SCENE, root, Vector3(1.0, 2.0, 3.0), Vector3.RIGHT)
+	expect(spawned != null and spawned.is_inside_tree(), "spawn_scene adds the effect to the tree")
+	expect(spawned.global_position.is_equal_approx(Vector3(1.0, 2.0, 3.0)), "the effect sits at the hit point")
+	expect(spawned.global_basis.y.is_equal_approx(Vector3.RIGHT), "the effect faces out of the surface")
+	await create_timer(float(spawned.call("get_duration")) + 0.2).timeout
+	expect(not is_instance_valid(spawned), "the effect frees itself when finished")
 
 	# Impact effects face out of the surface that was hit.
 	for normal in [Vector3.UP, Vector3.FORWARD, Vector3(1.0, 1.0, 0.0).normalized(), Vector3.DOWN]:

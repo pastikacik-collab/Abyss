@@ -3,8 +3,6 @@ extends Node3D
 ## Server: resolves grenade blasts (body parts in range drop to 0, then a shrapnel burst).
 ## Clients: draw the explosion particles.
 
-const FLASH_LIFETIME := 0.35
-const FLASH_COLOR := Color(1.0, 0.6, 0.15, 0.85)
 const FRAGMENT_ORIGIN_LIFT := 0.1
 
 @onready var combat_service: CombatService = get_node("/root/GameRoot/CombatService")
@@ -150,15 +148,6 @@ func explosion_happened(center: Vector3, radius: float) -> void:
 		show_explosion(center, radius)
 
 
-## Fireball, sparks, dirt and smoke particles, plus a short light flash.
+## The explosion scene (scenes/effects/explosion.tscn): particles plus a light flash.
 func show_explosion(center: Vector3, radius: float) -> void:
-	var effect := ParticleEffects.spawn_explosion(self, center, radius)
-	if effect == null:
-		return
-	var light := OmniLight3D.new()
-	light.light_color = FLASH_COLOR
-	light.light_energy = 6.0
-	light.omni_range = radius * 6.0
-	effect.add_child(light)
-	var tween := light.create_tween()
-	tween.tween_property(light, "light_energy", 0.0, FLASH_LIFETIME)
+	ParticleEffects.spawn_explosion(self, center, radius)
