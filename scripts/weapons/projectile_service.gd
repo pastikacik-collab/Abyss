@@ -15,8 +15,6 @@ const SURFACE_OFFSET := 0.015
 const RANGE_EPSILON := 0.001
 ## Most projectiles one shot can fire (buckshot); predicted tracers are keyed per pellet.
 const MAX_PELLETS_PER_SHOT := 32
-const HIT_MARKER_RADIUS := 0.05
-const HIT_MARKER_LIFETIME := 3.0
 const BULLET_WHIZZ_STREAMS: Array[AudioStream] = [
 	preload("res://audio/effects/whizz1.mp3"),
 	preload("res://audio/effects/whizz2.mp3")
@@ -239,8 +237,6 @@ func simulate_projectiles(delta: float) -> void:
 
 		var impact_position: Vector3 = hit.position
 		var impact_normal: Vector3 = hit.normal
-		create_hit_marker(impact_position)
-		create_hit_marker.rpc(impact_position)
 		var impact_kind := get_impact_kind(hit.collider)
 		show_impact_effect(impact_position, impact_normal, impact_kind)
 		show_impact_effect_for_peers.rpc(impact_position, impact_normal, impact_kind)
@@ -607,24 +603,6 @@ func show_impact_effect(impact_position: Vector3, impact_normal: Vector3, impact
 func show_impact_effect_for_peers(impact_position: Vector3, impact_normal: Vector3, impact_kind: int) -> void:
 	if not multiplayer.is_server():
 		show_impact_effect(impact_position, impact_normal, impact_kind)
-
-
-@rpc("authority", "call_remote", "reliable")
-func create_hit_marker(impact_position: Vector3) -> void:
-	var marker := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = HIT_MARKER_RADIUS
-	sphere.height = HIT_MARKER_RADIUS * 2.0
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color.RED
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	marker.mesh = sphere
-	marker.material_override = material
-	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	marker.top_level = true
-	add_child(marker)
-	marker.global_position = impact_position
-	get_tree().create_timer(HIT_MARKER_LIFETIME).timeout.connect(marker.queue_free)
 
 
 @rpc("authority", "call_remote", "reliable")

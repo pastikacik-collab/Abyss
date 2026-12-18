@@ -36,15 +36,26 @@ func spawn_player(peer_id: int, player_name: String = "Player") -> bool:
 	var slot := players_by_peer.size()
 	var angle := TAU * float(slot) / float(MAX_PLAYERS)
 	var spawn_position := Vector3(cos(angle) * 3.0, 0.0, sin(angle) * 3.0)
+	spawner.spawn(build_spawn_data(peer_id, player_name, slot, spawn_position))
+	return true
+
+
+## Spawn data for a new body. The match mode picks its team and colour; without a
+## MatchDirector (bare tests), teams of four fill in join order.
+func build_spawn_data(peer_id: int, player_name: String, slot: int, spawn_position: Vector3) -> Dictionary:
+	var team_id := floori(float(slot) / 4.0)
 	var color := PLAYER_COLORS[absi(peer_id) % PLAYER_COLORS.size()]
-	spawner.spawn({
+	var match_director := get_node_or_null("../../MatchDirector") as MatchDirector
+	if match_director != null and match_director.mode != null:
+		team_id = match_director.assign_team(peer_id, slot)
+		color = match_director.get_player_color(peer_id, team_id)
+	return {
 		"peer_id": peer_id,
 		"player_name": player_name,
-		"team_id": floori(float(slot) / 4.0),
+		"team_id": team_id,
 		"color": color,
 		"position": spawn_position
-	})
-	return true
+	}
 
 
 func remove_player(peer_id: int) -> void:
@@ -150,27 +161,35 @@ func respawn_peers(peer_ids: Array[int]) -> void:
 			unique_peer_ids.append(peer_id)
 	var spawn_positions := get_distinct_spawn_positions(unique_peer_ids.size())
 	for index in range(unique_peer_ids.size()):
-		var peer_id := unique_peer_ids[index]
-		var spawn_position: Vector3 = spawn_positions[index]
-		var player := get_player(peer_id)
-		if player == null:
-			free_despawning_bodies(peer_id)
-			var slot := get_players().size()
-			var game_root := get_node_or_null("/root/GameRoot")
-			var player_name := str(game_root.call("get_player_name", peer_id)) if game_root != null else "Player"
-			var data := {
-				"peer_id": peer_id,
-				"player_name": player_name,
-				"team_id": floori(float(slot) / 4.0),
-				"color": PLAYER_COLORS[absi(peer_id) % PLAYER_COLORS.size()],
-				"position": spawn_position
-			}
-			player = spawner.spawn(data) as CharacterBody3D
-			if player != null:
-				players_by_peer[peer_id] = player
+		respawn_peer_at(unique_peer_ids[index], spawn_positions[index])
+
+
+## Server: brings a peer's body back at full health with a fresh loadout at spawn_position,
+## spawning a new body when they have none. A body that is kept gets its team and colour from
+## the match mode again, so a player moved to the other team comes back in its colour.
+func respawn_peer_at(peer_id: int, spawn_position: Vector3) -> CharacterBody3D:
+	if not multiplayer.is_server():
+		return null
+	var player := get_player(peer_id)
+	var match_director := get_node_or_null("../../MatchDirector") as MatchDirector
+	if player != null and match_director != null and match_director.mode != null:
+		var team_id := int(player.get("team_id"))
+		if match_director.has_fixed_teams():
+			team_id = match_director.get_team_for_player(peer_id)
+		player.call("set_team_for_all", team_id, match_director.get_player_color(peer_id, team_id))
+	if player == null:
+		free_despawning_bodies(peer_id)
+		var slot := get_players().size()
+		var game_root := get_node_or_null("/root/GameRoot")
+		var player_name := str(game_root.call("get_player_name", peer_id)) if game_root != null else "Player"
+		var data := build_spawn_data(peer_id, player_name, slot, spawn_position)
+		player = spawner.spawn(data) as CharacterBody3D
 		if player != null:
-			player.call("synchronize_peer_identity", peer_id)
-			player.call("reset_for_playtest", spawn_position)
+			players_by_peer[peer_id] = player
+	if player != null:
+		player.call("synchronize_peer_identity", peer_id)
+		player.call("reset_for_playtest", spawn_position)
+	return player
 
 
 func create_player_from_spawn_data(data: Variant) -> Node:

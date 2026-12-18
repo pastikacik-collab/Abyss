@@ -85,9 +85,6 @@ func run_tests() -> Variant:
 	var mock_screen := CanvasLayer.new()
 	fixture.game_root.connection_screen = mock_screen
 	fixture.game_root.add_child(mock_screen)
-	var stats_label := Label.new()
-	fixture.game_root.player_stats_label = stats_label
-	fixture.game_root.add_child(stats_label)
 	var scoreboard: CanvasLayer = (load("res://scenes/ui/scoreboard.tscn") as PackedScene).instantiate()
 	fixture.game_root.scoreboard = scoreboard
 	fixture.game_root.add_child(scoreboard)

@@ -36,12 +36,18 @@ func spawn_notebook_bots(world_position: Vector3) -> int:
 
 
 func _spawn_bot_at(world_position: Vector3, is_practice_bot: bool) -> int:
-	if bots.size() >= MAX_BOTS:
+	if bots.size() >= MAX_BOTS or not are_bots_allowed():
 		return -1
 	var bot_id := next_bot_id
 	next_bot_id += 1
 	spawner.spawn({"bot_id": bot_id, "position": world_position, "practice_mode": is_practice_bot})
 	return bot_id
+
+
+## Team modes have no bots: a bot belongs to neither team and would kill both.
+func are_bots_allowed() -> bool:
+	var match_director := get_node_or_null("../../MatchDirector") as MatchDirector
+	return match_director == null or match_director.mode == null or match_director.allows_bots()
 
 
 func spawn_practice_bot(world_position: Vector3) -> int:
