@@ -16,6 +16,10 @@ const STARTUP_JOIN_RETRY_DELAY := 1.0
 @onready var scoreboard: CanvasLayer = $Scoreboard
 @onready var hotbar_ui: CanvasLayer = $Hotbar
 @onready var throw_charge_ui: CanvasLayer = $ThrowChargeBar
+@onready var match_hud: MatchHud = $MatchHud
+@onready var match_settings_screen: MatchSettingsScreen = $MatchSettingsScreen
+@onready var elimination_message: Label = $EliminationScreen/Center/Panel/Content/Message
+@onready var elimination_hint: Label = $EliminationScreen/Center/Panel/Content/Hint
 
 var pause_menu_open := false
 var displayed_health_component: HealthComponent
@@ -24,6 +28,14 @@ var player_stats: Dictionary[int, Dictionary] = {}
 ## Command-line join target; retried a few times so clients can start before the server.
 var startup_join_address := ""
 var startup_join_retries_left := 0
+## Client: follows a teammate after dying in Team Deathmatch. Null on a headless server.
+var spectator: SpectatorCamera
+## Bumped on every elimination and new round, so a stale "start spectating" timer does nothing.
+var elimination_serial := 0
+
+const ADMIN_NAME := "Vamex1"
+## Seconds the elimination screen shows in Team Deathmatch before spectating starts.
+const SPECTATE_DELAY := 2.0
 
 
 func _ready() -> void:
@@ -32,6 +44,21 @@ func _ready() -> void:
 	pause_menu.connect("respawn_all_requested", _on_respawn_all_requested)
 	pause_menu.connect("respawn_self_requested", _on_respawn_self_requested)
 	pause_menu.connect("randomize_spawns_requested", teleport_everybody_to_random_spawns)
+	pause_menu.connect("match_settings_requested", open_match_settings)
+	match_settings_screen.start_requested.connect(func(settings: Dictionary) -> void: send_admin_request(&"apply_match_settings", [settings]))
+	match_settings_screen.team_change_requested.connect(func(peer_id: int, team_id: int) -> void: send_admin_request(&"set_player_team", [peer_id, team_id]))
+	match_settings_screen.shuffle_requested.connect(func() -> void: send_admin_request(&"shuffle_teams"))
+	match_settings_screen.end_match_requested.connect(func() -> void: send_admin_request(&"end_match"))
+	match_settings_screen.close_requested.connect(close_pause_menu)
+	match_director.match_state_changed.connect(_on_match_state_changed)
+	match_director.match_started.connect(reset_player_stats)
+	match_hud.bind_director(match_director)
+	if DisplayServer.get_name() != "headless":
+		spectator = SpectatorCamera.new()
+		spectator.name = "SpectatorCamera"
+		spectator.registry = players
+		spectator.target_changed.connect(match_hud.set_spectating)
+		add_child(spectator)
 	NetworkSession.peer_disconnected.connect(on_peer_disconnected)
 	NetworkSession.connected_to_server.connect(on_connected_to_server)
 	NetworkSession.connection_failed.connect(on_connection_failed)
@@ -43,7 +70,7 @@ func _ready() -> void:
 			return
 		start_server_game()
 		pause_menu.set_match_controls_visible(true)
-		pause_menu.set_admin_controls_visible(NetworkSession.player_name == "Vamex1")
+		pause_menu.set_admin_controls_visible(NetworkSession.player_name == ADMIN_NAME)
 		return
 	if NetworkSession.skip_next_startup_connection:
 		NetworkSession.skip_next_startup_connection = false
@@ -65,13 +92,14 @@ func _ready() -> void:
 
 
 func start_server_game() -> void:
+	match_director.set_mode(MatchSettings.mode_from_args(OS.get_cmdline_user_args(), match_director.settings.mode))
 	match_director.start_match()
-	($ExtractionService as ExtractionService).register_point("test_exit", Vector3(0.0, 0.0, -20.0))
-	($ZoneController as ZoneController).start_zone(Vector3.ZERO, 50.0, 8.0, 1200.0)
+	apply_mode_world()
+	match_director.broadcast_match_state()
 	if DisplayServer.get_name() != "headless":
 		connection_screen.visible = false
 		pause_menu.set_match_controls_visible(true)
-		pause_menu.set_admin_controls_visible(NetworkSession.player_name == "Vamex1")
+		pause_menu.set_admin_controls_visible(NetworkSession.player_name == ADMIN_NAME)
 		add_server_player(multiplayer.get_unique_id())
 	update_status("Host on :%d | %d players" % [NetworkSession.DEFAULT_PORT, players.get_player_count()])
 
@@ -145,6 +173,8 @@ func close_pause_menu() -> void:
 func set_pause_menu_open(open: bool) -> void:
 	pause_menu_open = open
 	pause_menu.visible = open
+	if not open:
+		match_settings_screen.visible = false
 	var local_player := players.get_player(multiplayer.get_unique_id())
 	if local_player != null:
 		local_player.set("menu_open", open)
@@ -167,9 +197,10 @@ func add_server_player_named(peer_id: int, player_name: String) -> void:
 	player_names[peer_id] = player_name
 	if not player_stats.has(peer_id):
 		player_stats[peer_id] = {"kills": 0, "deaths": 0}
-	if players.spawn_player(peer_id, player_name):
+	if match_director.on_player_joined(peer_id) and players.spawn_player(peer_id, player_name):
 		var player := players.get_player(peer_id)
 		match_director.register_player(peer_id, int(player.get("team_id")))
+	match_director.send_match_state_to(peer_id)
 	refresh_scoreboard()
 
 
@@ -177,8 +208,10 @@ func get_player_name(peer_id: int) -> String:
 	return player_names.get(peer_id, "Player")
 
 
+## Admin check for match controls. The name is whatever the client sent: see the security note
+## in docs/plans/team_deathmatch.md before running a public server.
 func is_privileged_player(peer_id: int) -> bool:
-	return get_player_name(peer_id) == "Vamex1"
+	return get_player_name(peer_id) == ADMIN_NAME
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -201,7 +234,8 @@ func record_player_elimination(killer_peer_id: int, eliminated_peer_id: int) -> 
 	if killer_peer_id != eliminated_peer_id and player_names.has(killer_peer_id):
 		if not player_stats.has(killer_peer_id):
 			player_stats[killer_peer_id] = {"kills": 0, "deaths": 0}
-		player_stats[killer_peer_id]["kills"] = int(player_stats[killer_peer_id]["kills"]) + 1
+		var kill_credit := match_director.get_kill_credit(killer_peer_id, eliminated_peer_id)
+		player_stats[killer_peer_id]["kills"] = int(player_stats[killer_peer_id]["kills"]) + kill_credit
 	refresh_scoreboard()
 
 
@@ -217,7 +251,9 @@ func refresh_scoreboard() -> void:
 			"peer_id": peer_id,
 			"name": player_names[peer_id],
 			"kills": int(stats.get("kills", 0)),
-			"deaths": int(stats.get("deaths", 0))
+			"deaths": int(stats.get("deaths", 0)),
+			"team": match_director.get_team_for_player(peer_id),
+			"alive": players.get_player(peer_id) != null
 		})
 	entries.sort_custom(
 		func(a: Dictionary, b: Dictionary) -> bool:
@@ -266,6 +302,8 @@ static func select_respawnable_peer_ids(named_peer_ids: Array, own_peer_id: int,
 
 
 func _on_respawn_all_requested() -> void:
+	if not match_director.allows_playtest_controls():
+		return
 	if multiplayer.is_server():
 		if is_privileged_player(multiplayer.get_unique_id()):
 			respawn_everybody_for_playtest()
@@ -280,10 +318,14 @@ func request_respawn_all() -> void:
 	var sender_id := multiplayer.get_remote_sender_id()
 	if sender_id <= 1 or not multiplayer.get_peers().has(sender_id) or not is_privileged_player(sender_id):
 		return
+	if not match_director.allows_playtest_controls():
+		return
 	respawn_everybody_for_playtest()
 
 
 func _on_respawn_self_requested() -> void:
+	if not match_director.allows_playtest_controls():
+		return
 	if multiplayer.is_server():
 		if is_privileged_player(multiplayer.get_unique_id()):
 			respawn_player_for_playtest(multiplayer.get_unique_id())
@@ -297,6 +339,8 @@ func request_respawn_self() -> void:
 		return
 	var sender_id := multiplayer.get_remote_sender_id()
 	if sender_id <= 1 or not multiplayer.get_peers().has(sender_id) or not is_privileged_player(sender_id):
+		return
+	if not match_director.allows_playtest_controls():
 		return
 	respawn_player_for_playtest(sender_id)
 
@@ -321,6 +365,8 @@ func respawn_player_for_playtest(peer_id: int) -> void:
 func teleport_everybody_to_random_spawns() -> void:
 	if not multiplayer.is_server() or not is_privileged_player(multiplayer.get_unique_id()):
 		return
+	if not match_director.allows_playtest_controls():
+		return
 	for player in players.get_players():
 		player.call("teleport_for_playtest", players.get_random_spawn_position())
 
@@ -334,12 +380,27 @@ func notify_player_eliminated(peer_id: int) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func show_elimination_screen() -> void:
+	var team_mode := match_director.is_team_mode_state()
 	elimination_screen.visible = true
-	pause_menu.set_self_respawn_visible(true)
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elimination_serial += 1
+	var serial := elimination_serial
+	if team_mode:
+		elimination_message.text = "You are out until the next round."
+		elimination_hint.text = "You will watch your team in a moment."
+	else:
+		elimination_message.text = "Your operator is out of this match."
+		elimination_hint.text = "The round will continue for the remaining players."
+		pause_menu.set_self_respawn_visible(true)
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var local_player := players.get_player(multiplayer.get_unique_id())
+	var death_position := local_player.global_position if local_player != null else Vector3.ZERO
 	if local_player != null:
 		local_player.call("disable_after_elimination")
+	if team_mode:
+		await get_tree().create_timer(SPECTATE_DELAY).timeout
+		if serial == elimination_serial and match_director.is_team_mode_state() and not has_local_body():
+			elimination_screen.visible = false
+			start_spectating(death_position)
 
 
 func on_peer_disconnected(peer_id: int) -> void:
@@ -367,8 +428,235 @@ func on_connection_failed(message: String) -> void:
 func on_connected_to_server() -> void:
 	startup_join_retries_left = 0
 	submit_player_name.rpc_id(1, NetworkSession.player_name)
-	pause_menu.set_admin_controls_visible(NetworkSession.player_name == "Vamex1")
+	pause_menu.set_admin_controls_visible(NetworkSession.player_name == ADMIN_NAME)
 	update_status("Connected to server.")
+
+
+# --- Game modes -----------------------------------------------------------------------------------
+
+## Server: turns the sandbox's zone, test extraction point and bots on or off for the active mode.
+func apply_mode_world() -> void:
+	if not multiplayer.is_server():
+		return
+	var zone := get_node_or_null("ZoneController") as ZoneController
+	var extraction := get_node_or_null("ExtractionService") as ExtractionService
+	if match_director.has_extraction_and_zone():
+		if extraction != null:
+			extraction.register_point("test_exit", Vector3(0.0, 0.0, -20.0))
+		if zone != null:
+			zone.start_zone(Vector3.ZERO, 50.0, 8.0, 1200.0)
+	elif zone != null:
+		zone.stop_zone()
+	if not match_director.allows_bots():
+		var bot_director := get_node_or_null("World/Bots") as BotDirector
+		if bot_director != null:
+			for bot_id in bot_director.bots.keys():
+				bot_director.remove_bot(bot_id)
+
+
+## Server: kills and deaths start again from zero when a match starts.
+func reset_player_stats() -> void:
+	for peer_id in player_stats:
+		player_stats[peer_id] = {"kills": 0, "deaths": 0}
+
+
+func has_local_body() -> bool:
+	return players.get_player(multiplayer.get_unique_id()) != null
+
+
+func get_local_team_from_state() -> int:
+	var roster: Dictionary = match_director.match_state.get("roster", {})
+	return int(roster.get(multiplayer.get_unique_id(), Team.Id.NONE))
+
+
+func start_spectating(from_position: Vector3) -> void:
+	if spectator == null:
+		return
+	spectator.start(get_local_team_from_state(), from_position)
+	if not pause_menu_open:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func stop_spectating() -> void:
+	if spectator != null:
+		spectator.stop()
+
+
+## Every peer: the server sent a new match state.
+func _on_match_state_changed(state: Dictionary) -> void:
+	match_hud.set_state(state)
+	scoreboard.call("set_match_state", state)
+	var team_mode := match_director.is_team_mode_state()
+	pause_menu.set_playtest_controls_allowed(not team_mode)
+	var sides_swapped := bool(state.get("sides_swapped", false))
+	for node in get_tree().get_nodes_in_group(SpawnZone.GROUP):
+		var zone := node as SpawnZone
+		var shown_team: int = Team.get_opponent(zone.team) if sides_swapped else int(zone.team)
+		zone.set_marking(shown_team, team_mode)
+	if multiplayer.is_server():
+		refresh_scoreboard()
+	var round_phase := int(state.get("round_phase", -1))
+	if not team_mode or round_phase == TeamDeathmatchMode.RoundPhase.FREEZE or round_phase == TeamDeathmatchMode.RoundPhase.WARMUP:
+		# A new round (or no rounds at all): everyone is back in their body.
+		elimination_serial += 1
+		stop_spectating()
+		if team_mode or has_local_body():
+			elimination_screen.visible = false
+		if round_phase == TeamDeathmatchMode.RoundPhase.FREEZE:
+			for cloud in get_tree().get_nodes_in_group(SmokeCloud.GROUP):
+				cloud.queue_free()
+	elif DisplayServer.get_name() != "headless" and spectator != null and not spectator.active:
+		# Joined mid-round, or no body for another reason: watch the team until the next round.
+		if not has_local_body() and not elimination_screen.visible and player_names_known_locally():
+			start_spectating(Vector3.ZERO)
+
+
+## Client: true once the server knows this peer as a player (it is on the state's roster).
+## A dedicated server's own peer never is.
+func player_names_known_locally() -> bool:
+	var roster: Dictionary = match_director.match_state.get("roster", {})
+	return roster.has(multiplayer.get_unique_id())
+
+
+func open_match_settings() -> void:
+	if not is_privileged_player_locally():
+		return
+	pause_menu.visible = false
+	match_settings_screen.visible = true
+	send_admin_request(&"match_settings")
+
+
+func is_privileged_player_locally() -> bool:
+	return NetworkSession.player_name == ADMIN_NAME
+
+
+## Sends an admin request to the server, or runs it directly on a listen server's host.
+## The server checks the sender again; this check only hides controls.
+func send_admin_request(request: StringName, args: Array = []) -> void:
+	if multiplayer.is_server():
+		var own_peer_id := multiplayer.get_unique_id()
+		if is_privileged_player(own_peer_id):
+			callv("admin_" + request, [own_peer_id] + args)
+	else:
+		callv(&"rpc_id", [1, StringName("request_" + request)] + args)
+
+
+## Server: the peer who sent the current RPC, if they are the admin; 0 otherwise.
+func get_admin_sender() -> int:
+	if not multiplayer.is_server():
+		return 0
+	var sender_id := multiplayer.get_remote_sender_id()
+	if sender_id <= 1 or not multiplayer.get_peers().has(sender_id) or not is_privileged_player(sender_id):
+		return 0
+	return sender_id
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_match_settings() -> void:
+	var sender_id := get_admin_sender()
+	if sender_id != 0:
+		admin_match_settings(sender_id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_apply_match_settings(settings: Dictionary) -> void:
+	var sender_id := get_admin_sender()
+	if sender_id != 0:
+		admin_apply_match_settings(sender_id, settings)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_set_player_team(peer_id: int, team_id: int) -> void:
+	var sender_id := get_admin_sender()
+	if sender_id != 0:
+		admin_set_player_team(sender_id, peer_id, team_id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_shuffle_teams() -> void:
+	var sender_id := get_admin_sender()
+	if sender_id != 0:
+		admin_shuffle_teams(sender_id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_end_match() -> void:
+	var sender_id := get_admin_sender()
+	if sender_id != 0:
+		admin_end_match(sender_id)
+
+
+func admin_match_settings(requester_id: int) -> void:
+	send_match_settings_to(requester_id)
+
+
+func admin_apply_match_settings(requester_id: int, settings: Dictionary) -> void:
+	await start_match_with_settings(MatchSettings.from_dict(settings))
+	send_match_settings_to(requester_id)
+
+
+func admin_set_player_team(requester_id: int, peer_id: int, team_id: int) -> void:
+	match_director.set_player_team(peer_id, team_id)
+	refresh_scoreboard()
+	send_match_settings_to(requester_id)
+
+
+func admin_shuffle_teams(requester_id: int) -> void:
+	match_director.shuffle_teams()
+	refresh_scoreboard()
+	send_match_settings_to(requester_id)
+
+
+func admin_end_match(requester_id: int) -> void:
+	var settings := MatchSettings.from_dict(match_director.settings.to_dict())
+	settings.mode = MatchSettings.Mode.SANDBOX
+	await start_match_with_settings(settings)
+	send_match_settings_to(requester_id)
+
+
+## Server: restarts the match with new settings and respawns everyone for it.
+func start_match_with_settings(new_settings: MatchSettings) -> void:
+	if not multiplayer.is_server():
+		return
+	match_director.prepare_match(new_settings)
+	apply_mode_world()
+	var peer_ids := get_respawnable_peer_ids()
+	match_director.start_match(peer_ids)
+	match_director.broadcast_match_state()
+	refresh_scoreboard()
+	if not match_director.has_fixed_teams():
+		await respawn_everybody_for_playtest()
+		refresh_scoreboard()
+
+
+func send_match_settings_to(peer_id: int) -> void:
+	var roster := build_admin_roster()
+	var settings := match_director.settings.to_dict()
+	var current_mode := int(match_director.mode.get_mode_id())
+	if peer_id == multiplayer.get_unique_id():
+		receive_match_settings(settings, roster, current_mode)
+	elif multiplayer.get_peers().has(peer_id):
+		receive_match_settings.rpc_id(peer_id, settings, roster, current_mode)
+
+
+func build_admin_roster() -> Array[Dictionary]:
+	var roster: Array[Dictionary] = []
+	var next_teams := match_director.get_next_teams()
+	for peer_id in get_respawnable_peer_ids():
+		var team_id := match_director.get_team_for_player(peer_id)
+		roster.append({
+			"peer_id": peer_id,
+			"name": get_player_name(peer_id),
+			"team": team_id,
+			"next_team": int(next_teams.get(peer_id, team_id)),
+		})
+	roster.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a.name).to_lower() < str(b.name).to_lower())
+	return roster
+
+
+@rpc("authority", "call_remote", "reliable")
+func receive_match_settings(settings: Dictionary, roster: Array, current_mode: int) -> void:
+	match_settings_screen.show_data(settings, roster, current_mode)
 
 
 func update_body_part_health_display() -> void:

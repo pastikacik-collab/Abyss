@@ -3,6 +3,9 @@ extends Node3D
 ## A lasting smoke screen: its particles pour out for `duration` seconds, then stop and drift away
 ## before the node frees itself. Follows `follow_target` (the grenade) while it exists.
 
+## Every live cloud is in this group, so a new round can clear the last round's smoke.
+const GROUP := &"smoke_clouds"
+
 ## Seconds the smoke keeps pouring out.
 @export_range(0.5, 120.0, 0.5) var duration: float = 20.0
 ## Node the emitter stays on, e.g. a rolling grenade. Optional.
@@ -12,6 +15,7 @@ var stopped: bool = false
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	for particles in get_particle_systems():
 		particles.emitting = true
 	get_tree().create_timer(duration).timeout.connect(stop)

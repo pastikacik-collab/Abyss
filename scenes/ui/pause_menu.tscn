@@ -49,6 +49,11 @@ max_value = 100.0
 value = 25.0
 size_flags_horizontal = 3
 
+[node name="MatchSettingsButton" type="Button" parent="Center/Panel/Margin/Content"]
+custom_minimum_size = Vector2(0, 40)
+visible = false
+text = "Match settings"
+
 [node name="MatchControlsLabel" type="Label" parent="Center/Panel/Margin/Content"]
 text = "Playtest match controls"
 horizontal_alignment = 1

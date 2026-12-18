@@ -31,6 +31,16 @@ func start_zone(zone_center: Vector3, start_radius_p: float, end_radius: float, 
 	return true
 
 
+## Turns the zone off: its radius goes back to the size of the whole map.
+func stop_zone() -> void:
+	center = Vector3.ZERO
+	start_radius = 1000.0
+	current_radius = start_radius
+	final_radius = start_radius
+	elapsed = 0.0
+	damage_timer = 0.0
+
+
 func _process(delta: float) -> void:
 	if not multiplayer.is_server():
 		return

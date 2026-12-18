@@ -83,12 +83,7 @@ func _ready() -> void:
 	equipment.initialize()
 	state.peer_id = peer_id
 	state.team_id = team_id
-	var material := StandardMaterial3D.new()
-	material.albedo_color = player_color
-	visual.material_override = material
-	head_visual.material_override = material
-	arm_visual.material_override = material
-	arm_visual2.material_override = material
+	paint(player_color)
 	animation_tree.active = true
 	camera.current = peer_id == multiplayer.get_unique_id() and DisplayServer.get_name() != "headless"
 	default_camera_fov = camera.fov
@@ -369,6 +364,29 @@ func update_crouch_blend(delta: float) -> void:
 	animation_tree.set("parameters/crouch_add/add_amount", crouch_blend_value)
 
 
+func paint(color: Color) -> void:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	visual.material_override = material
+	head_visual.material_override = material
+	arm_visual.material_override = material
+	arm_visual2.material_override = material
+
+
+## Server: puts this body on a team and repaints it, on every peer (also on peers that joined
+## after it spawned, whose spawn data still has the old team).
+func set_team_for_all(new_team_id: int, new_color: Color) -> void:
+	apply_team.rpc(new_team_id, new_color)
+
+
+@rpc("authority", "call_local", "reliable")
+func apply_team(new_team_id: int, new_color: Color) -> void:
+	team_id = new_team_id
+	state.team_id = new_team_id
+	player_color = new_color
+	paint(new_color)
+
+
 func reset_for_playtest(spawn_position: Vector3) -> void:
 	teleport_for_playtest(spawn_position)
 	velocity = Vector3.ZERO
@@ -379,6 +397,7 @@ func reset_for_playtest(spawn_position: Vector3) -> void:
 	set_crouch_active(false)
 	input_disabled = false
 	state.status = PlayerState.LifeStatus.ALIVE
+	state.actions_locked = false
 	var health := get_node_or_null("Health") as HealthComponent
 	if health != null:
 		health.current_health = health.maximum_health
@@ -445,12 +464,12 @@ func read_and_send_client_input(delta: float) -> void:
 		interaction_service.request_interaction.rpc_id(1)
 		interact_queued = false
 func simulate_server_movement(delta: float) -> void:
-	var is_alive := state.status == PlayerState.LifeStatus.ALIVE
-	if not is_alive:
+	var can_move := state.status == PlayerState.LifeStatus.ALIVE and not state.actions_locked
+	if not can_move:
 		move_input = Vector2.ZERO
 		sprint_input = false
 	if jump_queued:
-		if can_start_jump(true, is_on_floor(), is_alive):
+		if can_start_jump(true, is_on_floor(), can_move):
 			velocity.y = JUMP_VELOCITY
 		jump_queued = false
 	var direction := global_transform.basis * Vector3(move_input.x, 0.0, move_input.y)

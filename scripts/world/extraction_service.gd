@@ -35,7 +35,7 @@ func request_for_peer(peer_id: int, point_id: String) -> bool:
 
 
 func begin_extraction(peer_id: int, point_id: String) -> bool:
-	if not points.has(point_id) or pending.has(peer_id):
+	if not points.has(point_id) or pending.has(peer_id) or not match_director.has_extraction_and_zone():
 		return false
 	var player := players.get_player(peer_id)
 	if player == null:

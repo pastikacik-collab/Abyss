@@ -23,7 +23,7 @@ func apply_hitbox_damage(collider: Object, base_damage: float, attacker_peer_id:
 		return false
 	var target := resolve_hitbox_target(hitbox)
 	var health := target.get_node_or_null("Health") as HealthComponent
-	if health == null:
+	if health == null or not can_attacker_damage(target, attacker_peer_id):
 		return false
 	var multiplier := 1.0
 	if hitbox is Area3D and hitbox.is_in_group("player_hitboxes"):
@@ -49,7 +49,7 @@ func destroy_hitbox_body_part(hitbox: Node3D, attacker_peer_id: int = 0) -> bool
 		return false
 	var target := resolve_hitbox_target(hitbox)
 	var health := target.get_node_or_null("Health") as HealthComponent
-	if health == null:
+	if health == null or not can_attacker_damage(target, attacker_peer_id):
 		return false
 	var body_part := get_hitbox_body_part(hitbox)
 	if not health.body_part_health.has(body_part):
@@ -66,7 +66,7 @@ func kill_actor(target: Node3D, attacker_peer_id: int = 0) -> bool:
 	if not multiplayer.is_server() or target == null:
 		return false
 	var health := target.get_node_or_null("Health") as HealthComponent
-	if health == null or health.is_finished():
+	if health == null or health.is_finished() or not can_attacker_damage(target, attacker_peer_id):
 		return false
 	var damaged := false
 	for _step in range(2):
@@ -76,6 +76,17 @@ func kill_actor(target: Node3D, attacker_peer_id: int = 0) -> bool:
 	if damaged:
 		finish_hit(target, attacker_peer_id)
 	return damaged
+
+
+## False when the match mode protects this target from this attacker (a teammate with
+## friendly fire off). Bots and anything that is not a player can always be damaged.
+func can_attacker_damage(target: Node3D, attacker_peer_id: int) -> bool:
+	if target.is_in_group("bots"):
+		return true
+	var target_state := target.get_node_or_null("State") as PlayerState
+	if target_state == null:
+		return true
+	return match_director.can_damage(attacker_peer_id, target_state.peer_id)
 
 
 ## The node owning the Health component for a hitbox (player body, bot, or the hitbox itself).

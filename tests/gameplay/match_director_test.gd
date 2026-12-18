@@ -4,12 +4,13 @@ extends "res://tests/test_case.gd"
 func run_tests() -> Variant:
 	use_server_peer()
 	var director_script: GDScript = load("res://scripts/match/match_director.gd")
-	var rules_script: GDScript = load("res://scripts/match/match_rules.gd")
+	var settings_script: GDScript = load("res://scripts/match/match_settings.gd")
 
 	# Default rules & LOBBY -> IN_PROGRESS -> COMPLETE via elimination
 	var director: Node = director_script.new()
 	root.add_child(director)
-	expect(director.rules != null, "MatchDirector creates default MatchRules on _ready")
+	expect(director.settings != null, "MatchDirector creates default MatchSettings on _ready")
+	expect(director.mode is SandboxMode, "MatchDirector starts in the sandbox mode")
 
 	var phases: Array[int] = []
 	var results: Array[Array] = []
@@ -20,7 +21,7 @@ func run_tests() -> Variant:
 	expect(not director.start_match(), "start_match rejects duplicate call when IN_PROGRESS")
 	expect_eq(director.phase, director_script.Phase.IN_PROGRESS, "phase is IN_PROGRESS")
 
-	director.rules.team_size = 2
+	director.settings.team_size = 2
 	director.register_player(10)
 	director.register_player(11)
 	director.register_player(12)
@@ -44,7 +45,7 @@ func run_tests() -> Variant:
 
 	# Extraction win condition when sole remaining team extracts
 	var ext_director: Node = director_script.new()
-	ext_director.rules = rules_script.new()
+	ext_director.settings = settings_script.new()
 	root.add_child(ext_director)
 	var ext_results: Array[int] = []
 	ext_director.match_finished.connect(func(winner: int, _r: String) -> void: ext_results.append(winner))
