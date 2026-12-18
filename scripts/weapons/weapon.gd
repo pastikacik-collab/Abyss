@@ -1,6 +1,7 @@
 class_name Weapon
-extends Node3D
-## A held weapon owns its muzzle, ammo, firing cadence, audio, reload, and recoil.
+extends Equippable
+## A held gun owns its muzzle, ammo, firing cadence, audio, reload, and recoil. Its tuning is a
+## WeaponDefinition (also the item's data); the EquipmentController keeps one per hotbar slot.
 
 const MAX_CLIENT_MUZZLE_OFFSET := 1.5
 const BRASS_CASING_SCENE: PackedScene = preload("res://scenes/weapons/brass_casing.tscn")
@@ -30,6 +31,8 @@ var shot_audio_random := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	if definition == null and item != null:
+		definition = item.data as WeaponDefinition
 	shot_audio_random.randomize()
 	if multiplayer.is_server():
 		initialize_starter_loadout()
@@ -39,13 +42,19 @@ func _ready() -> void:
 		push_error("Weapon %s has no muzzle at %s" % [name, muzzle_path])
 
 
-func get_wielder() -> CharacterBody3D:
-	var ancestor := get_parent()
-	while ancestor != null:
-		if ancestor is CharacterBody3D:
-			return ancestor as CharacterBody3D
-		ancestor = ancestor.get_parent()
-	return null
+func supports_ads() -> bool:
+	return true
+
+
+## Left click fires (held for automatic weapons), R reloads.
+func handle_owner_input(input: EquipInput) -> void:
+	if is_automatic():
+		if input.primary_down and (multiplayer.is_server() or can_client_fire()):
+			press_trigger()
+	elif input.primary_pressed:
+		press_trigger()
+	if input.reload_pressed:
+		request_reload()
 
 
 func initialize_starter_loadout() -> bool:
@@ -59,12 +68,14 @@ func initialize_starter_loadout() -> bool:
 	return true
 
 
-## Server-side check that the wielder has this weapon out (not holstered via the hotbar).
+## Server-side check that the wielder has this weapon out (its hotbar slot is selected). A gun
+## outside the equipment system (standalone tests) counts as out.
 func is_equipped_by(wielder: Node) -> bool:
 	if wielder == null:
 		return false
-	var equipped: Variant = wielder.get("weapon_equipped")
-	return equipped == null or bool(equipped)
+	if equipment == null:
+		return true
+	return is_active and equipment.player == wielder
 
 
 func is_automatic() -> bool:

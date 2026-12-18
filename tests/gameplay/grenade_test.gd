@@ -94,8 +94,10 @@ func fresh_player(peer_id: int, spot: Vector3) -> CharacterBody3D:
 	return player
 
 
-func thrower_of(player: Node) -> Node:
-	return player.get_node("GrenadeThrower")
+## The grenade held from `slot` (created once that slot has been selected).
+func thrower_of(player: Node, slot: int = GRENADE_SLOT) -> GrenadeThrower:
+	var equipment: EquipmentController = player.get_node("Equipment")
+	return equipment.get_equippable(slot) as GrenadeThrower
 
 
 func live_grenades() -> int:
@@ -114,12 +116,12 @@ func test_starting_grenades() -> void:
 func test_pin_throw_and_cancel() -> void:
 	var player := fresh_player(1, Vector3(0.0, 0.0, 0.0))
 	var hotbar: Node = player.get_node("Hotbar")
-	var thrower := thrower_of(player)
-	expect(not bool(thrower.get("pin_pulled")), "with the rifle out, no pin is pulled")
-	expect(not thrower.call("server_wind_up"), "you can't wind up a throw with the rifle selected")
+	expect(thrower_of(player) == null, "with the rifle out, no grenade is in hand")
 
 	# Equipping pulls the pin, but the lever holds the fuse.
 	hotbar.call("select_slot", GRENADE_SLOT)
+	var thrower := thrower_of(player)
+	expect(thrower != null and thrower.visible, "selecting the frag slot puts a frag in hand")
 	expect(bool(thrower.get("pin_pulled")), "equipping a grenade pulls its pin")
 	expect(not bool(thrower.get("lever_released")), "the lever is still held after equipping")
 	for _frame in range(5):
@@ -130,7 +132,9 @@ func test_pin_throw_and_cancel() -> void:
 	# Switching away puts the pin back.
 	hotbar.call("select_slot", 0)
 	expect(not bool(thrower.get("pin_pulled")), "switching away puts the pin back")
+	expect(not thrower.call("server_wind_up"), "you can't wind up a throw with the rifle selected")
 	hotbar.call("select_slot", GRENADE_SLOT)
+	expect(thrower_of(player) == thrower, "re-selecting the slot brings back the same grenade")
 
 	# The lever can only be let go while winding up.
 	expect(not thrower.call("server_release_lever"), "the lever can't be let go without winding up")
@@ -159,6 +163,7 @@ func test_pin_throw_and_cancel() -> void:
 	thrower.call("server_wind_up")
 	thrower.call("server_throw", 0.0, 0.3)
 	expect_eq(hotbar.call("get_slot_item", GRENADE_SLOT), "", "the last throw empties the slot")
+	expect_eq(live_grenades(), 2, "the last grenade is still thrown even though its slot empties")
 	expect(not bool(thrower.get("pin_pulled")), "with no grenades left, nothing is in hand")
 	thrower.set("last_throw_msec", -100000)
 	expect(not thrower.call("server_wind_up"), "an empty slot can't wind up")
@@ -178,8 +183,8 @@ func test_throw_force() -> void:
 	clear_grenades()
 	var player := fresh_player(15, Vector3(0.0, 0.0, -80.0))
 	var hotbar: Node = player.get_node("Hotbar")
-	var thrower := thrower_of(player)
 	hotbar.call("select_slot", GRENADE_SLOT)
+	var thrower := thrower_of(player, GRENADE_SLOT)
 	thrower.set("last_throw_msec", -100000)
 	thrower.call("server_wind_up")
 	thrower.set("wind_start_msec", Time.get_ticks_msec() - int(definition.full_charge_time * 1000.0) - 50)
@@ -268,8 +273,8 @@ func test_cooking_explodes_in_hand() -> void:
 	# A remote peer: the server's own local player (peer 1) would read the real mouse and throw.
 	var player := fresh_player(7, Vector3(40.0, 0.0, 40.0))
 	var hotbar: Node = player.get_node("Hotbar")
-	var thrower := thrower_of(player)
 	hotbar.call("select_slot", GRENADE_SLOT)
+	var thrower := thrower_of(player, GRENADE_SLOT)
 	thrower.set("last_throw_msec", -100000)
 	expect(thrower.call("server_wind_up"), "winding up for the cooking test")
 	expect(thrower.call("server_release_lever"), "left click while winding lets the lever go")
@@ -301,13 +306,14 @@ func test_smoke_throw() -> void:
 	clear_grenades()
 	var player := fresh_player(11, Vector3(60.0, 0.0, 0.0))
 	var hotbar: Node = player.get_node("Hotbar")
-	var thrower := thrower_of(player)
 	expect_eq(hotbar.call("get_slot_item", SMOKE_SLOT), SMOKE_ITEM, "players spawn with smoke in slot 3")
 	expect_eq(hotbar.call("get_slot_count", SMOKE_SLOT), 2, "players spawn with 2 smokes")
 	hotbar.call("select_slot", SMOKE_SLOT)
+	var thrower := thrower_of(player, SMOKE_SLOT)
+	expect(thrower.item.id == SMOKE_ITEM, "the smoke slot holds a smoke grenade")
 	thrower.set("last_throw_msec", -100000)
 	var pulled: Resource = thrower.get("pulled_definition")
-	expect(pulled != null and str(pulled.get("item_id")) == SMOKE_ITEM, "the thrower knows a smoke is in hand")
+	expect(pulled == thrower.item.data, "the thrower knows a smoke is in hand")
 	expect(thrower.call("server_wind_up"), "the smoke grenade can be wound up")
 	expect(thrower.call("server_release_lever"), "the smoke's lever can be let go")
 	expect_near(float(thrower.get("fuse_remaining")), float(pulled.get("fuse_time")), 0.001, "smoke uses its own fuse")
@@ -347,8 +353,8 @@ func test_smoke_cooked_in_hand_drops() -> void:
 	clear_grenades()
 	var player := fresh_player(13, Vector3(0.0, 0.0, 60.0))
 	var hotbar: Node = player.get_node("Hotbar")
-	var thrower := thrower_of(player)
 	hotbar.call("select_slot", SMOKE_SLOT)
+	var thrower := thrower_of(player, SMOKE_SLOT)
 	thrower.set("last_throw_msec", -100000)
 	thrower.call("server_wind_up")
 	expect(thrower.call("server_release_lever"), "lever let go for the smoke cooking test")
@@ -365,8 +371,8 @@ func test_switching_away_while_cooking_drops_it() -> void:
 	clear_grenades()
 	var player := fresh_player(14, Vector3(80.0, 0.0, 0.0))
 	var hotbar: Node = player.get_node("Hotbar")
-	var thrower := thrower_of(player)
 	hotbar.call("select_slot", GRENADE_SLOT)
+	var thrower := thrower_of(player, GRENADE_SLOT)
 	thrower.set("last_throw_msec", -100000)
 	thrower.call("server_wind_up")
 	thrower.call("server_release_lever")
@@ -394,9 +400,9 @@ func test_throw_charge_bar() -> void:
 	await process_frame
 	expect(not bar.visible, "with no thrower bound the bar is hidden")
 	var player := fresh_player(16, Vector3(-80.0, 0.0, 0.0))
+	player.get_node("Hotbar").call("select_slot", GRENADE_SLOT)
 	var thrower: GrenadeThrower = thrower_of(player)
 	bar.bind_thrower(thrower)
-	player.get_node("Hotbar").call("select_slot", GRENADE_SLOT)
 	await process_frame
 	expect(not bar.visible, "the bar stays hidden until right click is held")
 	thrower.last_throw_msec = -100000

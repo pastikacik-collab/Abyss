@@ -100,12 +100,10 @@ func run_tests() -> Variant:
 	fixture.match_director.start_match()
 	fixture.match_director.register_player(1, 0)
 	fixture.extraction_service.register_point("test_exit", host_player.global_position)
-	host_player.fire_queued = true
 	host_player.interact_queued = true
-	host_player.reload_queued = true
 	host_player.state_timer = host_player.STATE_SEND_INTERVAL
 	host_player._physics_process(0.016)
-	expect(not host_player.fire_queued and not host_player.interact_queued and not host_player.reload_queued, "server _physics_process consumes queued actions")
+	expect(not host_player.interact_queued, "server _physics_process consumes queued actions")
 	expect(fixture.extraction_service.pending.has(1), "server interact_queued initiates extraction")
 	host_player._input(InputEventKey.new())
 
@@ -118,11 +116,9 @@ func run_tests() -> Variant:
 	expect(host_player.global_position.x > 0.0, "client interpolates remote player toward target_position")
 	host_player.peer_id = get_multiplayer().get_unique_id() # local client path
 	host_player.input_timer = host_player.INPUT_SEND_INTERVAL
-	host_player.fire_queued = true
 	host_player.interact_queued = true
-	host_player.reload_queued = true
 	host_player._physics_process(0.016)
-	expect(not host_player.fire_queued and not host_player.interact_queued and not host_player.reload_queued, "client _physics_process dispatches queued inputs")
+	expect(not host_player.interact_queued, "client _physics_process dispatches queued inputs")
 	use_server_peer()
 
 	fixture.dispose()

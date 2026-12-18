@@ -35,16 +35,17 @@ func run_tests() -> Variant:
 	var target: CharacterBody3D = fixture.players.get_player(20)
 	shooter.global_position = Vector3.ZERO
 	target.global_position = Vector3(0.0, 0.0, -10.0)
-	var weapon: Node3D = shooter.held_weapon
+	var weapon: Node3D = shooter.get_equipped_weapon()
 	expect(weapon != null, "players spawn holding a weapon")
 
 	# Firing guards
 	shooter.state.status = player_state_script.LifeStatus.INCAPACITATED
 	expect(not weapon.fire_authoritatively(), "incapacitated player cannot fire")
 	shooter.state.status = player_state_script.LifeStatus.ALIVE
-	shooter.set_weapon_equipped(false)
+	shooter.hotbar.clear_slot(4)
+	shooter.hotbar.select_slot(4)
 	expect(not weapon.fire_authoritatively(), "holstered weapon cannot fire")
-	shooter.set_weapon_equipped(true)
+	shooter.hotbar.select_slot(0)
 	expect(not weapon.fire_authoritatively(1, Vector3(NAN, 0.0, 0.0), 0.0, 0.0), "NaN client muzzle rejected")
 	var muzzle_pos: Vector3 = weapon.muzzle.global_position
 	expect(not weapon.fire_authoritatively(2, muzzle_pos + Vector3(10.0, 0.0, 0.0), 0.0, 0.0), "distant client muzzle rejected")

@@ -1,0 +1,142 @@
+extends "res://tests/test_case.gd"
+## Item registry and the equip pipeline: items as data, one held instance per slot, input routing.
+
+var fixture: RefCounted
+
+
+func run_tests() -> Variant:
+	test_item_registry()
+	fixture = (load("res://tests/world_fixture.gd") as GDScript).create(self, true)
+	await physics_frame
+	await test_starting_loadout_and_equip()
+	await test_new_item_from_data_only()
+	await test_slot_changes_and_names()
+	await test_input_routing()
+	fixture.dispose()
+	return true
+
+
+func test_item_registry() -> void:
+	var rifle := ItemRegistry.get_item("rifle_ar15")
+	expect(rifle != null, "the rifle is loaded from resources/items")
+	if rifle != null:
+		expect_eq(rifle.display_name, "AR-15", "the rifle's name comes from its item file")
+		expect_eq(rifle.kind, ItemDefinition.Kind.FIREARM, "the rifle is a firearm")
+		expect(rifle.data is WeaponDefinition, "the rifle's data is its weapon tuning")
+		expect(rifle.is_equippable() and not rifle.is_stackable(), "the rifle is held, one per slot")
+	var frag := ItemRegistry.get_item("grenade_frag")
+	expect(frag != null and frag.is_stackable() and frag.data is GrenadeDefinition, "frags stack and carry grenade tuning")
+	expect(ItemRegistry.get_item("no_such_item") == null, "unknown ids give null")
+	expect_eq(ItemRegistry.get_display_name("grenade_smoke"), "Smoke", "display names come from the registry")
+	var ids: Array[String] = []
+	for item in ItemRegistry.get_all():
+		ids.append(item.id)
+	var sorted := ids.duplicate()
+	sorted.sort()
+	expect_eq(ids, sorted, "get_all is sorted by id, so every peer sees the same order")
+	var duplicate_item := ItemDefinition.new()
+	duplicate_item.id = "rifle_ar15"
+	expect(not ItemRegistry.register(duplicate_item), "an id can't be registered twice")
+
+
+func spawn(peer_id: int) -> CharacterBody3D:
+	fixture.players.spawn_player(peer_id)
+	var player: CharacterBody3D = fixture.players.get_player(peer_id)
+	await physics_frame
+	return player
+
+
+func test_starting_loadout_and_equip() -> void:
+	var player := await spawn(31)
+	var hotbar: HotbarComponent = player.get_node("Hotbar")
+	var equipment: EquipmentController = player.get_node("Equipment")
+	expect_eq(hotbar.slots, ["rifle_ar15", "grenade_frag", "grenade_smoke", "", ""] as Array[String],
+		"the starting loadout comes from the item files' starting slots")
+	var rifle := equipment.get_current()
+	expect(rifle is Weapon, "the rifle is in hand at spawn")
+	expect_eq(rifle.name, "Slot0_rifle_ar15", "held items are named by slot and item, the same on every peer")
+	expect(rifle.get_parent().name == "Weapon", "guns hang from the weapon grip")
+	expect(equipment.get_equippable(1) == null, "items are only built once their slot is selected")
+
+	hotbar.select_slot(1)
+	var frag := equipment.get_current()
+	expect(frag is GrenadeThrower and frag.visible, "selecting slot 2 puts a frag in hand")
+	expect(frag.get_parent().name == "left_hand_bone", "grenades hang from the hand itself")
+	expect(not rifle.visible and is_instance_valid(rifle), "the rifle is hidden but kept")
+	expect(player.get_equipped_weapon() == null, "no gun is equipped while holding a frag")
+
+	# The rifle keeps its ammo while put away.
+	hotbar.select_slot(0)
+	var weapon := rifle as Weapon
+	weapon.last_fire_time_msec = -1
+	expect(weapon.fire_authoritatively(), "the rifle fires")
+	var rounds_after_shot: int = weapon.loaded_magazine.get_round_count()
+	hotbar.select_slot(1)
+	hotbar.select_slot(0)
+	expect(equipment.get_current() == weapon, "switching back brings the same rifle")
+	expect_eq(weapon.loaded_magazine.get_round_count(), rounds_after_shot, "the rifle keeps its ammo while put away")
+
+
+func test_new_item_from_data_only() -> void:
+	# A second gun made only from data: an item pointing at an existing gun scene and tuning.
+	var pistol := ItemDefinition.new()
+	pistol.id = "test_pistol"
+	pistol.display_name = "Test Pistol"
+	pistol.kind = ItemDefinition.Kind.FIREARM
+	pistol.equip_scene = load("res://scenes/weapons/rifle_ar15.tscn")
+	pistol.data = load("res://resources/weapons/test_weapon.tres")
+	expect(ItemRegistry.register(pistol), "a new item can be registered")
+	var player := await spawn(32)
+	var hotbar: HotbarComponent = player.get_node("Hotbar")
+	var equipment: EquipmentController = player.get_node("Equipment")
+	hotbar.set_slot(3, "test_pistol")
+	hotbar.select_slot(3)
+	var held := equipment.get_current()
+	expect(held is Weapon and held.name == "Slot3_test_pistol", "a data-only item is held without code changes")
+	expect(player.get_equipped_weapon() == held, "the player treats it as the equipped gun")
+	expect(player.weapon_equipped, "weapon_equipped follows any gun, not just the AR-15")
+	ItemRegistry.unregister("test_pistol")
+
+
+func test_slot_changes_and_names() -> void:
+	var player := await spawn(33)
+	var hotbar: HotbarComponent = player.get_node("Hotbar")
+	var equipment: EquipmentController = player.get_node("Equipment")
+	hotbar.select_slot(2)
+	var smoke := equipment.get_current()
+	expect(smoke is GrenadeThrower, "slot 3 holds a smoke")
+	# The slot's item changes: the old held item goes, a new one takes the same slot.
+	hotbar.set_slot(2, "grenade_frag", 1)
+	var replacement := equipment.get_current()
+	expect(not is_instance_valid(smoke) or not smoke.is_inside_tree(), "the old held item leaves when its slot changes")
+	expect(replacement is GrenadeThrower and replacement.item.id == "grenade_frag", "the new item is held instead")
+	expect_eq(replacement.name, "Slot2_grenade_frag", "the replacement is named after its slot and item")
+	# Emptying the slot leaves the hand empty.
+	hotbar.clear_slot(2)
+	expect(equipment.get_current() == null, "an empty slot holds nothing")
+	expect(equipment.get_equippable(2) == null, "the emptied slot's held item is removed")
+	# Items that can't be held select fine but put nothing in hand.
+	hotbar.set_slot(4, "medkit")
+	hotbar.select_slot(4)
+	expect(equipment.get_current() == null, "unknown or non-equippable items put nothing in hand")
+
+
+func test_input_routing() -> void:
+	var player := await spawn(34)
+	var equipment: EquipmentController = player.get_node("Equipment")
+	var weapon := equipment.get_current() as Weapon
+	weapon.last_fire_time_msec = -1
+	var before: int = weapon.loaded_magazine.get_round_count()
+	var input := EquipInput.new()
+	input.primary_pressed = true
+	input.primary_down = true
+	weapon.handle_owner_input(input)
+	expect_eq(weapon.loaded_magazine.get_round_count(), before - 1, "left click fires the held gun")
+	expect(weapon.supports_ads(), "guns aim down sights")
+	expect(equipment.current_supports_ads(), "the equipment reports ADS for a held gun")
+	player.get_node("Hotbar").select_slot(1)
+	expect(not equipment.current_supports_ads(), "grenades don't aim down sights")
+	player.set_ads_active(true)
+	player.get_node("Hotbar").select_slot(0)
+	player.get_node("Hotbar").select_slot(1)
+	expect(not player.ads_active, "switching to a grenade drops out of ADS")

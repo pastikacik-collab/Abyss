@@ -1,19 +1,14 @@
 class_name GrenadeDefinition
 extends Resource
-## Shared tuning for one kind of throwable grenade.
+## Shared tuning for one kind of throwable grenade. Its item (name, stack size, held scene,
+## starting count) is the ItemDefinition in resources/items/ that points at this resource.
 
 enum Kind { FRAG, SMOKE }
 
 ## FRAG blasts and throws shrapnel; SMOKE releases a smoke cloud that lingers.
 @export var kind: Kind = Kind.FRAG
-## Hotbar item id this grenade is thrown from (see ItemCatalog).
-@export var item_id: String = "grenade_frag"
 ## The thrown body. Its root must use grenade.gd.
 @export var scene: PackedScene
-## What the player holds in their hand while this grenade is selected.
-@export var hand_mesh: Mesh
-## Hotbar slot index the starting stack goes into, if free.
-@export_range(0, 9) var starting_slot: int = 1
 
 ## Seconds from the lever coming off to the explosion. Letting it go before throwing "cooks" it.
 @export_range(0.5, 10.0, 0.1) var fuse_time: float = 3.5
@@ -29,8 +24,6 @@ enum Kind { FRAG, SMOKE }
 @export_range(0.1, 10.0, 0.1) var blast_radius: float = 1.0
 @export_range(0, 200) var fragment_count: int = 40
 @export var fragment_bullet: BulletDefinition
-## Grenades each player spawns with.
-@export_range(0, 10) var starting_count: int = 2
 ## Minimum seconds between two throws by one player.
 @export_range(0.0, 5.0, 0.05) var throw_cooldown: float = 0.75
 

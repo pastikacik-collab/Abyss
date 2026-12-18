@@ -36,13 +36,14 @@ const JUMP_VELOCITY := 8.0
 @onready var animation_tree: AnimationTree = $Torso/AnimationTree
 @onready var state: PlayerState = $State
 @onready var interaction_service: InteractionService = get_node("/root/GameRoot/InteractionService")
-@onready var weapon_holder: Node3D = $Torso/Armature/Skeleton3D/left_hand_bone/Weapon
 @onready var footsteps: AudioStreamPlayer3D = $Footsteps
 @onready var hotbar: HotbarComponent = $Hotbar
-@onready var grenade_thrower: GrenadeThrower = $GrenadeThrower
+@onready var equipment: EquipmentController = $Equipment
 
-var held_weapon: Weapon
-var weapon_equipped := true
+## True while a gun is the selected hotbar item.
+var weapon_equipped: bool:
+	get:
+		return get_equipped_weapon() != null
 
 var move_input := Vector2.ZERO
 var sprint_input := false
@@ -52,9 +53,7 @@ var last_input_received_msec := 0
 var input_timer := 0.0
 var state_timer := 0.0
 var jump_queued := false
-var fire_queued := false
 var interact_queued := false
-var reload_queued := false
 var input_disabled := false
 var menu_open := false
 var server_is_on_floor: bool = true
@@ -79,17 +78,8 @@ var lean_blend_value := 0.0
 
 
 func _ready() -> void:
-	for child in weapon_holder.get_children():
-		if child is Weapon:
-			held_weapon = child as Weapon
-			break
-	if held_weapon == null:
-		push_error("Player %d has no Weapon scene under its left-hand weapon holder" % peer_id)
-	else:
-		hotbar.set_slot(0, ItemCatalog.RIFLE_AR15)
-	grenade_thrower.give_starting_grenades()
-	hotbar.selected_slot_changed.connect(_on_hotbar_selected_slot_changed)
-	apply_weapon_equipped_from_hotbar()
+	equipment.equipped_changed.connect(_on_equipped_changed)
+	equipment.initialize()
 	state.peer_id = peer_id
 	state.team_id = team_id
 	var material := StandardMaterial3D.new()
@@ -118,7 +108,7 @@ func _input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
-			set_ads_active(event.pressed and weapon_equipped)
+			set_ads_active(event.pressed and equipment.current_supports_ads())
 		if event.pressed and camera.current:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -147,52 +137,27 @@ func _physics_process(delta: float) -> void:
 			set_lean_target(0.0 if lean_target == 1.0 else 1.0)
 		if Input.is_action_just_pressed("jump"):
 			jump_queued = true
-		var equipped_weapon := get_equipped_weapon()
-		if equipped_weapon != null:
-			if equipped_weapon.is_automatic():
-				if multiplayer.is_server():
-					fire_queued = Input.is_action_pressed("fire")
-				elif Input.is_action_pressed("fire") and equipped_weapon.can_client_fire():
-					fire_queued = true
-			elif Input.is_action_just_pressed("fire"):
-				fire_queued = true
-		else:
-			fire_queued = false
 		sprint_input = Input.is_action_pressed("sprint")
 		if Input.is_action_just_pressed("interact"):
 			interact_queued = true
-		if Input.is_action_just_pressed("reload") and weapon_equipped:
-			reload_queued = true
 		if Input.is_action_just_pressed("switch_perspective"):
 			switch_perspective()
 		read_hotbar_selection()
-		grenade_thrower.handle_local_input()
+		equipment.handle_local_input()
 	elif peer_id == multiplayer.get_unique_id():
 		move_input = Vector2.ZERO
 		set_lean_target(0.0)
 		sprint_input = false
 		jump_queued = false
-		fire_queued = false
 		interact_queued = false
-		reload_queued = false
 	if multiplayer.is_server():
 		if peer_id == multiplayer.get_unique_id():
 			move_input = read_local_movement()
 			rotation.y = get_effective_aim_yaw()
 			set_head_aim_pitch(get_effective_aim_pitch())
-			if fire_queued:
-				var server_weapon := get_equipped_weapon()
-				if server_weapon != null:
-					server_weapon.press_trigger()
-				if server_weapon == null or not server_weapon.is_automatic():
-					fire_queued = false
 			if interact_queued:
 				interaction_service.interact_for_peer(peer_id)
 				interact_queued = false
-			if reload_queued:
-				if get_equipped_weapon() != null:
-					held_weapon.request_reload()
-				reload_queued = false
 		simulate_server_movement(delta)
 		state_timer += delta
 		if state_timer >= STATE_SEND_INTERVAL:
@@ -210,14 +175,6 @@ func _physics_process(delta: float) -> void:
 			)
 	else:
 		if peer_id == multiplayer.get_unique_id():
-			if fire_queued:
-				if get_equipped_weapon() != null:
-					held_weapon.press_trigger()
-				fire_queued = false
-			if reload_queued:
-				if get_equipped_weapon() != null:
-					held_weapon.request_reload()
-				reload_queued = false
 			read_and_send_client_input(delta)
 		global_position = global_position.lerp(target_position, minf(delta * 14.0, 1.0))
 		if peer_id != multiplayer.get_unique_id():
@@ -261,26 +218,15 @@ func request_hotbar_slot(index: int) -> void:
 	hotbar.select_slot(index)
 
 
-func _on_hotbar_selected_slot_changed(_index: int) -> void:
-	apply_weapon_equipped_from_hotbar()
-
-
-func apply_weapon_equipped_from_hotbar() -> void:
-	set_weapon_equipped(hotbar.get_selected_item() == ItemCatalog.RIFLE_AR15)
-
-
-## Shows or holsters the held weapon. Holstering cancels aiming and any queued shot or reload.
-func set_weapon_equipped(equipped: bool) -> void:
-	weapon_equipped = equipped and held_weapon != null
-	weapon_holder.visible = weapon_equipped
-	if not weapon_equipped:
+## Switching to something that can't aim (a grenade, an empty slot) drops out of ADS.
+func _on_equipped_changed(_equippable: Equippable) -> void:
+	if not equipment.current_supports_ads():
 		set_ads_active(false)
-		fire_queued = false
-		reload_queued = false
 
 
+## The gun in hand, or null when the selected slot isn't a gun.
 func get_equipped_weapon() -> Weapon:
-	return held_weapon if weapon_equipped else null
+	return equipment.get_equipped_weapon() if equipment != null else null
 
 
 func read_local_movement() -> Vector2:
@@ -430,7 +376,7 @@ func reset_for_playtest(spawn_position: Vector3) -> void:
 		health.is_incapacitated = false
 		health.health_changed.emit(health.current_health, health.maximum_health)
 		health.reset_body_part_health()
-	grenade_thrower.reset_grenades()
+	equipment.reset_loadout()
 	set_process_input(true)
 	set_physics_process(true)
 	show_respawned.rpc()
@@ -545,7 +491,7 @@ func submit_input(
 	rotation.y = get_effective_aim_yaw()
 	server_aim_pitch = clampf(client_pitch - recoil_pitch_offset, MIN_AIM_PITCH, MAX_AIM_PITCH)
 	set_head_aim_pitch(get_effective_aim_pitch())
-	set_ads_active(ads_pressed and weapon_equipped)
+	set_ads_active(ads_pressed and equipment.current_supports_ads())
 	set_crouch_active(crouch_pressed)
 	if is_finite(client_lean_target):
 		set_lean_target(client_lean_target)

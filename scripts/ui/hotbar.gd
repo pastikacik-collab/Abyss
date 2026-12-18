@@ -66,8 +66,8 @@ func refresh() -> void:
 
 
 static func get_slot_text(item_id: String, count: int) -> String:
-	var display_name := ItemCatalog.get_display_name(item_id)
-	if ItemCatalog.is_stackable(item_id):
+	var display_name := ItemRegistry.get_display_name(item_id)
+	if ItemRegistry.is_stackable(item_id):
 		return "%s x%d" % [display_name, count]
 	return display_name
 
