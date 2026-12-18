@@ -1,6 +1,8 @@
 [gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/weapons/grenade_thrower.gd" id="1_thrower"]
+[ext_resource type="AudioStream" uid="uid://dc07nnw17oswq" path="res://audio/granades/granade_equip.mp3" id="snd_equip"]
+[ext_resource type="AudioStream" uid="uid://dnyt1wj2376pk" path="res://audio/granades/granade_pin.mp3" id="snd_pin"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_frag"]
 albedo_color = Color(0.15, 0.75, 0.2, 1)
@@ -17,3 +19,13 @@ script = ExtResource("1_thrower")
 
 [node name="Body" type="MeshInstance3D" parent="."]
 mesh = SubResource("SphereMesh_frag")
+
+[node name="EquipAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("snd_equip")
+unit_size = 3.0
+max_distance = 25.0
+
+[node name="PinAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("snd_pin")
+unit_size = 3.0
+max_distance = 25.0

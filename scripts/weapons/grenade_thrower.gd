@@ -5,20 +5,23 @@ extends Equippable
 ## its own state and sends requests.
 ##
 ## Flow (while this slot is selected):
-## - Equipping pulls the pin straight away. The lever is still held, so no fuse yet.
-## - Hold right click to wind up. Release right click to throw: the longer the hold, the harder
-##   the throw (up to the definition's full_charge_time).
+## - Equipping just puts the grenade in hand; the pin is still in.
+## - Pressing right click pulls the pin and starts the wind-up. The lever is still held, so no
+##   fuse yet. Release right click to throw: the longer the hold, the harder the throw (up to
+##   the definition's full_charge_time).
 ## - While winding up, left click lets the lever go: the fuse starts in your hand (cooking).
 ##   Otherwise the lever flies off as the grenade leaves your hand and the fuse starts then.
-## - Switching away puts the pin back, unless the lever is already gone: then the live grenade
-##   drops at your feet.
+## - Switching away mid wind-up puts the pin back, unless the lever is already gone: then the
+##   live grenade drops at your feet.
+##
+## Sounds are AudioStreamPlayer3D children of the held scene: EquipAudio and PinAudio.
 
 const HAND_HEIGHT := 1.5
 const THROW_FORWARD_OFFSET := 0.5
 
-## A grenade is in hand with its pin out (this slot is selected and not empty).
+## The pin is out: right click is held (winding up, maybe cooking).
 var pin_pulled: bool = false
-## The kind of grenade in hand.
+## The kind of grenade in hand (this slot is selected and not empty), pin in or out.
 var pulled_definition: GrenadeDefinition
 ## Right click is held: winding up the throw.
 var winding: bool = false
@@ -59,6 +62,8 @@ func get_slot_count() -> int:
 
 func on_equipped() -> void:
 	refresh_held_grenade()
+	if pulled_definition != null:
+		Sounds.play_child(self, &"EquipAudio")
 
 
 ## Switching away: the pin goes back in, unless the lever is already gone (the live grenade
@@ -75,7 +80,7 @@ func on_removed() -> void:
 
 
 func handle_owner_input(input: EquipInput) -> void:
-	if not pin_pulled:
+	if pulled_definition == null:
 		return
 	if not winding:
 		if input.secondary_pressed:
@@ -165,13 +170,14 @@ func is_request_from_owner() -> bool:
 # --- Server authority ------------------------------------------------------------------------
 
 func server_wind_up() -> bool:
-	if not is_inside_tree() or not multiplayer.is_server() or not pin_pulled or winding or pulled_definition == null:
+	if not is_inside_tree() or not multiplayer.is_server() or winding or pulled_definition == null:
 		return false
 	if not is_owner_active() or get_slot_count() <= 0:
 		return false
 	if Time.get_ticks_msec() - last_throw_msec < int(pulled_definition.throw_cooldown * 1000.0):
 		return false
 	set_hold_state(true, false)
+	send_pin_sound()
 	return true
 
 
@@ -233,7 +239,7 @@ func drop_live_grenade() -> void:
 
 
 ## Takes the grenade in hand out of this slot and clears the wind-up and fuse. If more are left,
-## the next one comes up with its pin out.
+## the next one comes up with its pin in.
 func use_held_grenade() -> void:
 	set_hold_state(false, false)
 	if equipment != null:
@@ -242,10 +248,13 @@ func use_held_grenade() -> void:
 	send_hold_state()
 
 
+## Winding up is what pulls the pin, so the pin is out exactly while winding (or cooking).
 func set_hold_state(is_winding: bool, is_lever_released: bool) -> void:
 	if is_winding and not winding:
 		wind_start_msec = Time.get_ticks_msec()
+		Sounds.play_child(self, &"PinAudio")
 	winding = is_winding
+	pin_pulled = is_winding
 	lever_released = is_lever_released
 	if not lever_released:
 		fuse_remaining = 0.0
@@ -268,15 +277,30 @@ func send_hold_state() -> void:
 		sync_hold_state.rpc_id(owner_peer, winding, lever_released)
 
 
+## Server: everyone but the owner (who already heard it on their own wind-up) hears the pin.
+func send_pin_sound() -> void:
+	if not multiplayer.has_multiplayer_peer():
+		return
+	var owner_peer := int(get_wielder().get("peer_id"))
+	for peer in multiplayer.get_peers():
+		if peer != owner_peer:
+			play_pin_sound.rpc_id(peer)
+
+
+@rpc("authority", "call_remote", "reliable")
+func play_pin_sound() -> void:
+	Sounds.play_child(self, &"PinAudio")
+
+
 @rpc("authority", "call_remote", "reliable")
 func sync_hold_state(server_winding: bool, server_lever_released: bool) -> void:
 	set_hold_state(server_winding, server_lever_released)
 
 
-## The pin is out while this slot is selected and has a grenade left.
+## A grenade is in hand while this slot is selected and has one left. Its pin stays in until
+## right click pulls it.
 func refresh_held_grenade() -> void:
 	var has_grenade := is_active and get_slot_count() > 0 and get_definition() != null
-	pin_pulled = has_grenade
 	pulled_definition = get_definition() if has_grenade else null
 	if not has_grenade:
 		set_hold_state(false, false)

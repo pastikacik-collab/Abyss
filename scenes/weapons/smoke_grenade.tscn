@@ -1,6 +1,8 @@
 [gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/weapons/grenade.gd" id="1_grenade"]
+[ext_resource type="AudioStream" uid="uid://ct083ia3id48q" path="res://audio/granades/granade_impact.mp3" id="snd_impact"]
+[ext_resource type="AudioStream" uid="uid://ctbc2y04x8pl2" path="res://audio/granades/granade_smoke_sound.mp3" id="snd_smoke"]
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_smoke"]
 friction = 0.9
@@ -33,3 +35,13 @@ shape = SubResource("CylinderShape3D_smoke")
 
 [node name="Body" type="MeshInstance3D" parent="."]
 mesh = SubResource("CylinderMesh_smoke")
+
+[node name="ImpactAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("snd_impact")
+unit_size = 5.0
+max_distance = 40.0
+
+[node name="SmokeAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("snd_smoke")
+unit_size = 6.0
+max_distance = 60.0
