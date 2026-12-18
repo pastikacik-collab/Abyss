@@ -15,6 +15,7 @@ const STARTUP_JOIN_RETRY_DELAY := 1.0
 @onready var player_stats_label: Label = $HUD/PlayerStats
 @onready var scoreboard: CanvasLayer = $Scoreboard
 @onready var hotbar_ui: CanvasLayer = $Hotbar
+@onready var throw_charge_ui: CanvasLayer = $ThrowChargeBar
 
 var pause_menu_open := false
 var displayed_health_component: HealthComponent
@@ -115,6 +116,8 @@ func update_hotbar_display() -> void:
 	var local_player := players.get_player(multiplayer.get_unique_id())
 	var hotbar := local_player.get_node_or_null("Hotbar") as HotbarComponent if local_player != null else null
 	hotbar_ui.call("bind_hotbar", hotbar)
+	var thrower := local_player.get_node_or_null("GrenadeThrower") if local_player != null else null
+	throw_charge_ui.call("bind_thrower", thrower)
 
 
 func _input(event: InputEvent) -> void:

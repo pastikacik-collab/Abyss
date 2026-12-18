@@ -37,6 +37,7 @@ func run_tests() -> Variant:
 	await test_smoke_grenade_lingers()
 	await test_smoke_cooked_in_hand_drops()
 	test_switching_away_while_cooking_drops_it()
+	await test_throw_charge_bar()
 	fixture.dispose()
 	return true
 
@@ -382,6 +383,39 @@ func test_switching_away_while_cooking_drops_it() -> void:
 	expect_eq(live_grenades(), 1, "switching away with the lever held drops nothing")
 	expect_eq(hotbar.call("get_slot_count", GRENADE_SLOT), 1, "and keeps the grenade")
 	expect(not bool(thrower.get("winding")), "the wind-up is cancelled")
+	clear_grenades()
+
+
+func test_throw_charge_bar() -> void:
+	expect_eq(ThrowChargeBar.get_label_text(0.5, false), "THROW 50%", "the bar label shows the charge")
+	expect_eq(ThrowChargeBar.get_label_text(1.0, true), "THROW 100%  |  COOKING", "the label warns when cooking")
+	var bar: ThrowChargeBar = load("res://scenes/ui/throw_charge_bar.tscn").instantiate()
+	root.add_child(bar)
+	await process_frame
+	expect(not bar.visible, "with no thrower bound the bar is hidden")
+	var player := fresh_player(16, Vector3(-80.0, 0.0, 0.0))
+	var thrower: GrenadeThrower = thrower_of(player)
+	bar.bind_thrower(thrower)
+	player.get_node("Hotbar").call("select_slot", GRENADE_SLOT)
+	await process_frame
+	expect(not bar.visible, "the bar stays hidden until right click is held")
+	thrower.last_throw_msec = -100000
+	thrower.server_wind_up()
+	thrower.wind_start_msec = Time.get_ticks_msec() - 500
+	await process_frame
+	expect(bar.visible, "winding up shows the bar")
+	expect_near(bar.bar.value, 0.5, 0.05, "the bar fills with the hold time")
+	expect(bar.fill_style.bg_color.is_equal_approx(bar.charging_color), "a partial charge uses the charging colour")
+	thrower.wind_start_msec = Time.get_ticks_msec() - 2000
+	await process_frame
+	expect(bar.fill_style.bg_color.is_equal_approx(bar.full_color), "a full charge turns the bar green")
+	thrower.server_release_lever()
+	await process_frame
+	expect(bar.fill_style.bg_color.is_equal_approx(bar.cooking_color), "letting the lever go turns the bar red")
+	thrower.server_throw(0.0, 0.3)
+	await process_frame
+	expect(not bar.visible, "the bar hides after the throw")
+	bar.queue_free()
 	clear_grenades()
 
 

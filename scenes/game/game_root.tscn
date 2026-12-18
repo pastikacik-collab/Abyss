@@ -56,6 +56,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/scoreboard.tscn" id="42_scoreboard"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hotbar.tscn" id="43_hotbar"]
 [ext_resource type="VoxelGIData" uid="uid://c1vefxdismfqh" path="res://scenes/game/game_root.VoxelGI_data.res" id="50_5inbw"]
+[ext_resource type="PackedScene" path="res://scenes/ui/throw_charge_bar.tscn" id="99_throwcharge"]
 
 [sub_resource type="StandardMaterial3D" id="Material_exit"]
 albedo_color = Color(0.1, 0.8, 0.6, 1)
@@ -1145,6 +1146,8 @@ text = "K 0   D 0"
 [node name="Scoreboard" parent="." unique_id=1434927272 instance=ExtResource("42_scoreboard")]
 
 [node name="Hotbar" parent="." unique_id=1872094415 instance=ExtResource("43_hotbar")]
+
+[node name="ThrowChargeBar" parent="." instance=ExtResource("99_throwcharge")]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1475552958]
 environment = SubResource("Environment_ifeun")
