@@ -18,7 +18,8 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if not stopped and is_instance_valid(follow_target):
+	# The grenade leaves the tree a frame before it is freed when the server despawns it.
+	if not stopped and is_instance_valid(follow_target) and follow_target.is_inside_tree():
 		global_position = follow_target.global_position
 
 

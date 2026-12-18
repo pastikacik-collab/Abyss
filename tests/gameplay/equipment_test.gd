@@ -140,3 +140,17 @@ func test_input_routing() -> void:
 	player.get_node("Hotbar").select_slot(0)
 	player.get_node("Hotbar").select_slot(1)
 	expect(not player.ads_active, "switching to a grenade drops out of ADS")
+
+	# The shot sound plays at the volume set in the rifle scene, with only a little variation.
+	var rifle_scene: Node = (load("res://scenes/weapons/rifle_ar15.tscn") as PackedScene).instantiate()
+	var scene_shot := rifle_scene.get_node("ShotAudio") as AudioStreamPlayer3D
+	expect_near(weapon.shot_base_volume_db, scene_shot.volume_db, 0.001, "the shot keeps the scene's volume as its base")
+	expect_near(weapon.shot_base_pitch_scale, scene_shot.pitch_scale, 0.001, "the shot keeps the scene's pitch as its base")
+	rifle_scene.free()
+	var random := RandomNumberGenerator.new()
+	random.seed = 7
+	for _shot in range(50):
+		var variation := Weapon.get_shot_audio_variation(random)
+		if absf(variation.y) > 1.2 or variation.x < 0.96 or variation.x > 1.04:
+			expect(false, "per-shot variation stays within ±1.2 dB and ±4% pitch")
+			break

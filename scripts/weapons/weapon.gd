@@ -22,6 +22,9 @@ var client_reserve_magazines: Array[int] = []
 var last_client_fire_time_msec := -1
 var next_client_shot_id := 1
 var shot_audio_random := RandomNumberGenerator.new()
+## ShotAudio's volume and pitch as set in the weapon scene. Each shot varies slightly around them.
+var shot_base_volume_db: float = 0.0
+var shot_base_pitch_scale: float = 1.0
 
 @onready var muzzle: Node3D = get_node_or_null(muzzle_path) as Node3D
 @onready var ejection_port: Node3D = get_node_or_null("ejection_port") as Node3D
@@ -34,6 +37,9 @@ func _ready() -> void:
 	if definition == null and item != null:
 		definition = item.data as WeaponDefinition
 	shot_audio_random.randomize()
+	if shot_audio != null:
+		shot_base_volume_db = shot_audio.volume_db
+		shot_base_pitch_scale = shot_audio.pitch_scale
 	if multiplayer.is_server():
 		initialize_starter_loadout()
 	else:
@@ -370,9 +376,16 @@ func play_reload_sound_for_peers(owner_peer_id: int) -> void:
 func play_local_shot_sound() -> void:
 	spawn_brass_casing()
 	if is_instance_valid(shot_audio) and DisplayServer.get_name() != "headless" and shot_audio.stream != null:
-		shot_audio.pitch_scale = shot_audio_random.randf_range(0.96, 1.04)
-		shot_audio.volume_db = shot_audio_random.randf_range(-1.2, 1.2)
+		var variation := get_shot_audio_variation(shot_audio_random)
+		shot_audio.pitch_scale = shot_base_pitch_scale * variation.x
+		shot_audio.volume_db = shot_base_volume_db + variation.y
 		shot_audio.play()
+
+
+## Per-shot variety so repeated shots don't sound identical: x is a pitch multiplier, y a volume
+## offset in dB. Applied around the scene's own settings, never instead of them.
+static func get_shot_audio_variation(random: RandomNumberGenerator) -> Vector2:
+	return Vector2(random.randf_range(0.96, 1.04), random.randf_range(-1.2, 1.2))
 
 
 func spawn_brass_casing() -> void:

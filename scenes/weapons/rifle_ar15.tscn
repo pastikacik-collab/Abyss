@@ -1,23 +1,23 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene format=3 uid="uid://bcxck5qtesbbb"]
 
-[ext_resource type="Script" path="res://scripts/weapons/weapon.gd" id="1_weapon"]
-[ext_resource type="Resource" path="res://resources/weapons/test_weapon.tres" id="2_definition"]
-[ext_resource type="PackedScene" path="res://resources/weapons/rifle_AR15.res" id="3_model"]
-[ext_resource type="AudioStream" path="res://audio/rifles/m4a1_shot.mp3" id="4_shot"]
-[ext_resource type="AudioStream" path="res://audio/rifles/m4a1_reload.mp3" id="5_reload"]
+[ext_resource type="Script" uid="uid://cyh40c6tcgtkd" path="res://scripts/weapons/weapon.gd" id="1_weapon"]
+[ext_resource type="Resource" uid="uid://dqgowb513obbt" path="res://resources/weapons/test_weapon.tres" id="2_definition"]
+[ext_resource type="PackedScene" uid="uid://c8edupetyryj7" path="res://resources/weapons/rifle_AR15.res" id="3_model"]
+[ext_resource type="AudioStream" uid="uid://bqex8c8hbbrn6" path="res://audio/rifles/m4a1_shot.mp3" id="4_shot"]
+[ext_resource type="AudioStream" uid="uid://b523xor7mul67" path="res://audio/rifles/m4a1_reload.mp3" id="5_reload"]
 
-[node name="rifle_AR15" instance=ExtResource("3_model")]
+[node name="rifle_AR15" unique_id=377100546 instance=ExtResource("3_model")]
 script = ExtResource("1_weapon")
 definition = ExtResource("2_definition")
-muzzle_path = NodePath("muzzle")
 
-[node name="ShotAudio" type="AudioStreamPlayer3D" parent="."]
+[node name="ShotAudio" type="AudioStreamPlayer3D" parent="." unique_id=892852406]
 stream = ExtResource("4_shot")
+volume_db = -29.714
 unit_size = 8.0
 max_distance = 55.0
 max_polyphony = 8
 
-[node name="ReloadAudio" type="AudioStreamPlayer3D" parent="."]
+[node name="ReloadAudio" type="AudioStreamPlayer3D" parent="." unique_id=2102501918]
 stream = ExtResource("5_reload")
 unit_size = 6.0
 max_distance = 30.0
