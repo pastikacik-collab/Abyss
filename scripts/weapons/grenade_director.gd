@@ -29,7 +29,8 @@ func spawn_grenade(
 	velocity: Vector3,
 	fuse_remaining: float,
 	definition: GrenadeDefinition,
-	ignored_body: PhysicsBody3D = null
+	ignored_body: PhysicsBody3D = null,
+	armed: bool = true
 ) -> Grenade:
 	if not multiplayer.is_server() or definition == null or get_live_grenade_count() >= MAX_GRENADES:
 		return null
@@ -43,7 +44,8 @@ func spawn_grenade(
 		"position": origin,
 		"velocity": velocity,
 		"fuse_remaining": fuse_remaining,
-		"definition_path": definition.resource_path
+		"definition_path": definition.resource_path,
+		"armed": armed
 	}) as Grenade
 	if grenade == null:
 		return null
@@ -67,4 +69,5 @@ func create_grenade(data: Variant) -> Node:
 	grenade.linear_velocity = data.velocity
 	grenade.fuse_remaining = float(data.fuse_remaining)
 	grenade.definition = definition
+	grenade.armed = bool(data.get("armed", true))
 	return grenade

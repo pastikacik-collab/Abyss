@@ -6,11 +6,16 @@ extends RigidBody3D
 
 const STATE_SEND_INTERVAL := 1.0 / 20.0
 const CLIENT_FOLLOW_SPEED := 18.0
+## Seconds a dud (thrown with the pin in) lies around before it is cleaned up.
+const DUD_LIFETIME := 30.0
 
 var grenade_id: int = 0
 var owner_peer_id: int = 0
 var fuse_remaining: float = 3.5
 var definition: GrenadeDefinition
+## False for a dud thrown with the pin still in: it never goes off.
+var armed: bool = true
+var dud_remaining: float = DUD_LIFETIME
 ## The fuse has run out (frag: blew up; smoke: is smoking).
 var exploded: bool = false
 var smoke_remaining: float = 0.0
@@ -31,7 +36,12 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if multiplayer.is_server():
-		if exploded:
+		if not armed:
+			dud_remaining -= delta
+			if dud_remaining <= 0.0:
+				queue_free()
+				return
+		elif exploded:
 			smoke_remaining -= delta
 			if smoke_remaining <= 0.0:
 				queue_free()
@@ -58,7 +68,7 @@ func is_smoke() -> bool:
 ## Server: the fuse ran out. A frag blows up once and the spawner removes it on every peer;
 ## a smoke grenade starts smoking and is removed when the smoke runs out.
 func explode() -> void:
-	if exploded or not multiplayer.is_server():
+	if exploded or not armed or not multiplayer.is_server():
 		return
 	exploded = true
 	if is_smoke():

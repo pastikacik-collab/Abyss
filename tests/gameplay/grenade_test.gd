@@ -35,6 +35,7 @@ func run_tests() -> Variant:
 	test_smoke_throw()
 	await test_smoke_grenade_lingers()
 	await test_smoke_cooked_in_hand_drops()
+	await test_pinned_throw_is_a_dud()
 	fixture.dispose()
 	return true
 
@@ -127,7 +128,7 @@ func test_pin_throw_and_cancel() -> void:
 	expect(thrower.call("server_throw", 0.0, 0.3), "throwing with the pin out should work")
 	expect_eq(live_grenades(), 1, "a throw spawns one live grenade")
 	expect_eq(hotbar.call("get_slot_count", GRENADE_SLOT), 1, "a throw uses one grenade")
-	expect(not thrower.call("server_throw", 0.0, 0.3), "you can't throw without pulling the pin again")
+	expect(not thrower.call("server_throw", 0.0, 0.3), "the throw cooldown blocks an instant second throw")
 	expect(not thrower.call("server_pull_pin"), "the throw cooldown blocks an instant second pull")
 
 	# Requests that don't come from the owner are ignored (a direct call has sender 0).
@@ -304,6 +305,47 @@ func test_smoke_cooked_in_hand_drops() -> void:
 	expect(not bool(thrower.get("pin_pulled")), "the smoke fuse ending clears the pin")
 	expect_eq(int(player.get_node("State").get("status")), ALIVE, "cooking a smoke too long doesn't hurt you")
 	expect_eq(live_grenades(), 1, "an over-cooked smoke drops and starts smoking")
+	clear_grenades()
+
+
+func test_pinned_throw_is_a_dud() -> void:
+	clear_grenades()
+	var player := fresh_player(14, Vector3(80.0, 0.0, 0.0))
+	var hotbar: Node = player.get_node("Hotbar")
+	var thrower := thrower_of(player)
+	hotbar.call("select_slot", GRENADE_SLOT)
+	thrower.set("last_throw_msec", -100000)
+	expect(thrower.call("server_throw", 0.0, -0.6), "a grenade can be thrown with the pin still in")
+	expect_eq(hotbar.call("get_slot_count", GRENADE_SLOT), 1, "a pinned throw still uses up the grenade")
+	var thrown: Array = fixture.grenades.get_children().filter(func(n: Node) -> bool: return n is Grenade)
+	expect_eq(thrown.size(), 1, "the dud lands in the world")
+	if thrown.size() != 1:
+		return
+	var dud: Grenade = thrown[0]
+	expect(not dud.armed, "a grenade thrown with the pin in is not armed")
+	dud.fuse_remaining = 0.05
+	for _frame in range(15):
+		await physics_frame
+	expect(is_instance_valid(dud) and not dud.exploded, "a dud never goes off, even past its fuse")
+	expect_eq(int(player.get_node("State").get("status")), ALIVE, "a dud at your feet doesn't hurt you")
+	dud.explode()
+	expect(not dud.exploded, "a dud can't be made to explode")
+	dud.dud_remaining = 0.05
+	for _frame in range(10):
+		await physics_frame
+	expect_eq(live_grenades(), 0, "duds are cleaned up after a while")
+
+	# Same for smoke: thrown with the pin in, it never pops.
+	hotbar.call("select_slot", SMOKE_SLOT)
+	thrower.set("last_throw_msec", -100000)
+	expect(thrower.call("server_throw", 0.0, -0.6), "a smoke can be thrown with the pin in")
+	var smokes: Array = fixture.grenades.get_children().filter(func(n: Node) -> bool: return n is Grenade)
+	if smokes.size() == 1:
+		var smoke_dud: Grenade = smokes[0]
+		smoke_dud.fuse_remaining = 0.05
+		for _frame in range(10):
+			await physics_frame
+		expect(is_instance_valid(smoke_dud) and not smoke_dud.exploded, "a pinned smoke never pops")
 	clear_grenades()
 
 

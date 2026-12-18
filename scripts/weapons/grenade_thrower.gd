@@ -3,8 +3,9 @@ extends Node
 ## Pin, cook and throw for the player's grenade slots (frag and smoke). The server owns the fuse and the count;
 ## the owning client predicts the pin state and sends requests.
 ##
-## Controls (grenade slot selected): hold left click = pull pin (fuse starts),
-## release = throw, right click while held = put the pin back.
+## Controls (grenade slot selected): right click = pull the pin (the fuse starts; holding on to
+## it cooks it) or, with the pin out, put it back. Left click = throw. A grenade thrown with the
+## pin still in is a dud: it never goes off, and the grenade is wasted.
 
 const HAND_HEIGHT := 1.5
 const THROW_FORWARD_OFFSET := 0.5
@@ -54,13 +55,13 @@ func handle_local_input() -> void:
 	right_button_was_down = right_down
 	if not is_grenade_selected():
 		return
-	if not pin_pulled:
-		if Input.is_action_just_pressed("fire"):
-			pull_pin()
-	elif right_pressed:
-		cancel_throw()
-	elif not Input.is_action_pressed("fire"):
+	if Input.is_action_just_pressed("fire"):
 		throw_grenade()
+	elif right_pressed:
+		if pin_pulled:
+			cancel_throw()
+		else:
+			pull_pin()
 
 
 func is_grenade_selected() -> bool:
@@ -164,10 +165,20 @@ func server_pull_pin() -> bool:
 	return true
 
 
+## Server: throws the grenade in hand. With the pin out it is live; with the pin in it is a dud
+## that never goes off, and the grenade is used up all the same.
 func server_throw(client_yaw: float, client_pitch: float) -> bool:
-	if not multiplayer.is_server() or not pin_pulled or pulled_definition == null:
+	if not multiplayer.is_server():
 		return false
-	var thrown := pulled_definition
+	var armed := pin_pulled
+	var thrown := pulled_definition if armed else get_selected_definition()
+	if thrown == null:
+		return false
+	if not armed:
+		if not is_owner_active() or hotbar.get_selected_count() <= 0:
+			return false
+		if Time.get_ticks_msec() - last_throw_msec < int(thrown.throw_cooldown * 1000.0):
+			return false
 	if is_finite(client_yaw) and is_finite(client_pitch):
 		player.call("apply_requested_aim", client_yaw, client_pitch)
 	var direction := get_throw_direction(
@@ -176,9 +187,15 @@ func server_throw(client_yaw: float, client_pitch: float) -> bool:
 	var origin := get_hand_position() + direction * THROW_FORWARD_OFFSET
 	var velocity := direction * thrown.throw_speed + Vector3.UP * thrown.throw_lift
 	var thrown_fuse := fuse_remaining
-	finish_pull(true)
+	if armed:
+		finish_pull(true)
+	else:
+		var slot := hotbar.selected_slot
+		hotbar.consume_from_slot(slot)
+		broadcast_slot(slot)
+		update_hand_visual()
 	last_throw_msec = Time.get_ticks_msec()
-	spawn_live_grenade(origin, velocity, thrown_fuse, thrown)
+	spawn_live_grenade(origin, velocity, thrown_fuse, thrown, armed)
 	return true
 
 
@@ -227,10 +244,14 @@ func finish_pull(used: bool) -> void:
 		sync_pin_state.rpc_id(owner_peer, false)
 
 
-func spawn_live_grenade(origin: Vector3, velocity: Vector3, fuse: float, grenade_definition: GrenadeDefinition) -> void:
+func spawn_live_grenade(
+	origin: Vector3, velocity: Vector3, fuse: float, grenade_definition: GrenadeDefinition, armed: bool = true
+) -> void:
 	var director := get_node_or_null("/root/GameRoot/World/Grenades")
 	if director != null and grenade_definition != null:
-		director.call("spawn_grenade", int(player.get("peer_id")), origin, velocity, fuse, grenade_definition, player)
+		director.call(
+			"spawn_grenade", int(player.get("peer_id")), origin, velocity, fuse, grenade_definition, player, armed
+		)
 
 
 ## Server: refill grenades (respawn).
