@@ -5,7 +5,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
 concurrency:
   group: godot-tests-${{ github.ref }}
@@ -13,8 +12,20 @@ concurrency:
 
 jobs:
   gameplay-tests:
+    name: Tests / ${{ matrix.theme }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        theme:
+          - weapons
+          - movement
+          - inventory
+          - player-state
+          - match-flow
+          - combat
+          - systems
 
     steps:
       - name: Check out source
@@ -31,45 +42,12 @@ jobs:
         run: godot --headless --path . --editor --quit
 
       - name: Run gameplay tests with code coverage
-        run: python3 tools/coverage.py --godot godot --out-dir coverage --summary-file "$GITHUB_STEP_SUMMARY"
+        run: python3 tools/coverage.py --godot godot --group "${{ matrix.theme }}" --out-dir "coverage/${{ matrix.theme }}" --summary-file "$GITHUB_STEP_SUMMARY"
 
       - name: Upload coverage report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: gdscript-coverage
+          name: gdscript-coverage-${{ matrix.theme }}
           path: coverage/
           if-no-files-found: ignore
-
-      - name: Comment coverage on pull request
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require('fs');
-            if (!fs.existsSync('coverage/summary.md')) return;
-            const marker = '<!-- abyss-coverage-report -->';
-            const body = `${marker}\n${fs.readFileSync('coverage/summary.md', 'utf8')}`;
-            const { owner, repo } = context.repo;
-            const issue_number = context.issue.number;
-            const { data: comments } = await github.rest.issues.listComments({
-              owner,
-              repo,
-              issue_number,
-            });
-            const existing = comments.find((c) => c.body && c.body.includes(marker));
-            if (existing) {
-              await github.rest.issues.updateComment({
-                owner,
-                repo,
-                comment_id: existing.id,
-                body,
-              });
-            } else {
-              await github.rest.issues.createComment({
-                owner,
-                repo,
-                issue_number,
-                body,
-              });
-            }

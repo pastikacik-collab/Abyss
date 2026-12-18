@@ -3,7 +3,7 @@
 
 Stages an isolated temporary copy of the project (symlinking/junctioning heavy
 assets and .godot/imported), instruments executable lines in scripts/**/*.gd,
-runs all tests/gameplay/*_test.gd via Godot, and writes:
+runs all or one themed group of tests/gameplay/*_test.gd via Godot, and writes:
   - <out-dir>/lcov.info
   - <out-dir>/coverage.json
   - <out-dir>/summary.md
@@ -40,6 +40,16 @@ static func flush(output_path: String) -> void:
 \t\tfile.store_string(JSON.stringify(hits))
 \t\tfile.close()
 """
+
+TEST_GROUPS: dict[str, tuple[str, ...]] = {
+    "weapons": ("weapon_ammo_test.gd", "projectile_physics_test.gd", "grenade_test.gd"),
+    "movement": ("player_jump_test.gd",),
+    "inventory": ("inventory_component_test.gd", "hotbar_test.gd", "loot_service_test.gd", "equipment_test.gd"),
+    "player-state": ("health_and_state_test.gd", "elimination_respawn_test.gd", "player_registry_test.gd"),
+    "match-flow": ("match_director_test.gd", "extraction_service_test.gd", "zone_controller_test.gd"),
+    "combat": ("combat_service_test.gd", "bots_test.gd"),
+    "systems": ("network_and_ui_test.gd", "particle_effects_test.gd"),
+}
 
 SKIP_START_PREFIXES = (
     "elif ",
@@ -393,7 +403,15 @@ def run_suite(args: argparse.Namespace) -> int:
     if not out_dir.is_absolute():
         out_dir = project_root / out_dir
 
-    test_files = sorted((project_root / "tests" / "gameplay").glob("*_test.gd"))
+    if args.group:
+        selected_tests = TEST_GROUPS[args.group]
+        test_files = sorted(
+            (project_root / "tests" / "gameplay" / test_name)
+            for test_name in selected_tests
+            if (project_root / "tests" / "gameplay" / test_name).is_file()
+        )
+    else:
+        test_files = sorted((project_root / "tests" / "gameplay").glob("*_test.gd"))
     if not test_files:
         print("No test files found under tests/gameplay/*_test.gd", file=sys.stderr)
         return 1
@@ -482,6 +500,7 @@ def main() -> int:
     parser.add_argument("--out-dir", default="coverage")
     parser.add_argument("--summary-file", default="")
     parser.add_argument("--min-coverage", type=float, default=0.0)
+    parser.add_argument("--group", choices=sorted(TEST_GROUPS), help="Run only the selected themed test group.")
     parser.add_argument("--keep-temp", action="store_true")
     return run_suite(parser.parse_args())
 
