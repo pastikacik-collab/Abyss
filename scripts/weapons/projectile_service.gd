@@ -10,6 +10,9 @@ const MAX_ACTIVE_PROJECTILES := 512
 const WHIZZ_DISTANCE := 2.0
 const MIN_RICOCHET_INCIDENCE := 0.9
 const SURFACE_OFFSET := 0.015
+## A projectile this close to its maximum range counts as spent. Without it, clamping the last
+## steps to the remaining range shrinks them below float precision and the projectile hangs there.
+const RANGE_EPSILON := 0.001
 const HIT_MARKER_RADIUS := 0.05
 const HIT_MARKER_LIFETIME := 3.0
 const BULLET_WHIZZ_STREAMS: Array[AudioStream] = [
@@ -220,12 +223,11 @@ func simulate_projectiles(delta: float) -> void:
 		query.exclude = excluded_rids
 		var hit := get_world_3d().direct_space_state.intersect_ray(query)
 		if hit.is_empty():
-			var step_distance := start_position.distance_to(end_position)
 			projectile.position = end_position
 			projectile.velocity = velocity
-			projectile.distance_travelled = float(projectile.distance_travelled) + step_distance
+			projectile.distance_travelled = float(projectile.distance_travelled) + displacement.length()
 			active_projectiles[projectile_id] = projectile
-			if float(projectile.distance_travelled) >= float(projectile.maximum_range):
+			if is_range_spent(float(projectile.distance_travelled), float(projectile.maximum_range)):
 				projectile_expired.rpc(projectile_id)
 				remove_projectile(projectile_id)
 			continue
@@ -251,7 +253,7 @@ func simulate_projectiles(delta: float) -> void:
 			projectile_impact.emit(projectile_id, impact_position)
 			remove_projectile(projectile_id)
 			continue
-		if float(projectile.distance_travelled) >= float(projectile.maximum_range):
+		if is_range_spent(float(projectile.distance_travelled), float(projectile.maximum_range)):
 			projectile_expired.rpc(projectile_id)
 			remove_projectile(projectile_id)
 			continue
@@ -305,14 +307,14 @@ func update_projectile_visuals(delta: float) -> void:
 		var visual_position := previous_position + displacement
 		visual_state.position = visual_position
 		visual_state.velocity = velocity
-		visual_state.distance_travelled = float(visual_state.distance_travelled) + previous_position.distance_to(visual_position)
+		visual_state.distance_travelled = float(visual_state.distance_travelled) + displacement.length()
 		projectile_visuals[projectile_id] = visual_state
 		var visual: Node3D = visual_state.visual
 		visual.global_position = visual_position
 		if velocity.length_squared() > 0.0001:
 			visual.look_at(visual_position + velocity.normalized(), Vector3.UP)
 		check_for_bullet_whizz(projectile_id, visual_state, previous_position, visual_position)
-		if float(visual_state.distance_travelled) >= float(visual_state.maximum_range):
+		if is_range_spent(float(visual_state.distance_travelled), float(visual_state.maximum_range)):
 			remove_projectile_visual(projectile_id)
 
 
@@ -480,6 +482,10 @@ func remove_projectile_visual(projectile_id: int) -> void:
 	if is_instance_valid(visual):
 		visual.queue_free()
 	projectile_visuals.erase(projectile_id)
+
+
+static func is_range_spent(distance_travelled: float, maximum_range: float) -> bool:
+	return distance_travelled >= maximum_range - RANGE_EPSILON
 
 
 static func apply_gravity(velocity: Vector3, gravity_scale: float, delta: float) -> Vector3:

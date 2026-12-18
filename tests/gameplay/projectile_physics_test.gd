@@ -159,5 +159,37 @@ func run_tests() -> Variant:
 	expect(not ps.predicted_visuals_by_shot.has(91), "client reject_client_shot removes predicted visual")
 	use_server_peer()
 
+	await test_fragments_expire_at_range(ps)
+
 	fixture.dispose()
 	return true
+
+
+## Grenade fragments (short range) used to hang in mid-air for good: the last steps were clamped
+## to the remaining range, shrank below float precision and never added up to the full range.
+func test_fragments_expire_at_range(ps: Node3D) -> void:
+	var service_script: GDScript = load("res://scripts/weapons/projectile_service.gd")
+	expect(service_script.is_range_spent(14.9995, 15.0), "a hair short of the range counts as spent")
+	expect(not service_script.is_range_spent(14.9, 15.0), "10 cm short of the range is still flying")
+	var shrapnel: Resource = load("res://resources/weapons/shrapnel.tres")
+	var origin := Vector3(-12.3, 40.0, 2.7)
+	var ids: Array[int] = ps.spawn_fragment_burst(1, shrapnel, origin, 30, 1234)
+	expect_eq(ids.size(), 30, "the burst spawns every fragment")
+	for _frame in range(120):
+		ps.simulate_projectiles(1.0 / 60.0)
+	var left := 0
+	for id in ids:
+		if ps.active_projectiles.has(id):
+			left += 1
+	expect_eq(left, 0, "every fragment expires at its range instead of hanging in the air")
+
+	# The client-side visuals follow the same rule.
+	ps.create_fragment_burst_visuals(5000, 30, 1, origin, 1234, shrapnel.muzzle_velocity,
+		shrapnel.gravity_scale, shrapnel.maximum_range)
+	for _frame in range(120):
+		ps.update_projectile_visuals(1.0 / 60.0)
+	var visuals_left := 0
+	for index in range(30):
+		if ps.projectile_visuals.has(5000 + index):
+			visuals_left += 1
+	expect_eq(visuals_left, 0, "fragment visuals disappear at their range instead of freezing")
