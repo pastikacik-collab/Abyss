@@ -114,10 +114,12 @@ func _process(_delta: float) -> void:
 
 func update_hotbar_display() -> void:
 	var local_player := players.get_player(multiplayer.get_unique_id())
-	var hotbar := local_player.get_node_or_null("Hotbar") as HotbarComponent if local_player != null else null
-	hotbar_ui.call("bind_hotbar", hotbar)
+	var inventory := local_player.get_node_or_null("Inventory") as ItemContainer if local_player != null else null
+	hotbar_ui.call("bind_hotbar", inventory)
 	var equipment := local_player.get_node_or_null("Equipment") as EquipmentController if local_player != null else null
-	var thrower := equipment.get_current() as GrenadeThrower if equipment != null else null
+	var held := equipment.get_current() if equipment != null else null
+	hotbar_ui.call("set_ammo_text", HotbarUI.get_ammo_text(held as Firearm))
+	var thrower := held as GrenadeThrower
 	throw_charge_ui.call("bind_thrower", thrower)
 
 

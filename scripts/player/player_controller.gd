@@ -37,7 +37,8 @@ const JUMP_VELOCITY := 8.0
 @onready var state: PlayerState = $State
 @onready var interaction_service: InteractionService = get_node("/root/GameRoot/InteractionService")
 @onready var footsteps: AudioStreamPlayer3D = $Footsteps
-@onready var hotbar: HotbarComponent = $Hotbar
+## The whole inventory; its first slots are the hotbar.
+@onready var hotbar: ItemContainer = $Inventory
 @onready var equipment: EquipmentController = $Equipment
 
 ## True while a gun is the selected hotbar item.
@@ -196,7 +197,7 @@ func update_footsteps() -> void:
 
 
 func read_hotbar_selection() -> void:
-	for index in range(hotbar.slot_count):
+	for index in range(hotbar.hotbar_size):
 		var action := "hotbar_%d" % (index + 1)
 		if InputMap.has_action(action) and Input.is_action_just_pressed(action):
 			select_hotbar_slot(index)
@@ -225,7 +226,7 @@ func _on_equipped_changed(_equippable: Equippable) -> void:
 
 
 ## The gun in hand, or null when the selected slot isn't a gun.
-func get_equipped_weapon() -> Weapon:
+func get_equipped_weapon() -> Firearm:
 	return equipment.get_equipped_weapon() if equipment != null else null
 
 
@@ -332,7 +333,15 @@ func update_ads_blend(delta: float) -> void:
 	var target_blend := 1.0 if ads_active else 0.0
 	ads_blend_value = move_toward(ads_blend_value, target_blend, ADS_BLEND_SPEED * delta)
 	animation_tree.set("parameters/ads_blend/blend_amount", ads_blend_value)
-	camera.fov = lerpf(default_camera_fov, ads_fov, ads_blend_value)
+	camera.fov = lerpf(default_camera_fov, get_ads_fov(), ads_blend_value)
+
+
+## The held gun's sight FOV, else the player's default.
+func get_ads_fov() -> float:
+	var firearm := get_equipped_weapon()
+	if firearm != null and firearm.definition != null and firearm.definition.ads_fov > 0.0:
+		return firearm.definition.ads_fov
+	return ads_fov
 
 
 func set_lean_target(value: float) -> void:

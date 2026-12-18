@@ -4,7 +4,9 @@ Goal: adding a pistol, shotgun, bolt-action or SMG should mean **new resources, 
 and maybe animations**. It should not mean edits to `player_controller.gd`, `player.tscn` or
 hard-coded item ids.
 
-Status: evaluation done (branch `feat/grenades`, after `5eb0f65`). Nothing below is built yet.
+Status: phases 1-4 built. Phases 1 and 2 merged in PR #3; phases 3 and 4 are on
+`feat/firearm-mechanics`. Phases 5 and 6 are not started. Differences from the plan are noted
+under each phase as "Built:".
 
 ---
 
@@ -154,6 +156,12 @@ What each archetype becomes, as data only:
   - The HUD and animations follow the state.
 - **Done when:** a test pump shotgun and bolt-action, built as resources only, pass tests covering pellet count, deterministic spread, cycle blocking and per-shell reload, plus the existing rifle tests.
 
+- **Built:** `Weapon` is renamed `Firearm`. One `FirearmMechanism` holds the chamber, magazine,
+  cadence, cycling and reload timers, and runs on both the server and the owner's prediction
+  instead of separate modules. Fire modes are semi, auto and burst. `starting_reserve_magazines`
+  is gone (ammo is an item now). Reload sounds play once at the start, even for shell-by-shell
+  reloads. Tests: `firearm_test.gd`.
+
 ### Phase 4: item state and ammo as items
 - Each hotbar or backpack entry becomes an `ItemStack`. The `Firearm` reads its magazine and chamber from `stack.state` on equip and writes them back on unequip, so a gun keeps its ammo when swapped, dropped or picked up.
 - Add `AmmoDefinition` items, one per `BulletDefinition`, as stackable items. Reloading pulls rounds from the container instead of generated magazines. Starting loadouts become data: a list of `ItemStack`s per spawn.
@@ -162,6 +170,15 @@ What each archetype becomes, as data only:
   - Picking up and dropping a gun keeps its rounds.
   - Looted ammo can be reloaded.
   - Inventory changes sync to the owner.
+
+- **Built:** `ItemContainer` (the player's `Inventory` node) replaces both `HotbarComponent` and
+  `InventoryComponent`: 17 slots, of which slots 0-4 are the hotbar. A slot keeps the item id, a
+  count and a state Dictionary; `ItemStack` is that triple as a value. Ammo items are
+  `ItemDefinition`s of kind AMMO with a `BulletDefinition` as data (`ammo_556`, with 60 rounds in
+  backpack slot 5 at spawn). There is no separate `AmmoDefinition` class. A magazine reload tops up
+  from loose rounds; there are no separate magazine items. `LootService` has `drop_slot` /
+  `request_drop`, but there is no drop key or loot model in the world yet. Tests:
+  `item_container_test.gd`, `firearm_test.gd`, `loot_service_test.gd`.
 
 ### Phase 5: presentation
 - **Per-weapon animation set:** an `AnimationLibrary` per hold type (rifle, pistol, shotgun), selected by the item. Rename the AnimationTree nodes to `reload` and `recoil`, fed by the current library.

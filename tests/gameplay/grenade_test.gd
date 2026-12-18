@@ -44,7 +44,7 @@ func run_tests() -> Variant:
 
 
 func test_hotbar_stacks() -> void:
-	var hotbar: Node = (load("res://scripts/inventory/hotbar_component.gd") as GDScript).new()
+	var hotbar: Node = (load("res://scripts/inventory/item_container.gd") as GDScript).new()
 	expect(hotbar.call("set_slot", 1, GRENADE_ITEM, 2), "a stack should fit in a slot")
 	expect_eq(hotbar.call("get_slot_count", 1), 2, "slot count should be stored")
 	expect(not hotbar.call("set_slot", 1, GRENADE_ITEM, 2), "setting the same stack again is not a change")
@@ -107,7 +107,7 @@ func live_grenades() -> int:
 
 func test_starting_grenades() -> void:
 	var player := fresh_player(1, Vector3(0.0, 0.0, 0.0))
-	var hotbar: Node = player.get_node("Hotbar")
+	var hotbar: Node = player.get_node("Inventory")
 	expect_eq(hotbar.call("get_slot_item", GRENADE_SLOT), GRENADE_ITEM, "players spawn with frags in slot 2")
 	expect_eq(hotbar.call("get_slot_count", GRENADE_SLOT), 2, "players spawn with 2 frags")
 	hotbar.call("select_slot", GRENADE_SLOT)
@@ -116,7 +116,7 @@ func test_starting_grenades() -> void:
 
 func test_pin_throw_and_cancel() -> void:
 	var player := fresh_player(1, Vector3(0.0, 0.0, 0.0))
-	var hotbar: Node = player.get_node("Hotbar")
+	var hotbar: Node = player.get_node("Inventory")
 	expect(thrower_of(player) == null, "with the rifle out, no grenade is in hand")
 
 	# Equipping just puts the grenade in hand: the pin stays in until right click.
@@ -191,7 +191,7 @@ func test_throw_force() -> void:
 
 	clear_grenades()
 	var player := fresh_player(15, Vector3(0.0, 0.0, -80.0))
-	var hotbar: Node = player.get_node("Hotbar")
+	var hotbar: Node = player.get_node("Inventory")
 	hotbar.call("select_slot", GRENADE_SLOT)
 	var thrower := thrower_of(player, GRENADE_SLOT)
 	thrower.set("last_throw_msec", -100000)
@@ -281,7 +281,7 @@ func test_self_kill() -> void:
 func test_cooking_explodes_in_hand() -> void:
 	# A remote peer: the server's own local player (peer 1) would read the real mouse and throw.
 	var player := fresh_player(7, Vector3(40.0, 0.0, 40.0))
-	var hotbar: Node = player.get_node("Hotbar")
+	var hotbar: Node = player.get_node("Inventory")
 	hotbar.call("select_slot", GRENADE_SLOT)
 	var thrower := thrower_of(player, GRENADE_SLOT)
 	thrower.set("last_throw_msec", -100000)
@@ -314,7 +314,7 @@ func test_thrown_grenade_explodes() -> void:
 func test_smoke_throw() -> void:
 	clear_grenades()
 	var player := fresh_player(11, Vector3(60.0, 0.0, 0.0))
-	var hotbar: Node = player.get_node("Hotbar")
+	var hotbar: Node = player.get_node("Inventory")
 	expect_eq(hotbar.call("get_slot_item", SMOKE_SLOT), SMOKE_ITEM, "players spawn with smoke in slot 3")
 	expect_eq(hotbar.call("get_slot_count", SMOKE_SLOT), 2, "players spawn with 2 smokes")
 	hotbar.call("select_slot", SMOKE_SLOT)
@@ -361,7 +361,7 @@ func test_smoke_grenade_lingers() -> void:
 func test_smoke_cooked_in_hand_drops() -> void:
 	clear_grenades()
 	var player := fresh_player(13, Vector3(0.0, 0.0, 60.0))
-	var hotbar: Node = player.get_node("Hotbar")
+	var hotbar: Node = player.get_node("Inventory")
 	hotbar.call("select_slot", SMOKE_SLOT)
 	var thrower := thrower_of(player, SMOKE_SLOT)
 	thrower.set("last_throw_msec", -100000)
@@ -379,7 +379,7 @@ func test_smoke_cooked_in_hand_drops() -> void:
 func test_switching_away_while_cooking_drops_it() -> void:
 	clear_grenades()
 	var player := fresh_player(14, Vector3(80.0, 0.0, 0.0))
-	var hotbar: Node = player.get_node("Hotbar")
+	var hotbar: Node = player.get_node("Inventory")
 	hotbar.call("select_slot", GRENADE_SLOT)
 	var thrower := thrower_of(player, GRENADE_SLOT)
 	thrower.set("last_throw_msec", -100000)
@@ -409,7 +409,7 @@ func test_throw_charge_bar() -> void:
 	await process_frame
 	expect(not bar.visible, "with no thrower bound the bar is hidden")
 	var player := fresh_player(16, Vector3(-80.0, 0.0, 0.0))
-	player.get_node("Hotbar").call("select_slot", GRENADE_SLOT)
+	player.get_node("Inventory").call("select_slot", GRENADE_SLOT)
 	var thrower: GrenadeThrower = thrower_of(player)
 	bar.bind_thrower(thrower)
 	await process_frame

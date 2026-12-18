@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://cswcjo1fo3n6t" path="res://scripts/player/player_state.gd" id="1_krxxs"]
 [ext_resource type="Script" uid="uid://lrqry13gsuk1" path="res://scripts/player/health_component.gd" id="2_d77jx"]
-[ext_resource type="Script" uid="uid://brd6ghu8eckmo" path="res://scripts/inventory/inventory_component.gd" id="3_oc85n"]
+[ext_resource type="Script" uid="uid://brd6ghu8eckmo" path="res://scripts/inventory/item_container.gd" id="3_oc85n"]
 [ext_resource type="AudioStream" uid="uid://cxvhljs212ci7" path="res://audio/player/Footsteps Grass Sound Effect (HD).mp3" id="5_wp0sb"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_kdqbs"]

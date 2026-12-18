@@ -35,13 +35,22 @@ func run_tests() -> Variant:
 	player.state.status = player_state_script.LifeStatus.ALIVE
 
 	# Full inventory preserves loot in world
-	var inventory: Node = player.get_node("Inventory")
-	inventory.maximum_slots = 0
+	var inventory: ItemContainer = player.get_node("Inventory")
+	var free_slots: Array[int] = []
+	for slot in range(inventory.slot_count):
+		if inventory.get_slot_item(slot).is_empty():
+			free_slots.append(slot)
+			inventory.set_slot(slot, "filler")
 	expect(not loot_service.try_pickup(1, lid1), "full inventory rejects pickup")
 	expect(loot_service.loot.has(lid1), "rejected pickup leaves loot in world")
 
+	# Room for one of the two medkits (they don't stack): a partial pickup leaves the rest.
+	inventory.clear_slot(free_slots[0])
+	expect(loot_service.try_pickup(1, lid1), "a partial pickup succeeds")
+	expect_eq(int(loot_service.loot[lid1].amount), 1, "what didn't fit stays on the ground")
+
 	# Valid pickup transfers items and removes loot
-	inventory.maximum_slots = 4
+	inventory.clear_slot(free_slots[1])
 	expect(loot_service.try_pickup(1, lid1), "valid pickup succeeds")
 	expect(inventory.has_item("medkit", 2), "inventory receives looted items")
 	expect(not loot_service.loot.has(lid1), "loot erased after pickup")

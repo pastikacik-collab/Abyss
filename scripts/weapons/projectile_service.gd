@@ -13,6 +13,8 @@ const SURFACE_OFFSET := 0.015
 ## A projectile this close to its maximum range counts as spent. Without it, clamping the last
 ## steps to the remaining range shrinks them below float precision and the projectile hangs there.
 const RANGE_EPSILON := 0.001
+## Most projectiles one shot can fire (buckshot); predicted tracers are keyed per pellet.
+const MAX_PELLETS_PER_SHOT := 32
 const HIT_MARKER_RADIUS := 0.05
 const HIT_MARKER_LIFETIME := 3.0
 const BULLET_WHIZZ_STREAMS: Array[AudioStream] = [
@@ -30,6 +32,7 @@ const PROJECTILE_VISUAL_SCENE: PackedScene = preload("res://scenes/weapons/proje
 
 var active_projectiles: Dictionary[int, Dictionary] = {}
 var projectile_visuals: Dictionary[int, Dictionary] = {}
+## Prediction key (shot id and pellet, see get_prediction_key) -> predicted visual id.
 var predicted_visuals_by_shot: Dictionary[int, int] = {}
 var next_projectile_id := 1
 var next_predicted_visual_id := -1
@@ -56,7 +59,8 @@ func spawn_projectile(
 	origin: Vector3,
 	direction: Vector3,
 	excluded_rids: Array[RID],
-	client_shot_id: int = 0
+	client_shot_id: int = 0,
+	pellet_index: int = 0
 ) -> int:
 	if not can_spawn_projectile() or bullet == null or bullet.definition == null:
 		return -1
@@ -84,7 +88,8 @@ func spawn_projectile(
 		initial_velocity,
 		bullet.definition.gravity_scale,
 		bullet.definition.maximum_range,
-		client_shot_id
+		client_shot_id,
+		pellet_index
 	)
 	if DisplayServer.get_name() != "headless":
 		create_projectile_visual(
@@ -397,9 +402,11 @@ func create_predicted_projectile_visual(
 	origin: Vector3,
 	velocity: Vector3,
 	gravity_scale: float,
-	maximum_range: float
+	maximum_range: float,
+	pellet_index: int = 0
 ) -> void:
-	if predicted_visuals_by_shot.has(client_shot_id):
+	var prediction_key := get_prediction_key(client_shot_id, pellet_index)
+	if prediction_key <= 0 or predicted_visuals_by_shot.has(prediction_key):
 		return
 	var predicted_visual_id := next_predicted_visual_id
 	next_predicted_visual_id -= 1
@@ -410,10 +417,17 @@ func create_predicted_projectile_visual(
 		velocity,
 		gravity_scale,
 		maximum_range,
-		client_shot_id
+		prediction_key
 	)
 	if projectile_visuals.has(predicted_visual_id):
-		predicted_visuals_by_shot[client_shot_id] = predicted_visual_id
+		predicted_visuals_by_shot[prediction_key] = predicted_visual_id
+
+
+## One key per predicted projectile: its shot and, for multi-projectile shots, its pellet.
+static func get_prediction_key(client_shot_id: int, pellet_index: int = 0) -> int:
+	if client_shot_id <= 0 or pellet_index < 0 or pellet_index >= MAX_PELLETS_PER_SHOT:
+		return 0
+	return client_shot_id * MAX_PELLETS_PER_SHOT + pellet_index
 
 
 func confirm_predicted_projectile_visual(
@@ -422,12 +436,14 @@ func confirm_predicted_projectile_visual(
 	owner_peer_id: int,
 	velocity: Vector3,
 	gravity_scale: float,
-	maximum_range: float
+	maximum_range: float,
+	pellet_index: int = 0
 ) -> bool:
-	if not predicted_visuals_by_shot.has(client_shot_id):
+	var prediction_key := get_prediction_key(client_shot_id, pellet_index)
+	if not predicted_visuals_by_shot.has(prediction_key):
 		return false
-	var predicted_visual_id: int = predicted_visuals_by_shot[client_shot_id]
-	predicted_visuals_by_shot.erase(client_shot_id)
+	var predicted_visual_id: int = predicted_visuals_by_shot[prediction_key]
+	predicted_visuals_by_shot.erase(prediction_key)
 	if not projectile_visuals.has(predicted_visual_id):
 		return false
 	var visual_state: Dictionary = projectile_visuals[predicted_visual_id]
@@ -444,12 +460,15 @@ func confirm_predicted_projectile_visual(
 	return true
 
 
+## Removes every predicted projectile of a shot the server refused (all its pellets).
 func reject_predicted_projectile_visual(client_shot_id: int) -> void:
-	if not predicted_visuals_by_shot.has(client_shot_id):
-		return
-	var predicted_visual_id: int = predicted_visuals_by_shot[client_shot_id]
-	predicted_visuals_by_shot.erase(client_shot_id)
-	remove_projectile_visual(predicted_visual_id)
+	for pellet_index in range(MAX_PELLETS_PER_SHOT):
+		var prediction_key := get_prediction_key(client_shot_id, pellet_index)
+		if not predicted_visuals_by_shot.has(prediction_key):
+			continue
+		var predicted_visual_id: int = predicted_visuals_by_shot[prediction_key]
+		predicted_visuals_by_shot.erase(prediction_key)
+		remove_projectile_visual(predicted_visual_id)
 
 
 func update_projectile_visual_ricochet(projectile_id: int, ricochet_position: Vector3, velocity: Vector3) -> void:
@@ -508,7 +527,8 @@ func projectile_fired(
 	velocity: Vector3,
 	gravity_scale: float,
 	maximum_range: float,
-	client_shot_id: int
+	client_shot_id: int,
+	pellet_index: int = 0
 ) -> void:
 	if not multiplayer.is_server():
 		var visual_origin := origin
@@ -518,7 +538,7 @@ func projectile_fired(
 			if shooter != null:
 				if shooter.has_method("play_recoil_animation"):
 					shooter.call("play_recoil_animation")
-				var held_weapon: Weapon = shooter.call("get_equipped_weapon") if shooter.has_method("get_equipped_weapon") else null
+				var held_weapon: Firearm = shooter.call("get_equipped_weapon") if shooter.has_method("get_equipped_weapon") else null
 				if held_weapon != null and held_weapon.muzzle != null:
 					visual_origin = held_weapon.muzzle.global_position
 					var visible_muzzle_direction := -held_weapon.muzzle.global_transform.basis.z.normalized()
@@ -532,7 +552,8 @@ func projectile_fired(
 				owner_peer_id,
 				velocity,
 				gravity_scale,
-				maximum_range
+				maximum_range,
+				pellet_index
 			)
 		):
 			return

@@ -51,6 +51,12 @@ func on_removed() -> void:
 	pass
 
 
+## Called on every peer when the server replaced this item's saved state in its inventory slot
+## (e.g. a respawn refilled a gun). Reload anything read from it.
+func on_state_replaced() -> void:
+	pass
+
+
 ## Owning player only, every physics frame while equipped and no menu is open.
 func handle_owner_input(_input: EquipInput) -> void:
 	pass

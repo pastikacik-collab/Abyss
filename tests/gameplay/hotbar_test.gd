@@ -10,8 +10,9 @@ func run_tests() -> Variant:
 
 
 func test_hotbar_component() -> void:
-	var hotbar := HotbarComponent.new()
-	expect_eq(hotbar.slots.size(), 5, "hotbar should default to 5 slots")
+	var hotbar := ItemContainer.new()
+	expect_eq(hotbar.hotbar_size, 5, "the hotbar is the inventory's first 5 slots")
+	expect(hotbar.slots.size() > 5, "and the backpack follows them")
 	expect_eq(hotbar.selected_slot, 0, "first slot should be selected by default")
 	expect_eq(hotbar.get_selected_item(), "", "slots should start empty")
 
@@ -23,19 +24,21 @@ func test_hotbar_component() -> void:
 	expect(hotbar.set_slot(0, "rifle_ar15"), "set_slot should accept a valid slot")
 	expect(not hotbar.set_slot(0, "rifle_ar15"), "set_slot should ignore setting the same item")
 	expect(not hotbar.set_slot(-1, "rifle_ar15"), "set_slot should reject negative index")
-	expect(not hotbar.set_slot(5, "rifle_ar15"), "set_slot should reject index past the end")
+	expect(not hotbar.set_slot(hotbar.slot_count, "rifle_ar15"), "set_slot should reject index past the end")
 	expect(not hotbar.set_slot(1, ""), "set_slot should reject empty item id")
 	expect_eq(hotbar.get_selected_item(), "rifle_ar15", "selected slot 0 should hold the rifle")
 
-	expect_eq(hotbar.add_item("medkit"), 1, "add_item should fill the first empty slot")
-	expect_eq(hotbar.add_item(""), -1, "add_item should reject empty item id")
-	for index in range(2, 5):
+	expect_eq(hotbar.add_item("medkit"), 1, "add_item adds the item")
+	expect_eq(hotbar.get_slot_item(1), "medkit", "into the first empty slot")
+	expect_eq(hotbar.add_item(""), 0, "add_item should reject empty item id")
+	for index in range(2, hotbar.slot_count):
 		hotbar.add_item("filler_%d" % index)
-	expect_eq(hotbar.add_item("overflow"), -1, "add_item should fail when every slot is full")
+	expect_eq(hotbar.add_item("overflow"), 0, "add_item should fail when every slot is full")
 
 	expect(hotbar.select_slot(1), "select_slot should accept a valid slot")
 	expect(not hotbar.select_slot(1), "select_slot should ignore reselecting the same slot")
 	expect(not hotbar.select_slot(9), "select_slot should reject an invalid slot")
+	expect(not hotbar.select_slot(5), "backpack slots can't be selected into the hand")
 	expect_eq(hotbar.get_selected_item(), "medkit", "selected item should follow selection")
 
 	expect(hotbar.clear_slot(1), "clear_slot should empty a filled slot")
@@ -47,12 +50,12 @@ func test_hotbar_component() -> void:
 	snapshot[0] = "tampered"
 	expect_eq(hotbar.get_slot_item(0), "rifle_ar15", "mutating a snapshot should not change the hotbar")
 
-	expect_eq(slot_emissions.size(), 6, "slots_changed should emit only for real changes")
+	expect_eq(slot_emissions.size(), hotbar.slot_count + 1, "slots_changed should emit only for real changes")
 	expect_eq(selection_emissions, [1] as Array[int], "selected_slot_changed should emit once")
 
 	hotbar.slot_count = 3
 	hotbar.resize_slots()
-	expect_eq(hotbar.slots.size(), 3, "resize_slots should shrink to slot_count")
+	expect_eq(hotbar.slots.size(), 5, "the inventory never shrinks below the hotbar")
 	hotbar.free()
 
 
@@ -68,7 +71,7 @@ func test_hotbar_ui() -> void:
 	await process_frame
 	expect(not ui.visible, "hotbar UI should be hidden without a bound hotbar")
 
-	var hotbar := HotbarComponent.new()
+	var hotbar := ItemContainer.new()
 	root.add_child(hotbar)
 	hotbar.set_slot(0, "rifle_ar15")
 	ui.call("bind_hotbar", hotbar)
@@ -103,8 +106,8 @@ func test_player_starts_with_rifle() -> void:
 	await physics_frame
 	fixture.players.spawn_player(0)
 	var player: CharacterBody3D = fixture.players.get_player(0)
-	var hotbar := player.get_node_or_null("Hotbar") as HotbarComponent
-	expect(hotbar != null, "player should have a Hotbar component")
+	var hotbar := player.get_node_or_null("Inventory") as ItemContainer
+	expect(hotbar != null, "player should have an inventory")
 	if hotbar != null:
 		expect_eq(hotbar.get_slot_item(0), "rifle_ar15", "player should start with the AR-15 in slot 1")
 		expect_eq(hotbar.selected_slot, 0, "rifle slot should be selected at spawn")
@@ -112,9 +115,9 @@ func test_player_starts_with_rifle() -> void:
 	fixture.game_root.free()
 
 
-func test_equip_and_holster(player: CharacterBody3D, hotbar: HotbarComponent) -> void:
+func test_equip_and_holster(player: CharacterBody3D, hotbar: ItemContainer) -> void:
 	var equipment: EquipmentController = player.get_node("Equipment")
-	var weapon: Weapon = equipment.get_equippable(0) as Weapon
+	var weapon: Firearm = equipment.get_equippable(0) as Firearm
 	expect(weapon != null, "player should hold a weapon")
 	expect(player.get("weapon_equipped"), "rifle should be equipped at spawn")
 	expect(weapon.visible, "equipped rifle should be visible")

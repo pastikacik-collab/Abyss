@@ -55,9 +55,9 @@ func get_definition() -> GrenadeDefinition:
 
 
 func get_slot_count() -> int:
-	if equipment == null or equipment.hotbar == null:
+	if equipment == null or equipment.inventory == null:
 		return 0
-	return equipment.hotbar.get_slot_count(slot_index)
+	return equipment.inventory.get_slot_count(slot_index)
 
 
 func on_equipped() -> void:
