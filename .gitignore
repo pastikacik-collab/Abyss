@@ -3,3 +3,6 @@
 /android/
 /builds/
 /coverage/
+
+# Copies Godot makes of loaded native libraries while the editor runs
+addons/terrain_3d/bin/~*

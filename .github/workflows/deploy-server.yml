@@ -35,8 +35,12 @@ jobs:
           godot --headless --path . --export-release "Linux" "builds/server/server.x86_64"
           test -f builds/server/server.x86_64
           test -f builds/server/server.pck
+          # Native extensions (Terrain3D) are exported as libraries next to the binary; the
+          # server can't load game_root.tscn without them.
+          test -f builds/server/libterrain.linux.release.x86_64.so
           chmod +x builds/server/server.x86_64
-          tar -czf builds/abyss-server.tar.gz -C builds/server server.x86_64 server.pck
+          ls -la builds/server
+          tar -czf builds/abyss-server.tar.gz -C builds/server .
 
       - name: Configure SSH
         env:
