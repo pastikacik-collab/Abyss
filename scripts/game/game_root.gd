@@ -46,11 +46,11 @@ func _ready() -> void:
 	pause_menu.connect("respawn_self_requested", _on_respawn_self_requested)
 	pause_menu.connect("randomize_spawns_requested", teleport_everybody_to_random_spawns)
 	pause_menu.connect("match_settings_requested", open_match_settings)
+	pause_menu.debug_projectiles_toggled.connect(func(enabled: bool) -> void: send_admin_request(&"set_debug_projectiles", [enabled]))
 	match_settings_screen.start_requested.connect(func(settings: Dictionary) -> void: send_admin_request(&"apply_match_settings", [settings]))
 	match_settings_screen.team_change_requested.connect(func(peer_id: int, team_id: int) -> void: send_admin_request(&"set_player_team", [peer_id, team_id]))
 	match_settings_screen.shuffle_requested.connect(func() -> void: send_admin_request(&"shuffle_teams"))
 	match_settings_screen.end_match_requested.connect(func() -> void: send_admin_request(&"end_match"))
-	match_settings_screen.debug_projectiles_toggled.connect(func(enabled: bool) -> void: send_admin_request(&"set_debug_projectiles", [enabled]))
 	match_settings_screen.close_requested.connect(close_pause_menu)
 	match_director.match_state_changed.connect(_on_match_state_changed)
 	match_director.match_started.connect(reset_player_stats)
@@ -238,6 +238,7 @@ func record_player_elimination(killer_peer_id: int, eliminated_peer_id: int) -> 
 			player_stats[killer_peer_id] = {"kills": 0, "deaths": 0}
 		var kill_credit := match_director.get_kill_credit(killer_peer_id, eliminated_peer_id)
 		player_stats[killer_peer_id]["kills"] = int(player_stats[killer_peer_id]["kills"]) + kill_credit
+		match_director.record_kill(killer_peer_id, eliminated_peer_id, kill_credit)
 	refresh_scoreboard()
 
 
@@ -376,6 +377,12 @@ func notify_player_eliminated(peer_id: int) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func show_elimination_screen() -> void:
+	if match_director.is_instant_respawn_state():
+		# Timed Deathmatch: the server brings the player straight back, nothing to show.
+		var dead_player := players.get_player(multiplayer.get_unique_id())
+		if dead_player != null:
+			dead_player.call("disable_after_elimination")
+		return
 	var team_mode := match_director.is_team_mode_state()
 	elimination_screen.visible = true
 	elimination_serial += 1
@@ -485,6 +492,7 @@ func stop_spectating() -> void:
 func _on_match_state_changed(state: Dictionary) -> void:
 	match_hud.set_state(state)
 	scoreboard.call("set_match_state", state)
+	pause_menu.set_debug_projectiles_shown(bool(state.get("debug_projectiles", false)))
 	var team_mode := match_director.is_team_mode_state()
 	pause_menu.set_playtest_controls_allowed(not team_mode)
 	var sides_swapped := bool(state.get("sides_swapped", false))
@@ -495,8 +503,14 @@ func _on_match_state_changed(state: Dictionary) -> void:
 	if multiplayer.is_server():
 		refresh_scoreboard()
 	var round_phase := int(state.get("round_phase", -1))
-	if not team_mode or round_phase == TeamDeathmatchMode.RoundPhase.FREEZE or round_phase == TeamDeathmatchMode.RoundPhase.WARMUP:
-		# A new round (or no rounds at all): everyone is back in their body.
+	var respawns_now := match_director.is_instant_respawn_state() and Team.is_playable(get_local_team_from_state())
+	if (
+		not team_mode
+		or respawns_now
+		or round_phase == TeamDeathmatchMode.RoundPhase.FREEZE
+		or round_phase == TeamDeathmatchMode.RoundPhase.WARMUP
+	):
+		# A new round, no rounds at all, or instant respawns: everyone is (about to be) in their body.
 		elimination_serial += 1
 		stop_spectating()
 		if team_mode or has_local_body():

@@ -151,12 +151,10 @@ func test_settings_screen() -> void:
 	screen.start_requested.emit(screen.read_settings())
 	expect_eq(int(starts[0].mode), MatchSettings.Mode.SANDBOX, "start sends the chosen mode")
 
-	var debug_toggles: Array = []
-	screen.debug_projectiles_toggled.connect(func(enabled: bool) -> void: debug_toggles.append(enabled))
-	expect(not screen.debug_projectiles_check.disabled, "the debug trail toggle works in every mode")
-	screen.debug_projectiles_check.button_pressed = true
-	expect_eq(debug_toggles, [true], "ticking debug trails asks for them at once")
-	expect(bool(screen.read_settings().debug_projectiles), "and a restart keeps them on")
+	screen.show_data({"mode": MatchSettings.Mode.TIMED_DEATHMATCH, "debug_projectiles": true}, roster, MatchSettings.Mode.TIMED_DEATHMATCH)
+	expect(screen.spin_boxes["match_minutes"].editable, "Timed Deathmatch has a match time")
+	expect(not screen.spin_boxes["round_seconds"].editable, "but no round options")
+	expect(bool(screen.read_settings().debug_projectiles), "a restart keeps debug trails as the server has them")
 
 	screen.show_data(settings, roster, MatchSettings.Mode.SANDBOX)
 	expect_eq((screen.roster_rows.get_child(0) as HBoxContainer).get_child_count(), 1, "no team buttons before a team match")
@@ -177,6 +175,14 @@ func test_pause_menu() -> void:
 	menu.visible = true
 	expect(not menu.is_admin_page_open(), "reopening the menu goes back to the main page")
 	expect(menu.match_settings_button.visible, "the admin sees Match settings")
+	var debug_toggles: Array = []
+	menu.debug_projectiles_toggled.connect(func(enabled: bool) -> void: debug_toggles.append(enabled))
+	expect(menu.debug_trails_check.visible, "and the debug trails toggle on the admin page")
+	menu.debug_trails_check.button_pressed = true
+	expect_eq(debug_toggles, [true], "ticking debug trails asks for them at once")
+	menu.set_debug_projectiles_shown(false)
+	expect(not menu.debug_trails_check.button_pressed, "the toggle follows the server's setting")
+	expect_eq(debug_toggles, [true], "without sending another request")
 	expect(menu.respawn_all_button.visible, "and the sandbox tools")
 	menu.set_playtest_controls_allowed(false)
 	expect(menu.match_settings_button.visible, "Match settings stays in a team match")

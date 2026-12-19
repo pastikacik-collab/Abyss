@@ -3,9 +3,10 @@ extends Resource
 ## How the server runs a match. Travels between peers as a Dictionary (to_dict / from_dict);
 ## from_dict() clamps every value, so a client can never send the server something out of range.
 
-enum Mode { SANDBOX, TEAM_DEATHMATCH }
+enum Mode { SANDBOX, TEAM_DEATHMATCH, TIMED_DEATHMATCH }
 
-## Server command-line argument that picks the mode at startup: --mode=sandbox or --mode=tdm.
+## Server command-line argument that picks the mode at startup: --mode=sandbox, --mode=tdm or
+## --mode=timed.
 const MODE_ARG_PREFIX := "--mode="
 
 @export var mode: Mode = Mode.SANDBOX
@@ -25,12 +26,18 @@ const MODE_ARG_PREFIX := "--mode="
 @export var team_kill_penalty: bool = true
 @export var auto_balance: bool = true
 @export var swap_sides_at_half: bool = true
+
+@export_group("Timed Deathmatch")
+## How long a Timed Deathmatch lasts once the start countdown (freeze_seconds) is over.
+@export_range(1, 60) var match_minutes: int = 10
+
+@export_group("")
 ## Debugging aid: bullets leave a red trail and a small red sphere where they hit, for everyone.
 @export var debug_projectiles: bool = false
 
 
 func clamp_values() -> void:
-	mode = clampi(mode, Mode.SANDBOX, Mode.TEAM_DEATHMATCH) as Mode
+	mode = clampi(mode, Mode.SANDBOX, Mode.TIMED_DEATHMATCH) as Mode
 	maximum_players = clampi(maximum_players, 2, 100)
 	team_size = clampi(team_size, 1, 4)
 	rounds_to_win = clampi(rounds_to_win, 1, 30)
@@ -38,6 +45,7 @@ func clamp_values() -> void:
 	round_seconds = clampi(round_seconds, 30, 600)
 	freeze_seconds = clampi(freeze_seconds, 0, 30)
 	round_end_seconds = clampi(round_end_seconds, 2, 15)
+	match_minutes = clampi(match_minutes, 1, 60)
 
 
 func to_dict() -> Dictionary:
@@ -54,6 +62,7 @@ func to_dict() -> Dictionary:
 		"team_kill_penalty": team_kill_penalty,
 		"auto_balance": auto_balance,
 		"swap_sides_at_half": swap_sides_at_half,
+		"match_minutes": match_minutes,
 		"debug_projectiles": debug_projectiles,
 	}
 
@@ -73,6 +82,7 @@ static func from_dict(data: Dictionary) -> MatchSettings:
 	settings.team_kill_penalty = _read_bool(data, "team_kill_penalty", settings.team_kill_penalty)
 	settings.auto_balance = _read_bool(data, "auto_balance", settings.auto_balance)
 	settings.swap_sides_at_half = _read_bool(data, "swap_sides_at_half", settings.swap_sides_at_half)
+	settings.match_minutes = _read_int(data, "match_minutes", settings.match_minutes)
 	settings.debug_projectiles = _read_bool(data, "debug_projectiles", settings.debug_projectiles)
 	settings.clamp_values()
 	return settings
@@ -88,9 +98,16 @@ static func mode_from_args(args: PackedStringArray, fallback: Mode) -> Mode:
 				return Mode.SANDBOX
 			"tdm", "team_deathmatch":
 				return Mode.TEAM_DEATHMATCH
+			"timed", "timed_deathmatch":
+				return Mode.TIMED_DEATHMATCH
 			_:
 				push_warning("Unknown match mode in %s; keeping the default." % argument)
 	return fallback
+
+
+## Modes with Red and Blue teams, spawn zones and a team scoreboard.
+static func is_team_mode(mode_id: int) -> bool:
+	return mode_id == Mode.TEAM_DEATHMATCH or mode_id == Mode.TIMED_DEATHMATCH
 
 
 static func _read_int(data: Dictionary, key: String, fallback: int) -> int:

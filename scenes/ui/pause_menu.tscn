@@ -96,6 +96,11 @@ horizontal_alignment = 1
 custom_minimum_size = Vector2(0, 40)
 text = "Match settings"
 
+[node name="DebugTrailsCheck" type="CheckButton" parent="Center/AdminPanel/Margin/Content"]
+custom_minimum_size = Vector2(0, 36)
+tooltip_text = "Red trails and impact spheres for every bullet. Applies at once, for everyone."
+text = "Debug bullet trails"
+
 [node name="MatchControlsLabel" type="Label" parent="Center/AdminPanel/Margin/Content"]
 text = "Playtest match controls"
 horizontal_alignment = 1

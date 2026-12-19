@@ -1,7 +1,8 @@
 class_name MatchHud
 extends CanvasLayer
-## Team Deathmatch HUD: round scores and the clock at the top, countdowns and round results in
-## the middle, and who you are watching while dead. Hidden in the sandbox.
+## Team Deathmatch HUD: round scores (team kills in Timed Deathmatch) and the clock at the top,
+## countdowns and round results in the middle, and who you are watching while dead. Hidden in
+## the sandbox.
 
 const GO_MSEC := 1000
 
@@ -29,14 +30,11 @@ func set_state(new_state: Dictionary) -> void:
 		go_until_msec = Time.get_ticks_msec() + GO_MSEC
 	round_phase = new_phase
 	state = new_state
-	visible = int(state.get("mode", MatchSettings.Mode.SANDBOX)) == MatchSettings.Mode.TEAM_DEATHMATCH
+	visible = MatchSettings.is_team_mode(int(state.get("mode", MatchSettings.Mode.SANDBOX)))
 	var scores: Array = state.get("scores", [0, 0])
 	red_score.text = str(scores[0]) if scores.size() > 0 else "0"
 	blue_score.text = str(scores[1]) if scores.size() > 1 else "0"
-	var round_number := int(state.get("round", 0))
-	round_label.text = "Round %d / %d   ·   first to %d" % [
-		maxi(round_number, 1), int(state.get("round_limit", 0)), int(state.get("rounds_to_win", 0))
-	]
+	round_label.text = get_match_info_text(state)
 	refresh()
 
 
@@ -63,7 +61,7 @@ func refresh() -> void:
 			sub_banner.text = "Waiting for players on both teams"
 		TeamDeathmatchMode.RoundPhase.FREEZE:
 			banner.text = str(maxi(ceili(seconds), 1)) if seconds >= 0.0 else ""
-			sub_banner.text = "Round %d" % int(state.get("round", 1))
+			sub_banner.text = "Match starts" if is_timed(state) else "Round %d" % int(state.get("round", 1))
 		TeamDeathmatchMode.RoundPhase.LIVE:
 			banner.text = "GO" if Time.get_ticks_msec() < go_until_msec else ""
 		TeamDeathmatchMode.RoundPhase.ROUND_END:
@@ -79,6 +77,21 @@ func refresh() -> void:
 			sub_banner.text = "Waiting for the admin to start a new match"
 		_:
 			banner.text = ""
+
+
+static func is_timed(match_state: Dictionary) -> bool:
+	return int(match_state.get("mode", MatchSettings.Mode.SANDBOX)) == MatchSettings.Mode.TIMED_DEATHMATCH
+
+
+## The line under the scores: the round count, or the Timed Deathmatch rule.
+static func get_match_info_text(match_state: Dictionary) -> String:
+	if is_timed(match_state):
+		return "Most kills in %d min wins" % int(match_state.get("match_minutes", 0))
+	return "Round %d / %d   ·   first to %d" % [
+		maxi(int(match_state.get("round", 0)), 1),
+		int(match_state.get("round_limit", 0)),
+		int(match_state.get("rounds_to_win", 0)),
+	]
 
 
 static func format_clock(seconds: float) -> String:

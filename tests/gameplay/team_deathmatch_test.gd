@@ -79,7 +79,7 @@ func test_mode_switching() -> void:
 	expect_eq(settings.freeze_seconds, 10, "a value of the wrong type keeps the default")
 	expect(settings.friendly_fire, "from_dict reads booleans")
 	expect(settings.team_kill_penalty, "a non-boolean keeps the default")
-	expect_eq(MatchSettings.from_dict({"mode": 99}).mode, MatchSettings.Mode.TEAM_DEATHMATCH, "an unknown mode is clamped")
+	expect_eq(MatchSettings.from_dict({"mode": 99}).mode, MatchSettings.Mode.TIMED_DEATHMATCH, "an unknown mode is clamped to the last one")
 	expect_eq(MatchSettings.from_dict(settings.to_dict()).to_dict(), settings.to_dict(), "to_dict and from_dict round-trip")
 
 

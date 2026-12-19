@@ -53,6 +53,8 @@ static func create_mode(mode_id: MatchSettings.Mode) -> GameMode:
 	match mode_id:
 		MatchSettings.Mode.TEAM_DEATHMATCH:
 			return TeamDeathmatchMode.new()
+		MatchSettings.Mode.TIMED_DEATHMATCH:
+			return TimedDeathmatchMode.new()
 	return SandboxMode.new()
 
 
@@ -215,7 +217,12 @@ func get_phase_seconds_left() -> float:
 
 
 func is_team_mode_state() -> bool:
-	return int(match_state.get("mode", MatchSettings.Mode.SANDBOX)) == MatchSettings.Mode.TEAM_DEATHMATCH
+	return MatchSettings.is_team_mode(int(match_state.get("mode", MatchSettings.Mode.SANDBOX)))
+
+
+## Every peer: dead players come straight back instead of waiting for the next round.
+func is_instant_respawn_state() -> bool:
+	return bool(match_state.get("instant_respawn", false))
 
 
 func get_team_for_player(peer_id: int) -> int:
@@ -236,6 +243,12 @@ func can_damage(attacker_peer_id: int, victim_peer_id: int) -> bool:
 
 func get_kill_credit(killer_peer_id: int, victim_peer_id: int) -> int:
 	return mode.get_kill_credit(killer_peer_id, victim_peer_id)
+
+
+## Server: a named player killed another. credit is what get_kill_credit() gave the killer.
+func record_kill(killer_peer_id: int, victim_peer_id: int, credit: int) -> void:
+	if multiplayer.is_server():
+		mode.on_kill(killer_peer_id, victim_peer_id, credit)
 
 
 func allows_bots() -> bool:

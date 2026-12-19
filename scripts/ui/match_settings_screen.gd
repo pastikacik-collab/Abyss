@@ -8,8 +8,6 @@ signal team_change_requested(peer_id: int, team_id: int)
 signal shuffle_requested
 signal end_match_requested
 signal close_requested
-## Applied at once, not on Start.
-signal debug_projectiles_toggled(enabled: bool)
 
 const SPIN_FIELDS: Array[Dictionary] = [
 	{"key": "rounds_to_win", "label": "Rounds to win", "min": 1, "max": 30, "step": 1, "suffix": ""},
@@ -17,11 +15,22 @@ const SPIN_FIELDS: Array[Dictionary] = [
 	{"key": "round_seconds", "label": "Round time", "min": 30, "max": 600, "step": 5, "suffix": "s"},
 	{"key": "freeze_seconds", "label": "Freeze time", "min": 0, "max": 30, "step": 1, "suffix": "s"},
 	{"key": "round_end_seconds", "label": "Round end delay", "min": 2, "max": 15, "step": 1, "suffix": "s"},
+	{"key": "match_minutes", "label": "Match time", "min": 1, "max": 60, "step": 1, "suffix": "min"},
 ]
+## Which settings each team mode uses; the rest are greyed out. The sandbox uses none.
+const MODE_FIELDS: Dictionary = {
+	MatchSettings.Mode.TEAM_DEATHMATCH: [
+		"rounds_to_win", "round_limit", "round_seconds", "freeze_seconds", "round_end_seconds",
+		"friendly_fire", "team_kill_penalty", "auto_balance", "swap_sides_at_half",
+	],
+	MatchSettings.Mode.TIMED_DEATHMATCH: [
+		"match_minutes", "freeze_seconds", "friendly_fire", "team_kill_penalty", "auto_balance",
+	],
+}
 const CHECK_FIELDS: Array[Dictionary] = [
 	{"key": "friendly_fire", "label": "Friendly fire"},
 	{"key": "team_kill_penalty", "label": "Team kill costs a kill"},
-	{"key": "auto_balance", "label": "Balance teams each round"},
+	{"key": "auto_balance", "label": "Balance teams (each round / at start)"},
 	{"key": "swap_sides_at_half", "label": "Swap sides at half time"},
 ]
 
@@ -29,7 +38,6 @@ var mode_option: OptionButton
 var spin_boxes: Dictionary[String, SpinBox] = {}
 var check_boxes: Dictionary[String, CheckBox] = {}
 var roster_rows: VBoxContainer
-var debug_projectiles_check: CheckBox
 var roster_note: Label
 ## Settings as last received from the server; values this screen has no control for come from here.
 var current_settings: Dictionary = {}
@@ -77,7 +85,8 @@ func build() -> void:
 	add_form_label(form, "Mode")
 	mode_option = OptionButton.new()
 	mode_option.add_item("Sandbox (playtest)", MatchSettings.Mode.SANDBOX)
-	mode_option.add_item("Team Deathmatch", MatchSettings.Mode.TEAM_DEATHMATCH)
+	mode_option.add_item("Team Deathmatch (rounds)", MatchSettings.Mode.TEAM_DEATHMATCH)
+	mode_option.add_item("Timed Deathmatch (respawns)", MatchSettings.Mode.TIMED_DEATHMATCH)
 	mode_option.item_selected.connect(func(_index: int) -> void: refresh_enabled())
 	form.add_child(mode_option)
 	for field in SPIN_FIELDS:
@@ -96,11 +105,6 @@ func build() -> void:
 		var check := CheckBox.new()
 		form.add_child(check)
 		check_boxes[str(field.key)] = check
-	add_form_label(form, "Debug bullet trails")
-	debug_projectiles_check = CheckBox.new()
-	debug_projectiles_check.tooltip_text = "Red trails and impact spheres for every bullet. Applies at once, for everyone."
-	debug_projectiles_check.toggled.connect(func(enabled: bool) -> void: debug_projectiles_toggled.emit(enabled))
-	form.add_child(debug_projectiles_check)
 
 	var team_panel := VBoxContainer.new()
 	team_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -160,19 +164,20 @@ func show_data(settings: Dictionary, roster: Array, current_mode: int) -> void:
 	_on_rounds_to_win_changed(spin_boxes["rounds_to_win"].value)
 	for key in check_boxes:
 		check_boxes[key].set_pressed_no_signal(bool(settings.get(key, false)))
-	debug_projectiles_check.set_pressed_no_signal(bool(settings.get("debug_projectiles", false)))
-	show_roster(roster, current_mode == MatchSettings.Mode.TEAM_DEATHMATCH)
+	show_roster(roster, MatchSettings.is_team_mode(current_mode), current_mode)
 	refresh_enabled()
 
 
-func show_roster(roster: Array, has_teams: bool) -> void:
+func show_roster(roster: Array, has_teams: bool, current_mode: int = MatchSettings.Mode.TEAM_DEATHMATCH) -> void:
 	for child in roster_rows.get_children():
 		roster_rows.remove_child(child)
 		child.queue_free()
-	if has_teams:
+	if current_mode == MatchSettings.Mode.TIMED_DEATHMATCH:
+		roster_note.text = "Moves apply at once: the player respawns with the new team."
+	elif has_teams:
 		roster_note.text = "Moves made during a round apply when the next round starts."
 	else:
-		roster_note.text = "Teams are picked when a Team Deathmatch starts. Start one to move players."
+		roster_note.text = "Teams are picked when a team match starts. Start one to move players."
 	for entry in roster:
 		roster_rows.add_child(create_roster_row(entry, has_teams))
 
@@ -211,17 +216,16 @@ func read_settings() -> Dictionary:
 		settings[key] = int(spin_boxes[key].value)
 	for key in check_boxes:
 		settings[key] = check_boxes[key].button_pressed
-	settings["debug_projectiles"] = debug_projectiles_check.button_pressed
 	return settings
 
 
-## Round options only matter in Team Deathmatch.
+## Only the options the chosen mode uses can be changed.
 func refresh_enabled() -> void:
-	var team_mode := mode_option.get_selected_id() == MatchSettings.Mode.TEAM_DEATHMATCH
+	var used: Array = MODE_FIELDS.get(mode_option.get_selected_id(), [])
 	for key in spin_boxes:
-		spin_boxes[key].editable = team_mode
+		spin_boxes[key].editable = used.has(key)
 	for key in check_boxes:
-		check_boxes[key].disabled = not team_mode
+		check_boxes[key].disabled = not used.has(key)
 
 
 func _on_rounds_to_win_changed(value: float) -> void:

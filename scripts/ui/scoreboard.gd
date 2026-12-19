@@ -61,7 +61,7 @@ func set_match_state(state: Dictionary) -> void:
 
 
 func is_team_mode() -> bool:
-	return int(match_state.get("mode", MatchSettings.Mode.SANDBOX)) == MatchSettings.Mode.TEAM_DEATHMATCH
+	return MatchSettings.is_team_mode(int(match_state.get("mode", MatchSettings.Mode.SANDBOX)))
 
 
 func rebuild() -> void:
@@ -80,11 +80,7 @@ func rebuild() -> void:
 	var scores: Array = match_state.get("scores", [0, 0])
 	title.text = "RED %d  :  %d BLUE" % [int(scores[0]) if scores.size() > 0 else 0, int(scores[1]) if scores.size() > 1 else 0]
 	var round_info := Label.new()
-	round_info.text = "Round %d / %d   ·   first to %d" % [
-		maxi(int(match_state.get("round", 0)), 1),
-		int(match_state.get("round_limit", 0)),
-		int(match_state.get("rounds_to_win", 0)),
-	]
+	round_info.text = MatchHud.get_match_info_text(match_state)
 	round_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rows.add_child(round_info)
 

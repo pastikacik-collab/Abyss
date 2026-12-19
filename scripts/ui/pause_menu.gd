@@ -7,6 +7,8 @@ signal respawn_all_requested
 signal respawn_self_requested
 signal randomize_spawns_requested
 signal match_settings_requested
+## Applied at once for everyone; the server checks the request comes from the admin.
+signal debug_projectiles_toggled(enabled: bool)
 
 @onready var volume_slider: HSlider = $Center/Panel/Margin/Content/VolumeSlider
 @onready var volume_label: Label = $Center/Panel/Margin/Content/VolumeLabel
@@ -18,6 +20,7 @@ signal match_settings_requested
 @onready var random_spawns_button: Button = $Center/AdminPanel/Margin/Content/RandomSpawnsButton
 @onready var match_settings_button: Button = $Center/AdminPanel/Margin/Content/MatchSettingsButton
 @onready var match_controls_label: Label = $Center/AdminPanel/Margin/Content/MatchControlsLabel
+@onready var debug_trails_check: CheckButton = $Center/AdminPanel/Margin/Content/DebugTrailsCheck
 
 var admin_controls_allowed: bool = false
 var self_respawn_available: bool = false
@@ -38,6 +41,7 @@ func _ready() -> void:
 	respawn_self_button.pressed.connect(func() -> void: respawn_self_requested.emit())
 	random_spawns_button.pressed.connect(func() -> void: randomize_spawns_requested.emit())
 	match_settings_button.pressed.connect(func() -> void: match_settings_requested.emit())
+	debug_trails_check.toggled.connect(func(enabled: bool) -> void: debug_projectiles_toggled.emit(enabled))
 	# Every time the menu opens it starts on the main page.
 	visibility_changed.connect(func() -> void:
 		if visible:
@@ -65,6 +69,11 @@ func set_self_respawn_visible(visible_p: bool) -> void:
 	refresh_admin_controls()
 
 
+## Shows the server's current setting without sending a request back.
+func set_debug_projectiles_shown(enabled: bool) -> void:
+	debug_trails_check.set_pressed_no_signal(enabled)
+
+
 func show_admin_page() -> void:
 	if not admin_controls_allowed:
 		return
@@ -87,6 +96,7 @@ func refresh_admin_controls() -> void:
 	if not admin_controls_allowed and admin_panel.visible:
 		show_main_page()
 	match_settings_button.visible = admin_controls_allowed
+	debug_trails_check.visible = admin_controls_allowed
 	match_controls_label.visible = playtest_visible
 	respawn_all_button.visible = playtest_visible
 	respawn_self_button.visible = playtest_visible and self_respawn_available

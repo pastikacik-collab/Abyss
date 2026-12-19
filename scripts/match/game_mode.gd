@@ -110,6 +110,11 @@ func get_kill_credit(_killer_peer_id: int, _victim_peer_id: int) -> int:
 	return 1
 
 
+## A named player killed another player (never a self-kill). credit: get_kill_credit()'s answer.
+func on_kill(_killer_peer_id: int, _victim_peer_id: int, _credit: int) -> void:
+	pass
+
+
 func allows_bots() -> bool:
 	return true
 
