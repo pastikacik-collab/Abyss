@@ -113,7 +113,7 @@ func run_tests() -> Variant:
 	var previous_address: String = network_session.server_address
 	network_session.server_address = "5.222.67.134"
 	fixture.game_root.on_connected_to_server()
-	expect_eq(hud_label.text, "Connected to : 5.222.67.134", "the HUD shows which server it is connected to")
+	expect_eq(hud_label.text, "", "the top-left status is cleared once connected (the scoreboard shows the server)")
 	network_session.server_address = previous_address
 
 	fixture.game_root.on_connection_failed("Lost host")
