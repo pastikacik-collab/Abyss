@@ -185,24 +185,10 @@ func is_wielder_aiming(wielder: Node) -> bool:
 	return wielder != null and property in wielder and bool(wielder.get(property))
 
 
-## Direction a shot leaves the muzzle. Aiming down sights it is zeroed on the sight line: from the
-## wielder's eye over the front sight, meeting it at sight_zero_distance with bullet drop
-## included. Otherwise straight out of the barrel.
-func get_fire_direction(wielder: Node, bullet_definition: BulletDefinition) -> Vector3:
-	var barrel: Vector3 = -muzzle.global_transform.basis.z.normalized()
-	if front_sight == null or not is_wielder_aiming(wielder) or not wielder.has_method("get_eye_position"):
-		return barrel
-	var eye: Vector3 = wielder.call("get_eye_position")
-	var sight_line := front_sight.global_position - eye
-	if not sight_line.is_finite() or sight_line.length_squared() < 0.0001:
-		return barrel
-	var zero_point := eye + sight_line.normalized() * definition.sight_zero_distance
-	var aim := zero_point - muzzle.global_position
-	if bullet_definition != null and bullet_definition.muzzle_velocity > 0.0:
-		var flight_time := aim.length() / bullet_definition.muzzle_velocity
-		var drop := 0.5 * ProjectileService.STANDARD_GRAVITY * bullet_definition.gravity_scale * flight_time * flight_time
-		aim += Vector3.UP * drop
-	return aim.normalized() if aim.is_finite() and aim.length_squared() > 0.0001 else barrel
+## Direction a shot leaves the muzzle: straight down the barrel. The gun knows nothing of the
+## camera; the animations keep the barrel parallel to the view.
+func get_fire_direction(_wielder: Node = null, _bullet_definition: BulletDefinition = null) -> Vector3:
+	return -muzzle.global_transform.basis.z.normalized()
 
 
 func get_spread_degrees(aiming: bool) -> float:

@@ -262,8 +262,7 @@ func level_camera() -> void:
 	camera.global_basis = level.rotated(forward, roll).scaled(camera_basis.get_scale())
 
 
-## Where the eye is: the first-person camera. Aimed shots are zeroed on the line from here
-## over the gun's front sight.
+## Where the eye is: the first-person camera.
 func get_eye_position() -> Vector3:
 	return camera.global_position
 

@@ -420,8 +420,8 @@ func test_respawn_refills_gun() -> void:
 	fixture.projectile_service.active_projectiles.clear()
 
 
-## Aiming down sights the view stays level (only a lean tilts it), and shots are zeroed on the
-## line from the eye over the front sight post.
+## Aiming down sights the view stays level (only a lean tilts it), the front sight sits on the
+## centre of the view, and the barrel is parallel to it, aimed or not. Shots go down the barrel.
 func test_aimed_shots_follow_the_sights() -> void:
 	var player := await spawn()
 	var rifle := (player.get_node("Equipment") as EquipmentController).get_current() as Firearm
@@ -435,18 +435,13 @@ func test_aimed_shots_follow_the_sights() -> void:
 	await process_frame
 	var view: Basis = player.camera.global_basis.orthonormalized()
 	expect_near(rad_to_deg(atan2(view.x.y, view.y.y)), 0.0, 0.5, "the aimed view is not tilted")
+	var aimed_barrel := -rifle.muzzle.global_transform.basis.z.normalized()
+	expect(rad_to_deg(aimed_barrel.angle_to(-view.z.normalized())) < 0.05, "aimed, the barrel is parallel to the view")
 
-	var eye: Vector3 = player.get_eye_position()
-	var sight_line := (rifle.front_sight.global_position - eye).normalized()
 	var bullet := rifle.definition.bullet
-	var direction := rifle.get_fire_direction(player, bullet)
-	var zero := rifle.definition.sight_zero_distance
-	for distance: float in [10.0, zero, 50.0]:
-		var travel := rifle.muzzle.global_position.distance_to(eye + sight_line * distance)
-		var flight := travel / bullet.muzzle_velocity
-		var impact := rifle.muzzle.global_position + direction * travel + Vector3.DOWN * 0.5 * ProjectileService.STANDARD_GRAVITY * bullet.gravity_scale * flight * flight
-		var miss := impact.distance_to(eye + sight_line * (impact - eye).dot(sight_line))
-		expect(miss < (0.02 if distance == zero else 0.1), "at %.0f m the shot lands on the front post (%.3f m off)" % [distance, miss])
+	expect(rifle.get_fire_direction(player, bullet).is_equal_approx(aimed_barrel), "aimed shots go straight out of the barrel")
+	var sight: Vector3 = player.camera.global_transform.affine_inverse() * rifle.front_sight.global_position
+	expect(Vector2(sight.x, sight.y).length() < 0.005, "and the front sight sits on the centre of the view")
 
 	player.set_lean_target(1.0)
 	for frame in range(90):
@@ -456,5 +451,10 @@ func test_aimed_shots_follow_the_sights() -> void:
 	expect_near(absf(rad_to_deg(atan2(view.x.y, view.y.y))), player.LEAN_CAMERA_ROLL_DEGREES, 0.5, "a lean still tilts the view")
 	player.set_lean_target(0.0)
 	player.set_ads_active(false)
+	for frame in range(90):
+		await physics_frame
+	await process_frame
+	var hip_barrel := -rifle.muzzle.global_transform.basis.z.normalized()
+	expect(rad_to_deg(hip_barrel.angle_to(-player.camera.global_basis.z.normalized())) < 0.05, "from the hip the barrel is parallel to the view")
 	player.camera.current = false
 	expect(rifle.get_fire_direction(player, bullet).is_equal_approx(-rifle.muzzle.global_transform.basis.z.normalized()), "from the hip shots go straight out of the barrel")
