@@ -25,9 +25,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.563632, 0.2404, 0)
 
 [node name="ShotAudio" type="AudioStreamPlayer3D" parent="." unique_id=1242386979]
 stream = ExtResource("4_shot")
+volume_db = 10.0
 unit_size = 8.0
 max_distance = 300.0
-max_polyphony = 8
+max_polyphony = 15
 
 [node name="ReloadAudio" type="AudioStreamPlayer3D" parent="." unique_id=1393593573]
 stream = ExtResource("5_reload")

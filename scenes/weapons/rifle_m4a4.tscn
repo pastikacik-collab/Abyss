@@ -1,36 +1,35 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://lssexs23fnl8"]
 
-[ext_resource type="Script" path="res://scripts/weapons/firearm.gd" id="1_weapon"]
-[ext_resource type="Resource" path="res://resources/weapons/test_weapon.tres" id="2_definition"]
-[ext_resource type="PackedScene" path="res://scenes/weapons/m4a4.tscn" id="3_model"]
-[ext_resource type="AudioStream" path="res://audio/rifles/m4a1_shot.mp3" id="4_shot"]
-[ext_resource type="AudioStream" path="res://audio/rifles/m4a1_reload.mp3" id="5_reload"]
+[ext_resource type="Script" uid="uid://cyh40c6tcgtkd" path="res://scripts/weapons/firearm.gd" id="1_weapon"]
+[ext_resource type="Resource" uid="uid://dqgowb513obbt" path="res://resources/weapons/test_weapon.tres" id="2_definition"]
+[ext_resource type="PackedScene" uid="uid://dg1fgqiouqjkm" path="res://scenes/weapons/m4a4.tscn" id="3_model"]
+[ext_resource type="AudioStream" uid="uid://bqex8c8hbbrn6" path="res://audio/rifles/m4a1_shot.mp3" id="4_shot"]
+[ext_resource type="AudioStream" uid="uid://b523xor7mul67" path="res://audio/rifles/m4a1_reload.mp3" id="5_reload"]
 
-[node name="rifle_m4a4" type="Node3D"]
+[node name="rifle_m4a4" type="Node3D" unique_id=1355359901]
 transform = Transform3D(-7.430936e-08, 0, 1.7, 0, 1.7, 0, -1.7, 0, -7.430936e-08, 0, 0, 0)
 script = ExtResource("1_weapon")
 definition = ExtResource("2_definition")
 
-[node name="Model" parent="." instance=ExtResource("3_model")]
+[node name="Model" parent="." unique_id=1011085408 instance=ExtResource("3_model")]
 transform = Transform3D(0, 0, -0.072291, 0, 0.072291, 0, 0.072291, 0, 0, 0.17, 0.110534, -0.035756)
 
-[node name="muzzle" type="Node3D" parent="."]
+[node name="muzzle" type="Node3D" parent="." unique_id=1656538532]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0.59495, 0.160168, 0)
 
-[node name="ejection_port" type="Node3D" parent="."]
+[node name="ejection_port" type="Node3D" parent="." unique_id=840328493]
 transform = Transform3D(-4.371141e-08, 1.0000004, 4.3711402e-08, 0, -4.3711402e-08, 1.0000004, 1.0000005, 4.3711402e-08, 1.910686e-15, 0.16, 0.160168, 0.035)
 
-[node name="front_sight" type="Marker3D" parent="."]
+[node name="front_sight" type="Marker3D" parent="." unique_id=542295505]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.46707, 0.2404, 0)
 
-[node name="ShotAudio" type="AudioStreamPlayer3D" parent="."]
+[node name="ShotAudio" type="AudioStreamPlayer3D" parent="." unique_id=517536764]
 stream = ExtResource("4_shot")
-volume_db = -29.714
 unit_size = 8.0
 max_distance = 300.0
-max_polyphony = 8
+max_polyphony = 30
 
-[node name="ReloadAudio" type="AudioStreamPlayer3D" parent="."]
+[node name="ReloadAudio" type="AudioStreamPlayer3D" parent="." unique_id=1391724631]
 stream = ExtResource("5_reload")
 unit_size = 6.0
 max_distance = 30.0

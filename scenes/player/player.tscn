@@ -4,7 +4,8 @@
 [ext_resource type="Script" uid="uid://cswcjo1fo3n6t" path="res://scripts/player/player_state.gd" id="2_state"]
 [ext_resource type="Script" uid="uid://lrqry13gsuk1" path="res://scripts/player/health_component.gd" id="3_health"]
 [ext_resource type="Script" uid="uid://brd6ghu8eckmo" path="res://scripts/inventory/item_container.gd" id="4_inventory"]
-[ext_resource type="Script" path="res://scripts/player/equipment_controller.gd" id="6_equipment"]
+[ext_resource type="Script" uid="uid://brnwp4dcjwmwn" path="res://scripts/player/equipment_controller.gd" id="6_equipment"]
+[ext_resource type="AudioStream" uid="uid://b48m4p1gfktrp" path="res://audio/player/sprint.mp3" id="7_0owmy"]
 [ext_resource type="AudioStream" uid="uid://qyjgals7eabh" path="res://audio/player/walk.mp3" id="10_h17s1"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_kdqbs"]
@@ -284,7 +285,7 @@ tracks/2/enabled = true
 tracks/2/path = NodePath("Armature/Skeleton3D:LeftHand")
 tracks/2/interp = 1
 tracks/2/loop_wrap = true
-tracks/2/keys = PackedFloat32Array(0, 1, -0.00014184, 0.70710683, 0.00014184, 0.70710671)
+tracks/2/keys = PackedFloat32Array(0, 1, -0.00014184, 0.7071068, 0.00014184, 0.7071067)
 tracks/3/type = "position_3d"
 tracks/3/imported = false
 tracks/3/enabled = true
@@ -578,7 +579,7 @@ tracks/0/enabled = true
 tracks/0/path = NodePath("Armature/Skeleton3D:LeftHand")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
-tracks/0/keys = PackedFloat32Array(0, 1, 0, 0.70710677, 0, 0.70710677, 0.5, 1, 0.18015716, 0.68162642, -0.19573994, 0.68162648, 1.98, 1, 0, 0.70710677, 0, 0.70710677)
+tracks/0/keys = PackedFloat32Array(0, 1, 0, 0.70710677, 0, 0.70710677, 0.5, 1, 0.18015715, 0.68162644, -0.19573994, 0.6816265, 1.98, 1, 0, 0.70710677, 0, 0.70710677)
 tracks/1/type = "position_3d"
 tracks/1/imported = false
 tracks/1/enabled = true
@@ -786,7 +787,7 @@ script = ExtResource("3_health")
 [node name="Inventory" type="Node" parent="." unique_id=1367861167]
 script = ExtResource("4_inventory")
 
-[node name="Equipment" type="Node" parent="."]
+[node name="Equipment" type="Node" parent="." unique_id=1888666358]
 script = ExtResource("6_equipment")
 
 [node name="Torso" type="Node3D" parent="." unique_id=1650687927]
@@ -935,7 +936,6 @@ transform = Transform3D(2.917204, 0, 0, 0, 2.9172044, 0, 0, 0, 2.9172034, 0.3240
 
 [node name="Camera3D" type="Camera3D" parent="Torso/Armature/Skeleton3D/head_bone/CameraHolder" unique_id=1563387230]
 transform = Transform3D(0.6974502, 0, 0, 0, 0.69745016, 0, 0, 0, 0.69745135, 0, 0, 4.0233135e-07)
-current = false
 fov = 80.0
 
 [node name="torso_bone" type="BoneAttachment3D" parent="Torso/Armature/Skeleton3D" unique_id=740047513]
@@ -1002,14 +1002,15 @@ libraries/ = SubResource("AnimationLibrary_je7p5")
 [node name="Footsteps" type="AudioStreamPlayer3D" parent="." unique_id=1747953844]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
 stream = ExtResource("10_h17s1")
+volume_db = 10.0
 unit_size = 5.0
 max_distance = 32.0
 parameters/looping = true
 
-[node name="SprintFootsteps" type="AudioStreamPlayer3D" parent="."]
+[node name="SprintFootsteps" type="AudioStreamPlayer3D" parent="." unique_id=1251551316]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
-stream = ExtResource("10_h17s1")
-pitch_scale = 1.35
+stream = ExtResource("7_0owmy")
+volume_db = 30.0
 unit_size = 6.0
 max_distance = 40.0
 parameters/looping = true

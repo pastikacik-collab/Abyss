@@ -30,7 +30,7 @@ var playtest_controls_allowed: bool = true
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	volume_slider.value = 2.0
+	volume_slider.value = 50.0
 	volume_slider.value_changed.connect(_on_volume_changed)
 	$Center/Panel/Margin/Content/ContinueButton.pressed.connect(_on_continue_pressed)
 	$Center/Panel/Margin/Content/DisconnectButton.pressed.connect(_on_disconnect_pressed)
