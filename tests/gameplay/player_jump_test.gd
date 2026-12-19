@@ -14,6 +14,15 @@ func run_tests() -> Variant:
 	expect(not player_controller_script.can_start_jump(true, true, false), "cannot jump when not alive")
 	expect(not player_controller_script.can_start_jump(false, false, false), "cannot jump when all false")
 
+	# Sprint only while moving forward (W held).
+	expect(player_controller_script.can_sprint_with(Vector2(0.0, -1.0)), "W sprints")
+	expect(player_controller_script.can_sprint_with(Vector2(1.0, -1.0).limit_length(1.0)), "W with D still sprints")
+	expect(not player_controller_script.can_sprint_with(Vector2(1.0, 0.0)), "no sprinting sideways")
+	expect(not player_controller_script.can_sprint_with(Vector2(0.0, 1.0)), "no sprinting backwards")
+	expect(not player_controller_script.can_sprint_with(Vector2.ZERO), "no sprinting standing still")
+	expect(player_controller_script.is_sprint_speed(player_controller_script.SPRINT_SPEED), "sprint speed plays the sprint footsteps")
+	expect(not player_controller_script.is_sprint_speed(player_controller_script.MOVE_SPEED), "walking plays the walk footsteps")
+
 	# Full player node movement, jump, gravity, perspective, and RPC input validation
 	await physics_frame
 

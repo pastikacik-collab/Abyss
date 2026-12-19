@@ -34,6 +34,9 @@ var state_timer: float = 0.0
 var target_position: Vector3 = Vector3.ZERO
 var target_rotation: Quaternion = Quaternion.IDENTITY
 var last_impact_msec: int = -100000
+## Speed before this frame's physics step: by the time a contact is reported the bounce has
+## already slowed the body, so the impact is judged on this.
+var pre_step_speed: float = 0.0
 
 
 func _ready() -> void:
@@ -42,9 +45,11 @@ func _ready() -> void:
 	target_rotation = quaternion
 	if multiplayer.is_server():
 		# Only the server simulates the body, so it hears the bounces and tells the clients.
+		# body_shape_entered, not body_entered: Terrain3D's collision is a physics-server body
+		# with no node, and body_entered only fires for bodies that have one.
 		contact_monitor = true
-		max_contacts_reported = maxi(max_contacts_reported, 1)
-		body_entered.connect(_on_body_entered)
+		max_contacts_reported = maxi(max_contacts_reported, 4)
+		body_shape_entered.connect(_on_body_shape_entered)
 	else:
 		freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 		freeze = true
@@ -54,6 +59,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if multiplayer.is_server():
+		pre_step_speed = linear_velocity.length()
 		if not armed:
 			dud_remaining -= delta
 			if dud_remaining <= 0.0:
@@ -79,8 +85,12 @@ func _physics_process(delta: float) -> void:
 		quaternion = quaternion.slerp(target_rotation, weight)
 
 
-func _on_body_entered(_body: Node) -> void:
-	var speed := linear_velocity.length()
+func _on_body_shape_entered(_body_rid: RID, _body: Node, _body_shape_index: int, _local_shape_index: int) -> void:
+	on_impact(maxf(pre_step_speed, linear_velocity.length()))
+
+
+## Server: the grenade hit something at `speed` m/s.
+func on_impact(speed: float) -> void:
 	var now := Time.get_ticks_msec()
 	if speed < IMPACT_MIN_SPEED or now - last_impact_msec < IMPACT_MIN_INTERVAL_MSEC:
 		return

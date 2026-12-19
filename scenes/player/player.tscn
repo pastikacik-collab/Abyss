@@ -5,7 +5,7 @@
 [ext_resource type="Script" uid="uid://lrqry13gsuk1" path="res://scripts/player/health_component.gd" id="3_health"]
 [ext_resource type="Script" uid="uid://brd6ghu8eckmo" path="res://scripts/inventory/item_container.gd" id="4_inventory"]
 [ext_resource type="Script" path="res://scripts/player/equipment_controller.gd" id="6_equipment"]
-[ext_resource type="AudioStream" uid="uid://cxvhljs212ci7" path="res://audio/player/Footsteps Grass Sound Effect (HD).mp3" id="10_h17s1"]
+[ext_resource type="AudioStream" uid="uid://qyjgals7eabh" path="res://audio/player/walk.mp3" id="10_h17s1"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_kdqbs"]
 size = Vector3(0.9398041, 1.6032715, 1.2495623)
@@ -1004,4 +1004,12 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
 stream = ExtResource("10_h17s1")
 unit_size = 5.0
 max_distance = 32.0
+parameters/looping = true
+
+[node name="SprintFootsteps" type="AudioStreamPlayer3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
+stream = ExtResource("10_h17s1")
+pitch_scale = 1.35
+unit_size = 6.0
+max_distance = 40.0
 parameters/looping = true

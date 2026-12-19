@@ -43,6 +43,7 @@ const LEAN_CAMERA_ROLL_DEGREES := 15.0
 @onready var state: PlayerState = $State
 @onready var interaction_service: InteractionService = get_node("/root/GameRoot/InteractionService")
 @onready var footsteps: AudioStreamPlayer3D = $Footsteps
+@onready var sprint_footsteps: AudioStreamPlayer3D = $SprintFootsteps
 ## The whole inventory; its first slots are the hotbar.
 @onready var hotbar: ItemContainer = $Inventory
 @onready var equipment: EquipmentController = $Equipment
@@ -194,10 +195,21 @@ func update_footsteps() -> void:
 	var moving := Vector2(velocity.x, velocity.z).length() > 0.2
 	var grounded: bool = is_on_floor() if multiplayer.is_server() else server_is_on_floor
 	var should_play := moving and grounded and state.status == PlayerState.LifeStatus.ALIVE
-	if should_play and not footsteps.playing:
-		footsteps.play()
-	elif not should_play and footsteps.playing:
-		footsteps.stop()
+	# Speed tells sprinting from walking on every peer, without replicating the sprint key.
+	var sprinting := should_play and is_sprint_speed(Vector2(velocity.x, velocity.z).length())
+	set_footsteps_playing(footsteps, should_play and not sprinting)
+	set_footsteps_playing(sprint_footsteps, sprinting)
+
+
+static func is_sprint_speed(horizontal_speed: float) -> bool:
+	return horizontal_speed > (MOVE_SPEED + SPRINT_SPEED) * 0.5
+
+
+static func set_footsteps_playing(player: AudioStreamPlayer3D, should_play: bool) -> void:
+	if should_play and not player.playing:
+		player.play()
+	elif not should_play and player.playing:
+		player.stop()
 
 
 func read_hotbar_selection() -> void:
@@ -508,7 +520,8 @@ func simulate_server_movement(delta: float) -> void:
 	var direction := global_transform.basis * Vector3(move_input.x, 0.0, move_input.y)
 	direction.y = 0.0
 	direction = direction.limit_length(1.0)
-	var movement_speed := CROUCH_SPEED if server_crouch_active else (SPRINT_SPEED if sprint_input else MOVE_SPEED)
+	var sprinting := sprint_input and can_sprint_with(move_input)
+	var movement_speed := CROUCH_SPEED if server_crouch_active else (SPRINT_SPEED if sprinting else MOVE_SPEED)
 	velocity.x = direction.x * movement_speed
 	velocity.z = direction.z * movement_speed
 	if is_on_floor() and velocity.y <= 0.0:
@@ -516,6 +529,12 @@ func simulate_server_movement(delta: float) -> void:
 	else:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
+
+
+## Sprint only works while moving forward (W held): never straight sideways or backwards.
+## W with A or D still sprints; W with S cancels out and doesn't.
+static func can_sprint_with(movement_input: Vector2) -> bool:
+	return movement_input.y < -0.1
 
 
 static func can_start_jump(jump_pressed: bool, is_grounded: bool, is_alive: bool, cooldown_over: bool = true) -> bool:

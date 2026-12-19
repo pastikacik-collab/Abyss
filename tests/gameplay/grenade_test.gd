@@ -513,3 +513,4 @@ func test_sound_wiring() -> void:
 		"the softest bounce plays quietest")
 	expect_near(Grenade.get_impact_volume_offset(20.0), 0.0, 0.01, "a hard bounce plays at full volume")
 	expect(Grenade.get_impact_volume_offset(3.0) < Grenade.get_impact_volume_offset(6.0), "louder the harder it lands")
+	expect(Grenade.new().has_method("_on_body_shape_entered"), "bounces are heard from shape contacts, so node-less ground like Terrain3D counts")
