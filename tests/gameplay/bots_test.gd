@@ -45,12 +45,10 @@ func run_tests() -> Variant:
 	bot._physics_process(0.6)
 	expect_near(p1.get_node("Health").current_health, 90.0, 0.01, "bot deals 10 damage after 1s cooldown")
 
-	# Drop p1 HP to 5 and finish off across 2 attacks (incapacitate + eliminate)
+	# Drop p1 HP to 5: the next attack kills
 	p1.get_node("Health").current_health = 5.0
 	bot._physics_process(1.1)
-	expect_eq(p1.state.status, player_state_script.LifeStatus.INCAPACITATED, "bot attack incapacitates low HP player")
-	bot._physics_process(1.1)
-	expect(fixture.players.get_player(1) == null, "follow-up bot attack eliminates and removes player")
+	expect(fixture.players.get_player(1) == null, "a lethal bot attack eliminates and removes the player")
 	expect_eq(fixture.match_director.phase, fixture.match_director.Phase.COMPLETE, "match completes after bot eliminates p1")
 
 	# Remove bots

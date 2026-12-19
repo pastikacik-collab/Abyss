@@ -272,6 +272,7 @@ func test_game_scene_mode_switch() -> void:
 	expect(director.mode is SandboxMode, "End match goes back to the sandbox")
 	expect(not game_root.match_hud.visible, "the match HUD hides")
 	expect(game_root.pause_menu.random_spawns_button.visible, "the sandbox tools are back for the admin")
+	expect_eq(zone.final_radius, 1000.0, "the sandbox does not start the shrinking zone (it is switched off)")
 	game_root.queue_free()
 	await process_frame
 	root.get_node("NetworkSession").call("close_session")

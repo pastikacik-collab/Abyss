@@ -41,11 +41,9 @@ func run_tests() -> Variant:
 	expect_near(inside_player.get_node("Health").current_health, 100.0, 0.01, "inside player takes no zone damage")
 	expect_near(outside_player.get_node("Health").current_health, 40.0, 0.01, "outside player takes 60 zone damage")
 
-	# Two more ticks: incapacitate then eliminate outside_player
+	# The next tick that empties the health eliminates outside_player
 	zone._process(1.0)
-	expect_eq(outside_player.state.status, player_state_script.LifeStatus.INCAPACITATED, "second tick incapacitates outside player")
-	zone._process(1.0)
-	expect(fixture.players.get_player(2) == null, "third tick eliminates and removes outside player")
+	expect(fixture.players.get_player(2) == null, "a lethal tick eliminates and removes outside player")
 	expect_eq(fixture.match_director.phase, fixture.match_director.Phase.COMPLETE, "match completes after zone elimination")
 
 	# Shrink clamps at final_radius

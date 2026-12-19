@@ -33,6 +33,8 @@ var spectator: SpectatorCamera
 var elimination_serial := 0
 
 const ADMIN_NAME := "Vamex1"
+## The shrinking sandbox zone hurts players outside it. It has no visuals yet, so it stays off.
+const ZONE_ENABLED := false
 ## Seconds the elimination screen shows in Team Deathmatch before spectating starts.
 const SPECTATE_DELAY := 2.0
 
@@ -437,7 +439,10 @@ func apply_mode_world() -> void:
 		if extraction != null:
 			extraction.register_point("test_exit", Vector3(0.0, 0.0, -20.0))
 		if zone != null:
-			zone.start_zone(Vector3.ZERO, 50.0, 8.0, 1200.0)
+			if ZONE_ENABLED:
+				zone.start_zone(Vector3.ZERO, 50.0, 8.0, 1200.0)
+			else:
+				zone.stop_zone()
 	elif zone != null:
 		zone.stop_zone()
 	if not match_director.allows_bots():

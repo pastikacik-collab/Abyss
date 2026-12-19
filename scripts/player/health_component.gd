@@ -11,6 +11,9 @@ signal revived
 @export var maximum_health := 100.0
 @export var revive_health := 35.0
 @export var body_part_max_health := 100.0
+## Off: reaching 0 health eliminates at once. On: the player goes down (incapacitated) first and
+## can be revived, and the next hit eliminates.
+@export var incapacitation_enabled := false
 
 var current_health := 100.0
 var is_incapacitated := false
@@ -46,7 +49,11 @@ func apply_damage(amount: float) -> bool:
 		return true
 	current_health = maxf(current_health - amount, 0.0)
 	health_changed.emit(current_health, maximum_health)
-	if current_health <= 0.0:
+	if current_health <= 0.0 and not incapacitation_enabled:
+		var state := get_parent().get_node("State") as PlayerState
+		state.status = PlayerState.LifeStatus.ELIMINATED
+		eliminated.emit()
+	elif current_health <= 0.0:
 		is_incapacitated = true
 		get_parent().get_node("State").status = PlayerState.LifeStatus.INCAPACITATED
 		incapacitated.emit()

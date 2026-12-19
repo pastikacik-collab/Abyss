@@ -47,7 +47,23 @@ func run_tests() -> Variant:
 	expect_near(health.current_health, 60.0, 0.001, "health reduced to 60")
 	expect(not health.is_incapacitated, "should not be incapacitated at 60 HP")
 
-	# Lethal damage -> INCAPACITATED
+	# The downed state is off by default: reaching 0 health eliminates at once.
+	var quick_actor := Node3D.new()
+	var quick_state: Node = state_script.new()
+	quick_state.name = "State"
+	var quick_health: Node = health_script.new()
+	quick_health.name = "Health"
+	quick_actor.add_child(quick_state)
+	quick_actor.add_child(quick_health)
+	root.add_child(quick_actor)
+	expect(not quick_health.incapacitation_enabled, "players are not downed before dying")
+	expect(quick_health.apply_damage(150.0), "lethal damage accepted")
+	expect(not quick_health.is_incapacitated, "lethal damage does not down the player")
+	expect_eq(quick_state.status, state_script.LifeStatus.ELIMINATED, "lethal damage eliminates at once")
+	quick_actor.free()
+
+	# With the downed state on: lethal damage -> INCAPACITATED
+	health.incapacitation_enabled = true
 	expect(health.apply_damage(90.0), "overkill damage accepted")
 	expect_near(health.current_health, 0.0, 0.001, "health clamps to 0")
 	expect(health.is_incapacitated, "is_incapacitated should be true")
@@ -73,6 +89,7 @@ func run_tests() -> Variant:
 	actor2.add_child(state2)
 	actor2.add_child(health2)
 	root.add_child(actor2)
+	health2.incapacitation_enabled = true
 	expect(health2.apply_damage(100.0), "actor2 incapacitated")
 	expect(health2.eliminate(), "eliminate() succeeds from INCAPACITATED")
 	expect_eq(state2.status, state_script.LifeStatus.ELIMINATED, "actor2 status becomes ELIMINATED")

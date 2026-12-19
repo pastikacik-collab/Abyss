@@ -74,14 +74,13 @@ func run_tests() -> Variant:
 	bare_node.free()
 	expect(not combat.apply_projectile_hit(RefCounted.new(), bullet, 1.0), "non-Node3D collider rejected")
 
-	# Head hit: 60 x2 head multiplier = 120 -> head part and health to 0 -> incapacitated
+	# Head hit: 60 x2 head multiplier = 120 -> head part and health to 0 -> dead at once
 	var health: Node = target.get_node("Health")
 	var head_hitbox: Area3D = target.find_child("HeadHitbox", true, false)
 	var torso_hitbox: Area3D = target.find_child("TorsoHitbox", true, false)
 	expect(combat.apply_projectile_hit(head_hitbox, bullet, 1.0, 10), "head hitbox resolves player health")
 	expect_near(float(health.body_part_health["head"]), 0.0, 0.01, "head takes double damage")
-	expect_eq(target.state.status, player_state_script.LifeStatus.INCAPACITATED, "target is INCAPACITATED")
-	expect(combat.apply_projectile_hit(torso_hitbox, bullet, 1.0, 10), "a hit on a downed player eliminates them")
+	expect_eq(target.state.status, player_state_script.LifeStatus.ELIMINATED, "a lethal head shot kills at once, no downed state")
 	expect(fixture.players.get_player(20) == null, "eliminated player removed from PlayerRegistry")
 	expect_eq(fixture.game_root.get("eliminations"), [[10, 20]], "the shooter gets exactly one kill")
 	expect(not combat.apply_projectile_hit(torso_hitbox, bullet, 1.0, 10), "the dead body takes no more hits")
@@ -91,8 +90,7 @@ func run_tests() -> Variant:
 	var bot_id: int = fixture.bots.spawn_bot(Vector3(5.0, 0.0, 5.0))
 	var bot: CharacterBody3D = fixture.bots.bots[bot_id]
 	bdef.damage = 100.0
-	expect(combat.apply_projectile_hit(bot, bullet, 1.0), "first lethal hit incapacitates bot")
-	expect(combat.apply_projectile_hit(bot, bullet, 1.0), "second hit eliminates and removes bot")
+	expect(combat.apply_projectile_hit(bot, bullet, 1.0), "a lethal hit eliminates the bot")
 	expect(not fixture.bots.bots.has(bot_id), "eliminated bot removed from BotDirector")
 
 	# Dry weapon & projectile capacity cap
