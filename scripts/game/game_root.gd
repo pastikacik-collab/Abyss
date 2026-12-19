@@ -32,11 +32,20 @@ var spectator: SpectatorCamera
 ## Bumped on every elimination and new round, so a stale "start spectating" timer does nothing.
 var elimination_serial := 0
 
+const TERRAIN_PATH := ^"World/Terrain3D"
 const ADMIN_NAME := "Vamex1"
 ## The shrinking sandbox zone hurts players outside it. It has no visuals yet, so it stays off.
 const ZONE_ENABLED := false
 ## Seconds the elimination screen shows in Team Deathmatch before spectating starts.
 const SPECTATE_DELAY := 2.0
+
+
+## Before the children enter the tree: give the terrain a level-of-detail target, so it doesn't
+## look for a camera at startup (there is none until a player spawns, and never on a server).
+func _enter_tree() -> void:
+	var terrain := get_node_or_null(TERRAIN_PATH) as Node3D
+	if terrain != null:
+		terrain.set("clipmap_target", self)
 
 
 func _ready() -> void:
@@ -140,6 +149,19 @@ func _process(_delta: float) -> void:
 		update_status("Host on :%d | %d players" % [NetworkSession.get_port_from_args(), players.get_player_count()])
 	update_body_part_health_display()
 	update_hotbar_display()
+	update_terrain_target()
+
+
+## The terrain's detail follows the camera in use (the player's or the spectator's), or this node
+## while there is none.
+func update_terrain_target() -> void:
+	var terrain := get_node_or_null(TERRAIN_PATH) as Node3D
+	if terrain == null:
+		return
+	var camera := get_viewport().get_camera_3d()
+	var target: Node3D = camera if camera != null else self
+	if terrain.get("clipmap_target") != target:
+		terrain.set("clipmap_target", target)
 
 
 func update_hotbar_display() -> void:
