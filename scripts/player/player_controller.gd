@@ -249,7 +249,8 @@ func disable_after_elimination() -> void:
 ## After each skeleton pose: keeps where the head looks but takes the animation's roll out of the
 ## view, leaving only the lean's tilt.
 func level_camera() -> void:
-	if not camera.current:
+	# The skeleton can still update while a dead or removed body is leaving the tree.
+	if not camera.is_inside_tree() or not camera.current:
 		return
 	var camera_basis := camera.global_basis
 	var forward := -camera_basis.z.normalized()
