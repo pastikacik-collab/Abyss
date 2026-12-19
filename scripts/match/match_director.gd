@@ -166,7 +166,27 @@ func allows_playtest_controls() -> bool:
 ## Server: sends the mode's state to every peer (and to itself).
 func broadcast_match_state() -> void:
 	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
-		receive_match_state.rpc(mode.get_match_state())
+		receive_match_state.rpc(build_match_state())
+
+
+## The mode's state plus match-wide options every peer needs.
+func build_match_state() -> Dictionary:
+	var state := mode.get_match_state()
+	state["debug_projectiles"] = settings.debug_projectiles
+	return state
+
+
+## Server: turns the debug bullet trails on or off for everyone, without restarting the match.
+func set_debug_projectiles(enabled: bool) -> void:
+	if not multiplayer.is_server():
+		return
+	settings.debug_projectiles = enabled
+	broadcast_match_state()
+
+
+## True when bullets should draw debug trails and impact spheres (from the server's state).
+func is_debug_projectiles_on() -> bool:
+	return bool(match_state.get("debug_projectiles", false))
 
 
 ## Server: sends the state to one peer, e.g. a player who just joined.
@@ -174,9 +194,9 @@ func send_match_state_to(peer_id: int) -> void:
 	if not multiplayer.is_server():
 		return
 	if peer_id == multiplayer.get_unique_id():
-		receive_match_state(mode.get_match_state())
+		receive_match_state(build_match_state())
 	elif multiplayer.get_peers().has(peer_id):
-		receive_match_state.rpc_id(peer_id, mode.get_match_state())
+		receive_match_state.rpc_id(peer_id, build_match_state())
 
 
 @rpc("authority", "call_local", "reliable")

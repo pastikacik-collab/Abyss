@@ -24,6 +24,10 @@ const WHIZZ_MAX_PITCH_SCALE := 1.2
 const WHIZZ_MIN_VOLUME_DB := -8.0
 const WHIZZ_MAX_VOLUME_DB := -2.0
 const PROJECTILE_VISUAL_SCENE: PackedScene = preload("res://scenes/weapons/projectile_visual.tscn")
+## Debug bullet trails (a match setting the admin can turn on).
+const DEBUG_COLOR := Color(1.0, 0.1, 0.1, 1.0)
+const DEBUG_LIFETIME := 8.0
+const DEBUG_SPHERE_RADIUS := 0.05
 
 @onready var combat_service: CombatService = get_node("/root/GameRoot/CombatService")
 @onready var players: PlayerRegistry = get_node("/root/GameRoot/World/Players")
@@ -314,6 +318,7 @@ func update_projectile_visuals(delta: float) -> void:
 		visual.global_position = visual_position
 		if velocity.length_squared() > 0.0001:
 			visual.look_at(visual_position + velocity.normalized(), Vector3.UP)
+		extend_debug_trail(visual_state.get("trail") as MeshInstance3D, visual_position)
 		check_for_bullet_whizz(projectile_id, visual_state, previous_position, visual_position)
 		if is_range_spent(float(visual_state.distance_travelled), float(visual_state.maximum_range)):
 			remove_projectile_visual(projectile_id)
@@ -388,7 +393,8 @@ func create_projectile_visual(
 		"distance_travelled": 0.0,
 		"whizz_played": false,
 		"client_shot_id": client_shot_id,
-		"visual": visual
+		"visual": visual,
+		"trail": create_debug_trail(origin) if is_debug_projectiles_on() else null
 	}
 
 
@@ -496,7 +502,78 @@ func remove_projectile_visual(projectile_id: int) -> void:
 	var visual: Node3D = visual_state.visual
 	if is_instance_valid(visual):
 		visual.queue_free()
+	var trail := visual_state.get("trail") as MeshInstance3D
+	if is_instance_valid(trail):
+		free_after_debug_lifetime(trail)
 	projectile_visuals.erase(projectile_id)
+
+
+# --- Debug trails ------------------------------------------------------------------------------
+
+func is_debug_projectiles_on() -> bool:
+	if DisplayServer.get_name() == "headless":
+		return false
+	var director := get_node_or_null("/root/GameRoot/MatchDirector") as MatchDirector
+	return director != null and director.is_debug_projectiles_on()
+
+
+static func create_debug_material() -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = DEBUG_COLOR
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return material
+
+
+## A red line that follows one bullet. Its points live in the "points" meta.
+func create_debug_trail(origin: Vector3) -> MeshInstance3D:
+	var trail := MeshInstance3D.new()
+	trail.name = "DebugTrail"
+	trail.top_level = true
+	trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	trail.mesh = ImmediateMesh.new()
+	trail.material_override = create_debug_material()
+	trail.set_meta("points", PackedVector3Array([origin]))
+	add_child(trail)
+	trail.global_transform = Transform3D.IDENTITY
+	return trail
+
+
+func extend_debug_trail(trail: MeshInstance3D, point: Vector3) -> void:
+	if not is_instance_valid(trail):
+		return
+	var points: PackedVector3Array = trail.get_meta("points")
+	points.append(point)
+	trail.set_meta("points", points)
+	var mesh := trail.mesh as ImmediateMesh
+	mesh.clear_surfaces()
+	mesh.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
+	for trail_point in points:
+		mesh.surface_add_vertex(trail_point)
+	mesh.surface_end()
+
+
+## A small red sphere where a bullet hit.
+func create_debug_impact_sphere(impact_position: Vector3) -> MeshInstance3D:
+	var marker := MeshInstance3D.new()
+	marker.name = "DebugImpact"
+	var sphere := SphereMesh.new()
+	sphere.radius = DEBUG_SPHERE_RADIUS
+	sphere.height = DEBUG_SPHERE_RADIUS * 2.0
+	marker.mesh = sphere
+	marker.material_override = create_debug_material()
+	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	marker.top_level = true
+	add_child(marker)
+	marker.global_position = impact_position
+	free_after_debug_lifetime(marker)
+	return marker
+
+
+func free_after_debug_lifetime(node: Node) -> void:
+	get_tree().create_timer(DEBUG_LIFETIME).timeout.connect(func() -> void:
+		if is_instance_valid(node):
+			node.queue_free()
+	)
 
 
 static func is_range_spent(distance_travelled: float, maximum_range: float) -> bool:
@@ -597,6 +674,8 @@ func show_impact_effect(impact_position: Vector3, impact_normal: Vector3, impact
 	if not impact_position.is_finite() or not impact_normal.is_finite():
 		return
 	ParticleEffects.spawn_impact(self, impact_position, impact_normal, impact_kind)
+	if is_debug_projectiles_on():
+		create_debug_impact_sphere(impact_position)
 
 
 @rpc("authority", "call_remote", "unreliable")

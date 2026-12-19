@@ -8,6 +8,8 @@ signal team_change_requested(peer_id: int, team_id: int)
 signal shuffle_requested
 signal end_match_requested
 signal close_requested
+## Applied at once, not on Start.
+signal debug_projectiles_toggled(enabled: bool)
 
 const SPIN_FIELDS: Array[Dictionary] = [
 	{"key": "rounds_to_win", "label": "Rounds to win", "min": 1, "max": 30, "step": 1, "suffix": ""},
@@ -27,6 +29,7 @@ var mode_option: OptionButton
 var spin_boxes: Dictionary[String, SpinBox] = {}
 var check_boxes: Dictionary[String, CheckBox] = {}
 var roster_rows: VBoxContainer
+var debug_projectiles_check: CheckBox
 var roster_note: Label
 ## Settings as last received from the server; values this screen has no control for come from here.
 var current_settings: Dictionary = {}
@@ -93,6 +96,11 @@ func build() -> void:
 		var check := CheckBox.new()
 		form.add_child(check)
 		check_boxes[str(field.key)] = check
+	add_form_label(form, "Debug bullet trails")
+	debug_projectiles_check = CheckBox.new()
+	debug_projectiles_check.tooltip_text = "Red trails and impact spheres for every bullet. Applies at once, for everyone."
+	debug_projectiles_check.toggled.connect(func(enabled: bool) -> void: debug_projectiles_toggled.emit(enabled))
+	form.add_child(debug_projectiles_check)
 
 	var team_panel := VBoxContainer.new()
 	team_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -152,6 +160,7 @@ func show_data(settings: Dictionary, roster: Array, current_mode: int) -> void:
 	_on_rounds_to_win_changed(spin_boxes["rounds_to_win"].value)
 	for key in check_boxes:
 		check_boxes[key].set_pressed_no_signal(bool(settings.get(key, false)))
+	debug_projectiles_check.set_pressed_no_signal(bool(settings.get("debug_projectiles", false)))
 	show_roster(roster, current_mode == MatchSettings.Mode.TEAM_DEATHMATCH)
 	refresh_enabled()
 
@@ -202,6 +211,7 @@ func read_settings() -> Dictionary:
 		settings[key] = int(spin_boxes[key].value)
 	for key in check_boxes:
 		settings[key] = check_boxes[key].button_pressed
+	settings["debug_projectiles"] = debug_projectiles_check.button_pressed
 	return settings
 
 

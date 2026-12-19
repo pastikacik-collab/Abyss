@@ -50,6 +50,7 @@ func _ready() -> void:
 	match_settings_screen.team_change_requested.connect(func(peer_id: int, team_id: int) -> void: send_admin_request(&"set_player_team", [peer_id, team_id]))
 	match_settings_screen.shuffle_requested.connect(func() -> void: send_admin_request(&"shuffle_teams"))
 	match_settings_screen.end_match_requested.connect(func() -> void: send_admin_request(&"end_match"))
+	match_settings_screen.debug_projectiles_toggled.connect(func(enabled: bool) -> void: send_admin_request(&"set_debug_projectiles", [enabled]))
 	match_settings_screen.close_requested.connect(close_pause_menu)
 	match_director.match_state_changed.connect(_on_match_state_changed)
 	match_director.match_started.connect(reset_player_stats)
@@ -65,7 +66,7 @@ func _ready() -> void:
 	NetworkSession.connection_failed.connect(on_connection_failed)
 	if DisplayServer.get_name() == "headless":
 		connection_screen.visible = false
-		var error := NetworkSession.host()
+		var error := NetworkSession.host(NetworkSession.get_port_from_args())
 		if error != OK:
 			get_tree().quit(1)
 			return
@@ -102,7 +103,7 @@ func start_server_game() -> void:
 		pause_menu.set_match_controls_visible(true)
 		pause_menu.set_admin_controls_visible(NetworkSession.player_name == ADMIN_NAME)
 		add_server_player(multiplayer.get_unique_id())
-	update_status("Host on :%d | %d players" % [NetworkSession.DEFAULT_PORT, players.get_player_count()])
+	update_status("Host on :%d | %d players" % [NetworkSession.get_port_from_args(), players.get_player_count()])
 
 
 func join_startup_address() -> void:
@@ -136,7 +137,7 @@ func get_join_address_from_args() -> String:
 
 func _process(_delta: float) -> void:
 	if NetworkSession.is_server():
-		update_status("Host on :%d | %d players" % [NetworkSession.DEFAULT_PORT, players.get_player_count()])
+		update_status("Host on :%d | %d players" % [NetworkSession.get_port_from_args(), players.get_player_count()])
 	update_body_part_health_display()
 	update_hotbar_display()
 
@@ -578,6 +579,13 @@ func request_shuffle_teams() -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
+func request_set_debug_projectiles(enabled: Variant) -> void:
+	var sender_id := get_admin_sender()
+	if sender_id != 0 and enabled is bool:
+		admin_set_debug_projectiles(sender_id, enabled)
+
+
+@rpc("any_peer", "call_remote", "reliable")
 func request_end_match() -> void:
 	var sender_id := get_admin_sender()
 	if sender_id != 0:
@@ -602,6 +610,11 @@ func admin_set_player_team(requester_id: int, peer_id: int, team_id: int) -> voi
 func admin_shuffle_teams(requester_id: int) -> void:
 	match_director.shuffle_teams()
 	refresh_scoreboard()
+	send_match_settings_to(requester_id)
+
+
+func admin_set_debug_projectiles(requester_id: int, enabled: bool) -> void:
+	match_director.set_debug_projectiles(enabled)
 	send_match_settings_to(requester_id)
 
 

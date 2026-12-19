@@ -25,6 +25,8 @@ const MODE_ARG_PREFIX := "--mode="
 @export var team_kill_penalty: bool = true
 @export var auto_balance: bool = true
 @export var swap_sides_at_half: bool = true
+## Debugging aid: bullets leave a red trail and a small red sphere where they hit, for everyone.
+@export var debug_projectiles: bool = false
 
 
 func clamp_values() -> void:
@@ -52,6 +54,7 @@ func to_dict() -> Dictionary:
 		"team_kill_penalty": team_kill_penalty,
 		"auto_balance": auto_balance,
 		"swap_sides_at_half": swap_sides_at_half,
+		"debug_projectiles": debug_projectiles,
 	}
 
 
@@ -70,6 +73,7 @@ static func from_dict(data: Dictionary) -> MatchSettings:
 	settings.team_kill_penalty = _read_bool(data, "team_kill_penalty", settings.team_kill_penalty)
 	settings.auto_balance = _read_bool(data, "auto_balance", settings.auto_balance)
 	settings.swap_sides_at_half = _read_bool(data, "swap_sides_at_half", settings.swap_sides_at_half)
+	settings.debug_projectiles = _read_bool(data, "debug_projectiles", settings.debug_projectiles)
 	settings.clamp_values()
 	return settings
 

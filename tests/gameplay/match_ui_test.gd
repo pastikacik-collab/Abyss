@@ -151,6 +151,13 @@ func test_settings_screen() -> void:
 	screen.start_requested.emit(screen.read_settings())
 	expect_eq(int(starts[0].mode), MatchSettings.Mode.SANDBOX, "start sends the chosen mode")
 
+	var debug_toggles: Array = []
+	screen.debug_projectiles_toggled.connect(func(enabled: bool) -> void: debug_toggles.append(enabled))
+	expect(not screen.debug_projectiles_check.disabled, "the debug trail toggle works in every mode")
+	screen.debug_projectiles_check.button_pressed = true
+	expect_eq(debug_toggles, [true], "ticking debug trails asks for them at once")
+	expect(bool(screen.read_settings().debug_projectiles), "and a restart keeps them on")
+
 	screen.show_data(settings, roster, MatchSettings.Mode.SANDBOX)
 	expect_eq((screen.roster_rows.get_child(0) as HBoxContainer).get_child_count(), 1, "no team buttons before a team match")
 	screen.free()
@@ -260,6 +267,31 @@ func test_game_scene_mode_switch() -> void:
 	var zone: ZoneController = game_root.get_node("ZoneController")
 	expect_near(zone.current_radius, 1000.0, 0.01, "the shrinking zone is off")
 	expect_eq(game_root.match_settings_screen.mode_option.get_selected_id(), MatchSettings.Mode.TEAM_DEATHMATCH, "the admin's screen shows the new settings")
+
+	# Debug bullet trails: off by default, switched on for everyone without a restart.
+	expect(not director.is_debug_projectiles_on(), "debug trails start off")
+	game_root.request_set_debug_projectiles(true)
+	expect(not director.is_debug_projectiles_on(), "a non-admin can't turn debug trails on")
+	var round_before: int = int(director.match_state.get("round", 0))
+	game_root.admin_set_debug_projectiles(1, true)
+	expect(director.is_debug_projectiles_on(), "the admin turns debug trails on")
+	expect(bool(director.match_state.debug_projectiles), "every peer is told in the match state")
+	expect_eq(int(director.match_state.get("round", 0)), round_before, "the match keeps going")
+	expect(MatchSettings.from_dict(director.settings.to_dict()).debug_projectiles, "the setting survives the settings round trip")
+	game_root.admin_set_debug_projectiles(1, false)
+	expect(not director.is_debug_projectiles_on(), "and off again")
+
+	var projectiles: ProjectileService = game_root.get_node("World/ProjectileService")
+	var trail := projectiles.create_debug_trail(Vector3.ZERO)
+	projectiles.extend_debug_trail(trail, Vector3(0.0, 0.0, -5.0))
+	projectiles.extend_debug_trail(trail, Vector3(0.0, -0.1, -10.0))
+	expect_eq((trail.get_meta("points") as PackedVector3Array).size(), 3, "a trail keeps every point the bullet passed")
+	expect_eq((trail.mesh as ImmediateMesh).get_surface_count(), 1, "and draws them as one red line")
+	expect((trail.material_override as StandardMaterial3D).albedo_color == ProjectileService.DEBUG_COLOR, "the trail is red")
+	var sphere := projectiles.create_debug_impact_sphere(Vector3(1.0, 2.0, 3.0))
+	expect(sphere.global_position.is_equal_approx(Vector3(1.0, 2.0, 3.0)) and is_equal_approx((sphere.mesh as SphereMesh).radius, ProjectileService.DEBUG_SPHERE_RADIUS), "a small sphere marks the impact")
+	trail.free()
+	sphere.free()
 
 	game_root.add_server_player_named(10, "Ten")
 	var mode := director.mode as TeamDeathmatchMode

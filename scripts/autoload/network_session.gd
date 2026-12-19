@@ -32,14 +32,20 @@ func _ready() -> void:
 var server_address: String = ""
 
 
+## The UDP port from a --port= launch argument, else DEFAULT_PORT.
+static func get_port_from_args() -> int:
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--port="):
+			return clampi(int(argument.trim_prefix("--port=")), 1, 65535)
+	return DEFAULT_PORT
+
+
 func start_from_args() -> Error:
 	var address := ""
-	var port := DEFAULT_PORT
+	var port := get_port_from_args()
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--join="):
 			address = argument.trim_prefix("--join=")
-		elif argument.begins_with("--port="):
-			port = clampi(int(argument.trim_prefix("--port=")), 1, 65535)
 	if address.is_empty():
 		return host(port)
 	return join(address, port)
