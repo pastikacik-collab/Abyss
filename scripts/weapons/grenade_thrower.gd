@@ -312,7 +312,7 @@ func refresh_held_grenade() -> void:
 ## grenade has just removed this node (its slot emptied).
 func find_game_node(path: NodePath) -> Node:
 	var wielder := get_wielder()
-	var anchor: Node = wielder if wielder != null and wielder.is_inside_tree() else self
+	var anchor: Node = (wielder as Node) if wielder != null and wielder.is_inside_tree() else (self as Node)
 	return anchor.get_node_or_null(path) if anchor.is_inside_tree() else null
 
 

@@ -33,7 +33,7 @@ var server_address: String = ""
 
 
 ## The UDP port from a --port= launch argument, else DEFAULT_PORT.
-static func get_port_from_args() -> int:
+func get_port_from_args() -> int:
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--port="):
 			return clampi(int(argument.trim_prefix("--port=")), 1, 65535)
