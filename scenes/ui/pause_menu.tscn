@@ -57,29 +57,10 @@ theme_override_colors/font_color = Color(0.78, 0.8, 0.84, 1)
 theme_override_font_sizes/font_size = 14
 text = "WASD  move   ·   Shift  sprint   ·   Space  jump   ·   C  crouch\nQ / E  lean   ·   V  switch view   ·   Mouse  look\nLeft click  fire   ·   Right click  aim   ·   R  reload\n1–5  hotbar   ·   F  interact / extract   ·   Tab  scoreboard\nGrenades: hold right click to wind up, release to throw\n(hold longer to throw farther); left click while winding up cooks it"
 
-[node name="MatchSettingsButton" type="Button" parent="Center/Panel/Margin/Content"]
+[node name="AdminButton" type="Button" parent="Center/Panel/Margin/Content"]
 custom_minimum_size = Vector2(0, 40)
 visible = false
-text = "Match settings"
-
-[node name="MatchControlsLabel" type="Label" parent="Center/Panel/Margin/Content"]
-text = "Playtest match controls"
-horizontal_alignment = 1
-visible = false
-
-[node name="RespawnAllButton" type="Button" parent="Center/Panel/Margin/Content"]
-custom_minimum_size = Vector2(0, 40)
-text = "Respawn all players"
-
-[node name="RespawnSelfButton" type="Button" parent="Center/Panel/Margin/Content"]
-custom_minimum_size = Vector2(0, 40)
-text = "Respawn yourself"
-visible = false
-
-[node name="RandomSpawnsButton" type="Button" parent="Center/Panel/Margin/Content"]
-custom_minimum_size = Vector2(0, 40)
-text = "Teleport everybody to random spawns"
-visible = false
+text = "Admin"
 
 [node name="ContinueButton" type="Button" parent="Center/Panel/Margin/Content"]
 custom_minimum_size = Vector2(0, 40)
@@ -92,3 +73,48 @@ text = "Disconnect to join screen"
 [node name="QuitButton" type="Button" parent="Center/Panel/Margin/Content"]
 custom_minimum_size = Vector2(0, 40)
 text = "Quit game"
+
+[node name="AdminPanel" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(400, 0)
+visible = false
+
+[node name="Margin" type="MarginContainer" parent="Center/AdminPanel"]
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 24
+
+[node name="Content" type="VBoxContainer" parent="Center/AdminPanel/Margin"]
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Center/AdminPanel/Margin/Content"]
+theme_override_font_sizes/font_size = 28
+text = "ADMIN"
+horizontal_alignment = 1
+
+[node name="MatchSettingsButton" type="Button" parent="Center/AdminPanel/Margin/Content"]
+custom_minimum_size = Vector2(0, 40)
+text = "Match settings"
+
+[node name="MatchControlsLabel" type="Label" parent="Center/AdminPanel/Margin/Content"]
+text = "Playtest match controls"
+horizontal_alignment = 1
+visible = false
+
+[node name="RespawnAllButton" type="Button" parent="Center/AdminPanel/Margin/Content"]
+custom_minimum_size = Vector2(0, 40)
+text = "Respawn all players"
+
+[node name="RespawnSelfButton" type="Button" parent="Center/AdminPanel/Margin/Content"]
+custom_minimum_size = Vector2(0, 40)
+text = "Respawn yourself"
+visible = false
+
+[node name="RandomSpawnsButton" type="Button" parent="Center/AdminPanel/Margin/Content"]
+custom_minimum_size = Vector2(0, 40)
+text = "Teleport everybody to random spawns"
+visible = false
+
+[node name="BackButton" type="Button" parent="Center/AdminPanel/Margin/Content"]
+custom_minimum_size = Vector2(0, 40)
+text = "Back"

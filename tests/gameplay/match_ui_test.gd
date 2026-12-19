@@ -168,14 +168,27 @@ func test_pause_menu() -> void:
 	root.add_child(menu)
 	await process_frame
 	menu.set_admin_controls_visible(true)
+	expect(menu.admin_button.visible, "the admin sees the Admin button")
+	expect(not menu.is_admin_page_open(), "the menu opens on the main page")
+	menu.admin_button.pressed.emit()
+	expect(menu.is_admin_page_open(), "Admin opens the admin page")
+	expect(not menu.main_panel.visible, "the main page hides behind it")
+	menu.visible = false
+	menu.visible = true
+	expect(not menu.is_admin_page_open(), "reopening the menu goes back to the main page")
 	expect(menu.match_settings_button.visible, "the admin sees Match settings")
 	expect(menu.respawn_all_button.visible, "and the sandbox tools")
 	menu.set_playtest_controls_allowed(false)
 	expect(menu.match_settings_button.visible, "Match settings stays in a team match")
 	expect(not menu.respawn_all_button.visible, "the sandbox tools hide in a team match")
 	expect(not menu.random_spawns_button.visible, "random spawns too")
+	menu.show_admin_page()
 	menu.set_admin_controls_visible(false)
 	expect(not menu.match_settings_button.visible, "other players don't see Match settings")
+	expect(not menu.admin_button.visible, "or the Admin button")
+	expect(not menu.is_admin_page_open(), "losing admin closes the admin page")
+	menu.show_admin_page()
+	expect(not menu.is_admin_page_open(), "a non-admin can't open the admin page")
 	menu.free()
 
 

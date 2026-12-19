@@ -1,5 +1,5 @@
 extends CanvasLayer
-## In-game menu controls and master volume.
+## In-game menu controls and master volume. The admin's tools sit on a separate Admin page.
 
 signal continue_requested
 signal disconnect_requested
@@ -10,15 +10,19 @@ signal match_settings_requested
 
 @onready var volume_slider: HSlider = $Center/Panel/Margin/Content/VolumeSlider
 @onready var volume_label: Label = $Center/Panel/Margin/Content/VolumeLabel
-@onready var respawn_all_button: Button = $Center/Panel/Margin/Content/RespawnAllButton
-@onready var respawn_self_button: Button = $Center/Panel/Margin/Content/RespawnSelfButton
-@onready var random_spawns_button: Button = $Center/Panel/Margin/Content/RandomSpawnsButton
-@onready var match_settings_button: Button = $Center/Panel/Margin/Content/MatchSettingsButton
+@onready var main_panel: PanelContainer = $Center/Panel
+@onready var admin_panel: PanelContainer = $Center/AdminPanel
+@onready var admin_button: Button = $Center/Panel/Margin/Content/AdminButton
+@onready var respawn_all_button: Button = $Center/AdminPanel/Margin/Content/RespawnAllButton
+@onready var respawn_self_button: Button = $Center/AdminPanel/Margin/Content/RespawnSelfButton
+@onready var random_spawns_button: Button = $Center/AdminPanel/Margin/Content/RandomSpawnsButton
+@onready var match_settings_button: Button = $Center/AdminPanel/Margin/Content/MatchSettingsButton
+@onready var match_controls_label: Label = $Center/AdminPanel/Margin/Content/MatchControlsLabel
 
-var admin_controls_allowed := false
-var self_respawn_available := false
+var admin_controls_allowed: bool = false
+var self_respawn_available: bool = false
 ## False in team modes, where the sandbox's respawn and teleport tools would break the rounds.
-var playtest_controls_allowed := true
+var playtest_controls_allowed: bool = true
 
 
 func _ready() -> void:
@@ -28,10 +32,16 @@ func _ready() -> void:
 	$Center/Panel/Margin/Content/ContinueButton.pressed.connect(_on_continue_pressed)
 	$Center/Panel/Margin/Content/DisconnectButton.pressed.connect(_on_disconnect_pressed)
 	$Center/Panel/Margin/Content/QuitButton.pressed.connect(_on_quit_pressed)
-	$Center/Panel/Margin/Content/RespawnAllButton.pressed.connect(func(): respawn_all_requested.emit())
-	$Center/Panel/Margin/Content/RespawnSelfButton.pressed.connect(func(): respawn_self_requested.emit())
-	$Center/Panel/Margin/Content/RandomSpawnsButton.pressed.connect(func(): randomize_spawns_requested.emit())
-	match_settings_button.pressed.connect(func(): match_settings_requested.emit())
+	admin_button.pressed.connect(show_admin_page)
+	$Center/AdminPanel/Margin/Content/BackButton.pressed.connect(show_main_page)
+	respawn_all_button.pressed.connect(func() -> void: respawn_all_requested.emit())
+	respawn_self_button.pressed.connect(func() -> void: respawn_self_requested.emit())
+	random_spawns_button.pressed.connect(func() -> void: randomize_spawns_requested.emit())
+	match_settings_button.pressed.connect(func() -> void: match_settings_requested.emit())
+	# Every time the menu opens it starts on the main page.
+	visibility_changed.connect(func() -> void:
+		if visible:
+			show_main_page())
 	set_match_controls_visible(false)
 	_on_volume_changed(volume_slider.value)
 
@@ -55,10 +65,29 @@ func set_self_respawn_visible(visible_p: bool) -> void:
 	refresh_admin_controls()
 
 
+func show_admin_page() -> void:
+	if not admin_controls_allowed:
+		return
+	main_panel.visible = false
+	admin_panel.visible = true
+
+
+func show_main_page() -> void:
+	admin_panel.visible = false
+	main_panel.visible = true
+
+
+func is_admin_page_open() -> bool:
+	return admin_panel.visible
+
+
 func refresh_admin_controls() -> void:
-	var playtest_visible := admin_controls_allowed and playtest_controls_allowed
+	var playtest_visible: bool = admin_controls_allowed and playtest_controls_allowed
+	admin_button.visible = admin_controls_allowed
+	if not admin_controls_allowed and admin_panel.visible:
+		show_main_page()
 	match_settings_button.visible = admin_controls_allowed
-	$Center/Panel/Margin/Content/MatchControlsLabel.visible = playtest_visible
+	match_controls_label.visible = playtest_visible
 	respawn_all_button.visible = playtest_visible
 	respawn_self_button.visible = playtest_visible and self_respawn_available
 	random_spawns_button.visible = playtest_visible
