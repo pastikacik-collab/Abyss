@@ -110,8 +110,11 @@ func run_tests() -> Variant:
 	fixture.game_root.submit_player_name("Intruder")
 	expect_eq(fixture.game_root.player_names.size(), 1, "submit_player_name ignores unknown senders")
 
+	var previous_address: String = network_session.server_address
+	network_session.server_address = "5.222.67.134"
 	fixture.game_root.on_connected_to_server()
-	expect(hud_label.text.begins_with("Connected to server."), "on_connected_to_server updates HUD")
+	expect_eq(hud_label.text, "Connected to : 5.222.67.134", "the HUD shows which server it is connected to")
+	network_session.server_address = previous_address
 
 	fixture.game_root.on_connection_failed("Lost host")
 	expect(hud_label.text.begins_with("Lost host"), "on_connection_failed updates HUD")

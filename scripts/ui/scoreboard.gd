@@ -4,6 +4,7 @@ extends CanvasLayer
 
 const DEAD_COLOR := Color(0.55, 0.56, 0.6, 1.0)
 const COLUMN_WIDTH := 64
+const CONNECTION_REFRESH_SECONDS := 0.5
 
 @onready var title: Label = $Center/Panel/Margin/Content/Title
 @onready var header: HBoxContainer = $Center/Panel/Margin/Content/Header
@@ -11,6 +12,42 @@ const COLUMN_WIDTH := 64
 
 var entries: Array = []
 var match_state: Dictionary = {}
+var connection_label: Label
+var connection_refresh_left: float = 0.0
+
+
+func _ready() -> void:
+	connection_label = Label.new()
+	connection_label.name = "Connection"
+	connection_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	connection_label.add_theme_color_override("font_color", DEAD_COLOR)
+	$Center/Panel/Margin/Content.add_child(connection_label)
+	refresh_connection()
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		connection_refresh_left = 0.0
+		return
+	connection_refresh_left -= delta
+	if connection_refresh_left <= 0.0:
+		connection_refresh_left = CONNECTION_REFRESH_SECONDS
+		refresh_connection()
+
+
+func refresh_connection() -> void:
+	var network_session := get_node_or_null("/root/NetworkSession")
+	if network_session == null:
+		connection_label.text = ""
+		return
+	connection_label.text = format_connection(str(network_session.server_address), int(network_session.call("get_ping_msec")))
+
+
+static func format_connection(address: String, ping_msec: int) -> String:
+	if address.is_empty():
+		return "Not connected to a server"
+	var ping_text := "%d ms" % ping_msec if ping_msec >= 0 else "--"
+	return "Connected to %s   Ping: %s" % [address, ping_text]
 
 
 func set_entries(new_entries: Array) -> void:

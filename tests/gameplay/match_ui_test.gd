@@ -80,6 +80,12 @@ func test_match_hud() -> void:
 func test_scoreboard() -> void:
 	var scoreboard: CanvasLayer = (load("res://scenes/ui/scoreboard.tscn") as PackedScene).instantiate()
 	root.add_child(scoreboard)
+	var scoreboard_script: GDScript = scoreboard.get_script()
+	expect_eq(scoreboard_script.format_connection("5.222.67.134", 42), "Connected to 5.222.67.134   Ping: 42 ms", "the scoreboard shows server and ping")
+	expect_eq(scoreboard_script.format_connection("5.222.67.134", -1), "Connected to 5.222.67.134   Ping: --", "an unknown ping shows as --")
+	expect_eq(scoreboard_script.format_connection("", -1), "Not connected to a server", "no server joined")
+	expect(scoreboard.get_node_or_null("Center/Panel/Margin/Content/Connection") is Label, "the scoreboard has a connection line")
+	expect_eq(int(root.get_node("NetworkSession").call("get_ping_msec")), -1, "no ping without a server connection")
 	await process_frame
 	var entries := [
 		{"peer_id": 10, "name": "Ana", "kills": 1, "deaths": 0, "team": Team.Id.RED, "alive": true},

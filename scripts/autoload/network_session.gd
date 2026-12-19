@@ -28,6 +28,10 @@ func _ready() -> void:
 	multiplayer.server_disconnected.connect(on_server_disconnected)
 
 
+## The address this client last joined, shown in the HUD once connected.
+var server_address: String = ""
+
+
 func start_from_args() -> Error:
 	var address := ""
 	var port := DEFAULT_PORT
@@ -67,6 +71,7 @@ func join(address: String, port: int = DEFAULT_PORT) -> Error:
 		connection_failed.emit(message)
 		return error
 	multiplayer.multiplayer_peer = peer
+	server_address = address
 	print("Connecting to %s:%d…" % [address, port])
 	return OK
 
@@ -82,6 +87,18 @@ func is_server() -> bool:
 func disconnect_peer(peer_id: int) -> void:
 	if is_server() and peer != null:
 		peer.disconnect_peer(peer_id)
+
+
+## Round-trip time to the server in milliseconds, or -1 when this is not a connected client.
+func get_ping_msec() -> int:
+	if peer == null or is_server():
+		return -1
+	if peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		return -1
+	var server_peer: ENetPacketPeer = peer.get_peer(1)
+	if server_peer == null:
+		return -1
+	return int(server_peer.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
 
 
 func close_peer() -> void:

@@ -422,7 +422,7 @@ func on_connected_to_server() -> void:
 	startup_join_retries_left = 0
 	submit_player_name.rpc_id(1, NetworkSession.player_name)
 	pause_menu.set_admin_controls_visible(NetworkSession.player_name == ADMIN_NAME)
-	update_status("Connected to server.")
+	update_status("Connected to : %s" % NetworkSession.server_address)
 
 
 # --- Game modes -----------------------------------------------------------------------------------
