@@ -1,0 +1,76 @@
+[gd_resource type="Terrain3DAssets" format=3 uid="uid://beq070g7ji0mj"]
+
+[ext_resource type="PackedScene" uid="uid://dhh036xgy5xrw" path="res://scenes/enviroment/nature/birch.tscn" id="1_y3len"]
+[ext_resource type="PackedScene" uid="uid://chfh3dqwlwq5e" path="res://scenes/enviroment/nature/pine_1.tscn" id="2_tbsbj"]
+[ext_resource type="PackedScene" uid="uid://bvmxakq6rd30s" path="res://scenes/enviroment/nature/grass_green.tscn" id="3_m8ctg"]
+[ext_resource type="PackedScene" uid="uid://b3l6vjhdtdpf3" path="res://scenes/enviroment/nature/pine_2.tscn" id="4_q1nh8"]
+[ext_resource type="Texture2D" uid="uid://d1yfuolhoq42u" path="res://assets/textures/Color Maps/grass_1.png" id="5_kfakc"]
+[ext_resource type="Texture2D" uid="uid://dq71cd2dsqt2x" path="res://assets/textures/Normal Maps/grass_1_normal.png" id="6_jhwnu"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_onw00"]
+transparency = 4
+cull_mode = 2
+vertex_color_use_as_albedo = true
+backlight_enabled = true
+backlight = Color(0.5, 0.5, 0.5, 1)
+distance_fade_mode = 1
+distance_fade_min_distance = 128.0
+distance_fade_max_distance = 96.0
+metadata/terrain3d_generated_material = true
+
+[sub_resource type="Terrain3DMeshAsset" id="Terrain3DMeshAsset_mpe48"]
+generated_type = 1
+height_offset = 0.5
+density = 10.0
+material_override = SubResource("StandardMaterial3D_onw00")
+last_lod = 0
+last_shadow_lod = 0
+lod0_range = 128.0
+
+[sub_resource type="Terrain3DMeshAsset" id="Terrain3DMeshAsset_gntp6"]
+name = "Birch"
+id = 1
+scene_file = ExtResource("1_y3len")
+density = 1.225
+last_lod = 0
+last_shadow_lod = 0
+lod0_range = 128.0
+
+[sub_resource type="Terrain3DMeshAsset" id="Terrain3DMeshAsset_jhgyd"]
+name = "pine_1"
+id = 2
+scene_file = ExtResource("2_tbsbj")
+density = 1.1
+last_lod = 0
+last_shadow_lod = 0
+lod0_range = 128.0
+
+[sub_resource type="Terrain3DMeshAsset" id="Terrain3DMeshAsset_q6bgw"]
+name = "grass_green"
+id = 3
+scene_file = ExtResource("3_m8ctg")
+density = 10.0
+last_lod = 0
+last_shadow_lod = 0
+lod0_range = 128.0
+
+[sub_resource type="Terrain3DMeshAsset" id="Terrain3DMeshAsset_onw00"]
+name = "pine_2"
+id = 4
+scene_file = ExtResource("4_q1nh8")
+density = 1.0
+last_lod = 0
+last_shadow_lod = 0
+lod0_range = 128.0
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_8aqn0"]
+name = "grass_1"
+albedo_texture = ExtResource("5_kfakc")
+normal_texture = ExtResource("6_jhwnu")
+uv_scale = 0.8
+detiling_rotation = 0.2
+detiling_shift = 0.1
+
+[resource]
+mesh_list = Array[Terrain3DMeshAsset]([SubResource("Terrain3DMeshAsset_mpe48"), SubResource("Terrain3DMeshAsset_gntp6"), SubResource("Terrain3DMeshAsset_jhgyd"), SubResource("Terrain3DMeshAsset_q6bgw"), SubResource("Terrain3DMeshAsset_onw00")])
+texture_list = Array[Terrain3DTextureAsset]([SubResource("Terrain3DTextureAsset_8aqn0")])

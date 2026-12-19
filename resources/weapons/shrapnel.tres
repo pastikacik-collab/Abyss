@@ -1,10 +1,10 @@
-[gd_resource type="Resource" script_class="BulletDefinition" format=3]
+[gd_resource type="Resource" script_class="BulletDefinition" format=3 uid="uid://bctj7gotxeto5"]
 
-[ext_resource type="Script" path="res://scripts/weapons/bullet_definition.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://3e03eypesx6q" path="res://scripts/weapons/bullet_definition.gd" id="1_script"]
 
 [resource]
 script = ExtResource("1_script")
-damage = 60.0
+damage = 200.0
 muzzle_velocity = 250.0
 maximum_range = 20.0
 gravity_scale = 0.2

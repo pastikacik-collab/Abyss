@@ -5,17 +5,12 @@
 [ext_resource type="Script" uid="uid://dpcbtqbg0sl1u" path="res://scripts/player/player_registry.gd" id="3_players"]
 [ext_resource type="Script" uid="uid://ckroe5ldfespc" path="res://scripts/combat/combat_service.gd" id="4_combat"]
 [ext_resource type="Script" uid="uid://cbng3cj5oq6f4" path="res://scripts/inventory/loot_service.gd" id="5_loot"]
-[ext_resource type="Texture2D" uid="uid://d1yfuolhoq42u" path="res://assets/textures/Color Maps/grass_1.png" id="6_c2lvh"]
 [ext_resource type="Script" uid="uid://ddyj0g8ucelog" path="res://scripts/world/extraction_service.gd" id="6_extract"]
-[ext_resource type="Texture2D" uid="uid://dq71cd2dsqt2x" path="res://assets/textures/Normal Maps/grass_1_normal.png" id="6_floor_normal"]
 [ext_resource type="Script" uid="uid://dtulg54pgurt7" path="res://scripts/world/zone_controller.gd" id="7_zone"]
 [ext_resource type="Script" uid="uid://dnemfj8nsxej6" path="res://scripts/world/bot_director.gd" id="8_bots"]
-[ext_resource type="PackedScene" uid="uid://dhh036xgy5xrw" path="res://scenes/enviroment/nature/birch.tscn" id="8_mpe48"]
 [ext_resource type="PackedScene" path="res://scenes/ui/connection_screen.tscn" id="9_connection"]
 [ext_resource type="Script" uid="uid://iwb16uv6qoym" path="res://scripts/weapons/projectile_service.gd" id="10_projectiles"]
-[ext_resource type="PackedScene" uid="uid://chfh3dqwlwq5e" path="res://scenes/enviroment/nature/pine_1.tscn" id="11_5rqx6"]
-[ext_resource type="PackedScene" uid="uid://b3l6vjhdtdpf3" path="res://scenes/enviroment/nature/pine_2.tscn" id="12_d7u7w"]
-[ext_resource type="PackedScene" uid="uid://bvmxakq6rd30s" path="res://scenes/enviroment/nature/grass_green.tscn" id="23_kdqbs"]
+[ext_resource type="Terrain3DAssets" uid="uid://beq070g7ji0mj" path="res://terrain_dd/new_terrain_3d_assets.tres" id="21_ihw70"]
 [ext_resource type="Texture2D" uid="uid://cgfu3bh6fnfrp" path="res://assets/structures/tunnel_entrance_platform_1_metal_mp_6.png" id="32_mpe48"]
 [ext_resource type="Texture2D" uid="uid://cs1g1pnx2dhju" path="res://assets/structures/tunnel_entrance_platform_1_floor_3_metal_1.png" id="33_jhgyd"]
 [ext_resource type="Texture2D" uid="uid://88lusmxb7fw8" path="res://assets/structures/window_1_single_no_glass_wall_mp_1.png" id="33_mp7mb"]
@@ -596,74 +591,6 @@ _shader_parameters = {
 }
 world_background = 0
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_onw00"]
-transparency = 4
-cull_mode = 2
-vertex_color_use_as_albedo = true
-backlight_enabled = true
-backlight = Color(0.5, 0.5, 0.5, 1)
-distance_fade_mode = 1
-distance_fade_min_distance = 128.0
-distance_fade_max_distance = 96.0
-metadata/terrain3d_generated_material = true
-
-[sub_resource type="Terrain3DMeshAsset" id="Terrain3DMeshAsset_mpe48"]
-generated_type = 1
-height_offset = 0.5
-density = 10.0
-material_override = SubResource("StandardMaterial3D_onw00")
-last_lod = 0
-last_shadow_lod = 0
-lod0_range = 128.0
-
-[sub_resource type="Terrain3DMeshAsset" id="Terrain3DMeshAsset_gntp6"]
-name = "Birch"
-id = 1
-scene_file = ExtResource("8_mpe48")
-density = 1.225
-last_lod = 0
-last_shadow_lod = 0
-lod0_range = 128.0
-
-[sub_resource type="Terrain3DMeshAsset" id="Terrain3DMeshAsset_jhgyd"]
-name = "pine_1"
-id = 2
-scene_file = ExtResource("11_5rqx6")
-density = 1.1
-last_lod = 0
-last_shadow_lod = 0
-lod0_range = 128.0
-
-[sub_resource type="Terrain3DMeshAsset" id="Terrain3DMeshAsset_q6bgw"]
-name = "grass_green"
-id = 3
-scene_file = ExtResource("23_kdqbs")
-density = 10.0
-last_lod = 0
-last_shadow_lod = 0
-lod0_range = 128.0
-
-[sub_resource type="Terrain3DMeshAsset" id="Terrain3DMeshAsset_onw00"]
-name = "pine_2"
-id = 4
-scene_file = ExtResource("12_d7u7w")
-density = 1.0
-last_lod = 0
-last_shadow_lod = 0
-lod0_range = 128.0
-
-[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_8aqn0"]
-name = "grass_1"
-albedo_texture = ExtResource("6_c2lvh")
-normal_texture = ExtResource("6_floor_normal")
-uv_scale = 0.8
-detiling_rotation = 0.2
-detiling_shift = 0.1
-
-[sub_resource type="Terrain3DAssets" id="Terrain3DAssets_3xg0l"]
-mesh_list = Array[Terrain3DMeshAsset]([SubResource("Terrain3DMeshAsset_mpe48"), SubResource("Terrain3DMeshAsset_gntp6"), SubResource("Terrain3DMeshAsset_jhgyd"), SubResource("Terrain3DMeshAsset_q6bgw"), SubResource("Terrain3DMeshAsset_onw00")])
-texture_list = Array[Terrain3DTextureAsset]([SubResource("Terrain3DTextureAsset_8aqn0")])
-
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_ifeun"]
 panorama = ExtResource("35_cm22q")
 
@@ -977,7 +904,7 @@ shape = SubResource("ConcavePolygonShape3D_mpe48")
 [node name="Terrain3D" type="Terrain3D" parent="World" unique_id=99399164 node_paths=PackedStringArray("light_target")]
 data_directory = "res://terrain_dd"
 material = SubResource("Terrain3DMaterial_uvx1c")
-assets = SubResource("Terrain3DAssets_3xg0l")
+assets = ExtResource("21_ihw70")
 light_target = NodePath("../../DirectionalLight3D")
 collision_radius = 96
 displacement_sharpness = 0.5
