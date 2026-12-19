@@ -18,6 +18,11 @@ const RECOIL_PITCH_RECOVERY_SPEED := 1.5
 const RECOIL_RECOVERY_DURATION := 0.5
 ## About 0.6 m high with GRAVITY.
 const JUMP_VELOCITY := 5.5
+## Steepest ground the player can walk up (trench sides, terrain hills). Steeper is a wall they
+## slide along.
+const MAX_WALKABLE_SLOPE_DEGREES := 55.0
+## How far down the player is kept stuck to the ground when walking over bumps and down slopes.
+const FLOOR_SNAP_LENGTH := 0.35
 ## Seconds from one jump until the next is allowed.
 const JUMP_COOLDOWN := 1.5
 ## Camera roll at a full lean. Any other roll from the animations (the head tilting into the
@@ -88,6 +93,7 @@ var lean_blend_value := 0.0
 
 
 func _ready() -> void:
+	configure_ground_movement()
 	equipment.equipped_changed.connect(_on_equipped_changed)
 	equipment.initialize()
 	state.peer_id = peer_id
@@ -529,6 +535,16 @@ func simulate_server_movement(delta: float) -> void:
 	else:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
+
+
+## Walks up slopes to MAX_WALKABLE_SLOPE_DEGREES at full speed, stays on the ground over bumps,
+## and slides along steeper walls instead of sticking to them.
+func configure_ground_movement() -> void:
+	floor_max_angle = deg_to_rad(MAX_WALKABLE_SLOPE_DEGREES)
+	floor_snap_length = FLOOR_SNAP_LENGTH
+	floor_constant_speed = true
+	floor_stop_on_slope = true
+	wall_min_slide_angle = deg_to_rad(5.0)
 
 
 ## Sprint only works while moving forward (W held): never straight sideways or backwards.

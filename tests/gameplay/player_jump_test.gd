@@ -135,4 +135,44 @@ func run_tests() -> Variant:
 	use_server_peer()
 
 	fixture.dispose()
+	await test_slopes()
 	return true
+
+
+## The player walks up a 50° slope but not a 70° one, where they slide along instead.
+func test_slopes() -> void:
+	var fixture: RefCounted = (load("res://tests/world_fixture.gd") as GDScript).create(self, true)
+	add_ramp(fixture, 50.0, -10.0)
+	add_ramp(fixture, 70.0, 10.0)
+	await physics_frame
+	await physics_frame
+	var gentle := climb_height(fixture, 1, -10.0)
+	var steep := climb_height(fixture, 2, 10.0)
+	expect(gentle > 2.0, "the player walks up a 50° slope (reached %.2f m)" % gentle)
+	expect(steep < 0.6, "but not up a 70° wall (reached %.2f m)" % steep)
+	fixture.dispose()
+
+
+## A ramp rising away from z = 0 towards -z, 8 m long, at x.
+func add_ramp(fixture: RefCounted, degrees: float, x: float) -> void:
+	var angle := deg_to_rad(degrees)
+	var half_length := 4.0
+	var center := Vector3(x, half_length * sin(angle) - 0.1 * cos(angle), -1.0 - half_length * cos(angle))
+	fixture.add_wall(center, Vector3(3.0, 0.2, half_length * 2.0), Vector3(angle, 0.0, 0.0))
+
+
+## Walks a fresh player forward from (x, 0, 0) for 1.5 s and returns the highest point reached.
+func climb_height(fixture: RefCounted, peer: int, x: float) -> float:
+	fixture.players.spawn_player(peer)
+	var player: CharacterBody3D = fixture.players.get_player(peer)
+	player.global_position = Vector3(x, 0.05, 0.0)
+	player.rotation.y = 0.0
+	for step in range(4):
+		player.simulate_server_movement(1.0 / 60.0)
+	var highest := player.global_position.y
+	player.move_input = Vector2(0.0, -1.0)
+	for step in range(90):
+		player.rotation.y = 0.0
+		player.simulate_server_movement(1.0 / 60.0)
+		highest = maxf(highest, player.global_position.y)
+	return highest
