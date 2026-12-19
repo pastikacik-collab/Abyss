@@ -9,6 +9,7 @@ var next_peer := 40
 func run_tests() -> Variant:
 	use_server_peer()
 	test_magazine_rifle_mechanism()
+	test_client_shot_jitter()
 	test_pump_shotgun_mechanism()
 	test_bolt_action_mechanism()
 	test_state_round_trips()
@@ -125,6 +126,35 @@ func test_magazine_rifle_mechanism() -> void:
 	gun.update(12700, pool.take)
 	expect_eq(gun.chamber, FirearmMechanism.DEFAULT_ROUND, "reloading an empty gun chambers a round")
 	expect_eq(gun.get_round_count(), 3, "an empty gun reloads to 3 rounds: 1 chambered, 2 in the magazine")
+
+
+## The server forgives a client's shot arriving a little early, without raising the fire rate.
+func test_client_shot_jitter() -> void:
+	var definition := make_rifle()
+	definition.magazine_capacity = 30
+	var gun := FirearmMechanism.new(definition)
+	gun.fill()
+	var tolerance := Firearm.get_client_shot_tolerance_msec(definition)
+	expect_eq(tolerance, 40, "600 rpm forgives 40 ms of jitter")
+	expect(not gun.fire(1000, tolerance).is_empty(), "the first shot fires")
+	expect(not gun.fire(1095, tolerance).is_empty(), "a shot 5 ms early still fires")
+	expect_eq(gun.last_shot_msec, 1100, "and is booked when it was due")
+	expect(gun.fire(1150, tolerance).is_empty(), "a shot far too early is refused")
+	expect(not gun.fire(1170, tolerance).is_empty(), "jitter within the tolerance is fine")
+	expect(gun.fire(1200, tolerance).is_empty(), "but early shots can't add up to a faster rate")
+	expect(not gun.fire(1260, tolerance).is_empty(), "the next due shot fires")
+	var shots := 0
+	for now in range(1300, 2300, 10):
+		if not gun.fire(now, tolerance).is_empty():
+			shots += 1
+	expect(shots <= 11, "spamming shots stays at the fire rate over a second (got %d)" % shots)
+	expect_eq(Firearm.get_client_shot_tolerance_msec(make_fast_rifle()), 25, "a 1200 rpm gun forgives at most half its interval")
+
+
+func make_fast_rifle() -> WeaponDefinition:
+	var definition := make_rifle()
+	definition.fire_rate_rpm = 1200.0
+	return definition
 
 
 func test_pump_shotgun_mechanism() -> void:

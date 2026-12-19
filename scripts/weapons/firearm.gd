@@ -6,6 +6,8 @@ extends Equippable
 ## WeaponDefinition. Its loaded rounds are saved into its inventory slot, so they stay with the item.
 
 const MAX_CLIENT_MUZZLE_OFFSET := 1.5
+## Most a client's shot may arrive ahead of the fire-rate interval (network jitter).
+const CLIENT_SHOT_EARLY_TOLERANCE_MSEC := 40
 const BRASS_CASING_SCENE: PackedScene = preload("res://scenes/weapons/brass_casing.tscn")
 
 @export var definition: WeaponDefinition
@@ -306,7 +308,10 @@ func fire_authoritatively(
 	var forward := get_fire_direction(wielder, bullet_definition)
 	if not origin.is_finite() or not forward.is_finite() or forward.length_squared() < 0.0001:
 		return false
-	if bullet_definition == null or mechanism.fire(now_msec).is_empty():
+	# A client's shots reach the server with network jitter: one arriving a little early is still
+	# a shot the client fired on time, so it is allowed (the cadence still holds over time).
+	var early_tolerance := get_client_shot_tolerance_msec(definition) if client_shot_id > 0 else 0
+	if bullet_definition == null or mechanism.fire(now_msec, early_tolerance).is_empty():
 		return false
 	var fired_round := BulletInstance.new(bullet_definition, next_round_serial)
 	next_round_serial += 1
@@ -336,6 +341,12 @@ func fire_authoritatively(
 	broadcast_shot_sound(peer)
 	_request_wielder_recoil(wielder, shot_id)
 	return true
+
+
+## How early (ms) a client's shot may reach the server: up to 40 ms, never more than half the
+## interval between shots.
+static func get_client_shot_tolerance_msec(weapon_definition: WeaponDefinition) -> int:
+	return mini(CLIENT_SHOT_EARLY_TOLERANCE_MSEC, floori(weapon_definition.get_shot_interval_msec() * 0.5))
 
 
 ## Where each projectile of one shot goes. Seeded by (shooter, shot, pellet), so the server and the

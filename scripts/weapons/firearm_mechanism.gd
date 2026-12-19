@@ -58,24 +58,32 @@ func is_reloading() -> bool:
 
 # --- Firing ------------------------------------------------------------------------------------
 
-func can_fire(now_msec: int) -> bool:
+## early_tolerance_msec: how much sooner than the fire-rate interval a shot may come. The server
+## uses it for shots a client sent, which arrive with network jitter; see fire().
+func can_fire(now_msec: int, early_tolerance_msec: int = 0) -> bool:
 	if definition == null or chamber.is_empty() or phase == Phase.CYCLING:
 		return false
 	# A magazine change can't be interrupted; loading single rounds can.
 	if phase == Phase.RELOADING and definition.feed == WeaponDefinition.Feed.MAGAZINE:
 		return false
-	return last_shot_msec < 0 or float(now_msec - last_shot_msec) >= definition.get_shot_interval_msec()
+	return (
+		last_shot_msec < 0
+		or float(now_msec - last_shot_msec) >= definition.get_shot_interval_msec() - float(early_tolerance_msec)
+	)
 
 
 ## Fires the chambered round. Returns its ammo id, or "" if the gun can't fire now.
-func fire(now_msec: int) -> String:
-	if not can_fire(now_msec):
+## With an early tolerance, a shot that comes early is booked at the time it was due, not when it
+## arrived, so jitter is forgiven but the gun never fires faster than its rate over time.
+func fire(now_msec: int, early_tolerance_msec: int = 0) -> String:
+	if not can_fire(now_msec, early_tolerance_msec):
 		return ""
 	if phase == Phase.RELOADING:
 		phase = Phase.IDLE
 	var fired := chamber
 	chamber = ""
-	last_shot_msec = now_msec
+	var due_msec := last_shot_msec + roundi(definition.get_shot_interval_msec()) if last_shot_msec >= 0 else now_msec
+	last_shot_msec = maxi(now_msec, due_msec) if early_tolerance_msec > 0 else now_msec
 	if definition.action == WeaponDefinition.Action.MANUAL:
 		phase = Phase.CYCLING
 		phase_end_msec = now_msec + seconds_to_msec(definition.cycle_time)
