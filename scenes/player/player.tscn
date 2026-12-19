@@ -8,8 +8,9 @@
 [ext_resource type="AudioStream" uid="uid://b48m4p1gfktrp" path="res://audio/player/sprint.mp3" id="7_0owmy"]
 [ext_resource type="AudioStream" uid="uid://qyjgals7eabh" path="res://audio/player/walk.mp3" id="10_h17s1"]
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_kdqbs"]
-size = Vector3(0.9398041, 1.6032715, 1.2495623)
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_r3lrk"]
+radius = 0.4
+height = 1.7
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_imfod"]
 resource_name = "Material"
@@ -775,8 +776,8 @@ collision_layer = 0
 script = ExtResource("1_player")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1285711176]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0018692017, 0.83518064, -0.30317354)
-shape = SubResource("BoxShape3D_kdqbs")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.875, -0.05)
+shape = SubResource("CapsuleShape3D_r3lrk")
 
 [node name="State" type="Node" parent="." unique_id=1922302913]
 script = ExtResource("2_state")
