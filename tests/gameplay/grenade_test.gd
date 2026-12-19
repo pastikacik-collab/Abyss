@@ -92,6 +92,8 @@ func fresh_player(peer_id: int, spot: Vector3) -> CharacterBody3D:
 	registry.respawn_peers([peer_id] as Array[int])
 	var player: CharacterBody3D = registry.get_player(peer_id)
 	player.global_position = spot
+	# Item switch timing has its own test in equipment_test.gd; here switches are instant.
+	(player.get_node("Equipment") as EquipmentController).switch_seconds = 0.0
 	return player
 
 
@@ -189,6 +191,14 @@ func test_throw_force() -> void:
 	expect_near(full, definition.throw_speed, 0.001, "a full hold throws at full speed")
 	expect_near(GrenadeThrower.get_throw_speed(definition, 5.0), full, 0.001, "holding past full charge adds nothing")
 
+	# Playtest tuning: a full throw goes about twice as far as the old 14 m/s throw, and the
+	# blast and its shrapnel are deadlier.
+	var old_range := flat_throw_range(14.0, definition.throw_lift, 30.0)
+	expect(flat_throw_range(full, definition.throw_lift, 30.0) >= old_range * 2.0, "a full throw goes at least twice as far as before")
+	expect(definition.blast_radius >= 2.5, "the lethal blast radius is at least 2.5 m")
+	expect(definition.fragment_count >= 120, "a frag throws at least 120 fragments")
+	expect(definition.fragment_bullet.damage >= 60.0, "each fragment does at least 60 damage")
+
 	clear_grenades()
 	var player := fresh_player(15, Vector3(0.0, 0.0, -80.0))
 	var hotbar: Node = player.get_node("Inventory")
@@ -204,6 +214,15 @@ func test_throw_force() -> void:
 		var speed := Vector2((thrown[0] as Grenade).linear_velocity.x, (thrown[0] as Grenade).linear_velocity.z).length()
 		expect_near(speed, definition.throw_speed, 0.5, "a fully charged throw leaves at full speed")
 	clear_grenades()
+
+
+## Flat-ground range of a throw from hand height at `pitch_degrees`, ignoring drag.
+static func flat_throw_range(speed: float, lift: float, pitch_degrees: float) -> float:
+	var gravity := 9.8
+	var forward := speed * cos(deg_to_rad(pitch_degrees))
+	var up := speed * sin(deg_to_rad(pitch_degrees)) + lift
+	var flight := (up + sqrt(up * up + 2.0 * gravity * GrenadeThrower.HAND_HEIGHT)) / gravity
+	return forward * flight
 
 
 func test_blast_radius() -> void:

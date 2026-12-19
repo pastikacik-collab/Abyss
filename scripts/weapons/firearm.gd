@@ -10,6 +10,9 @@ const BRASS_CASING_SCENE: PackedScene = preload("res://scenes/weapons/brass_casi
 
 @export var definition: WeaponDefinition
 @export_node_path("Node3D") var muzzle_path: NodePath = NodePath("muzzle")
+## Tip of the front sight post. Aimed shots follow the eye's line over it; without one they go
+## straight out of the barrel.
+@export_node_path("Node3D") var front_sight_path: NodePath = NodePath("front_sight")
 @export_range(0.0, 0.6, 0.01) var casing_ejection_force := 0.06
 
 ## Chamber, magazine and timers: authoritative on the server, a prediction on the owner.
@@ -26,6 +29,7 @@ var shot_base_volume_db: float = 0.0
 var shot_base_pitch_scale: float = 1.0
 
 @onready var muzzle: Node3D = get_node_or_null(muzzle_path) as Node3D
+@onready var front_sight: Node3D = get_node_or_null(front_sight_path) as Node3D
 @onready var ejection_port: Node3D = get_node_or_null("ejection_port") as Node3D
 @onready var shot_audio: AudioStreamPlayer3D = get_node_or_null("ShotAudio") as AudioStreamPlayer3D
 @onready var reload_audio: AudioStreamPlayer3D = get_node_or_null("ReloadAudio") as AudioStreamPlayer3D
@@ -181,6 +185,26 @@ func is_wielder_aiming(wielder: Node) -> bool:
 	return wielder != null and property in wielder and bool(wielder.get(property))
 
 
+## Direction a shot leaves the muzzle. Aiming down sights it is zeroed on the sight line: from the
+## wielder's eye over the front sight, meeting it at sight_zero_distance with bullet drop
+## included. Otherwise straight out of the barrel.
+func get_fire_direction(wielder: Node, bullet_definition: BulletDefinition) -> Vector3:
+	var barrel: Vector3 = -muzzle.global_transform.basis.z.normalized()
+	if front_sight == null or not is_wielder_aiming(wielder) or not wielder.has_method("get_eye_position"):
+		return barrel
+	var eye: Vector3 = wielder.call("get_eye_position")
+	var sight_line := front_sight.global_position - eye
+	if not sight_line.is_finite() or sight_line.length_squared() < 0.0001:
+		return barrel
+	var zero_point := eye + sight_line.normalized() * definition.sight_zero_distance
+	var aim := zero_point - muzzle.global_position
+	if bullet_definition != null and bullet_definition.muzzle_velocity > 0.0:
+		var flight_time := aim.length() / bullet_definition.muzzle_velocity
+		var drop := 0.5 * ProjectileService.STANDARD_GRAVITY * bullet_definition.gravity_scale * flight_time * flight_time
+		aim += Vector3.UP * drop
+	return aim.normalized() if aim.is_finite() and aim.length_squared() > 0.0001 else barrel
+
+
 func get_spread_degrees(aiming: bool) -> float:
 	return definition.ads_spread_degrees if aiming else definition.spread_degrees
 
@@ -209,7 +233,7 @@ func press_trigger(now_msec: int = -1) -> bool:
 	var bullet_definition := definition.get_bullet_for(fired_round)
 	if bullet_definition != null:
 		var peer := int(wielder.get("peer_id"))
-		var forward: Vector3 = -muzzle.global_transform.basis.z.normalized()
+		var forward := get_fire_direction(wielder, bullet_definition)
 		var directions := get_shot_directions(
 			forward, get_spread_degrees(is_wielder_aiming(wielder)), definition.projectiles_per_shot, peer, shot_id
 		)
@@ -281,6 +305,8 @@ func fire_authoritatively(
 		return false
 	if not is_equipped_by(wielder):
 		return false
+	if equipment != null and not equipment.is_switch_done(-1, EquipmentController.SWITCH_SERVER_GRACE_MSEC):
+		return false
 	if not projectile_service.can_spawn_projectile():
 		return false
 	if client_shot_id > 0:
@@ -290,10 +316,10 @@ func fire_authoritatively(
 		if client_muzzle_position.distance_to(muzzle.global_position) > MAX_CLIENT_MUZZLE_OFFSET:
 			return false
 	var origin := muzzle.global_position
-	var forward: Vector3 = -muzzle.global_transform.basis.z.normalized()
+	var bullet_definition := definition.get_bullet_for(mechanism.chamber)
+	var forward := get_fire_direction(wielder, bullet_definition)
 	if not origin.is_finite() or not forward.is_finite() or forward.length_squared() < 0.0001:
 		return false
-	var bullet_definition := definition.get_bullet_for(mechanism.chamber)
 	if bullet_definition == null or mechanism.fire(now_msec).is_empty():
 		return false
 	var fired_round := BulletInstance.new(bullet_definition, next_round_serial)
@@ -405,6 +431,8 @@ func reload_authoritatively(owner_peer_id: int, now_msec: int = -1) -> bool:
 		now_msec = Time.get_ticks_msec()
 	var wielder := get_wielder()
 	if wielder != null and not is_equipped_by(wielder):
+		return false
+	if equipment != null and not equipment.is_switch_done(-1, EquipmentController.SWITCH_SERVER_GRACE_MSEC):
 		return false
 	if not mechanism.start_reload(now_msec, get_reserve()):
 		return false

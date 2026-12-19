@@ -174,6 +174,8 @@ func server_wind_up() -> bool:
 		return false
 	if not is_owner_active() or get_slot_count() <= 0:
 		return false
+	if equipment != null and not equipment.is_switch_done(-1, EquipmentController.SWITCH_SERVER_GRACE_MSEC):
+		return false
 	if Time.get_ticks_msec() - last_throw_msec < int(pulled_definition.throw_cooldown * 1000.0):
 		return false
 	set_hold_state(true, false)

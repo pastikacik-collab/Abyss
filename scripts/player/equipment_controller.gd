@@ -7,6 +7,10 @@ extends Node
 
 signal equipped_changed(equippable: Equippable)
 
+## The server accepts use this much before its own switch timer ends, since the owner's switch
+## started a little earlier on their machine.
+const SWITCH_SERVER_GRACE_MSEC := 100
+
 ## Mount for gun models (rotated/scaled to the hand's grip).
 @export var grip_mount_path: NodePath = ^"../Torso/Armature/Skeleton3D/left_hand_bone/Weapon"
 ## Mount for small items held directly in the hand.
@@ -21,6 +25,10 @@ var equippables: Dictionary[int, Equippable] = {}
 var current: Equippable
 var right_button_was_down: bool = false
 var initialized: bool = false
+## Seconds to bring out another item before it can be used. Spawning with it in hand is instant.
+@export_range(0.0, 3.0, 0.05, "suffix:s") var switch_seconds: float = 0.5
+## Time (ticks msec) the item being brought out becomes usable.
+var switch_done_msec: int = 0
 
 
 ## Called by the player once its nodes are ready.
@@ -39,6 +47,7 @@ func initialize() -> void:
 	inventory.selected_slot_changed.connect(_on_selected_slot_changed)
 	inventory.slot_state_replaced.connect(_on_slot_state_replaced)
 	refresh()
+	finish_switch()
 
 
 func get_current() -> Equippable:
@@ -55,6 +64,18 @@ func get_equipped_weapon() -> Firearm:
 
 func current_supports_ads() -> bool:
 	return current != null and current.supports_ads()
+
+
+## True once the item in hand has finished coming out. The server passes grace_msec.
+func is_switch_done(now_msec: int = -1, grace_msec: int = 0) -> bool:
+	if now_msec < 0:
+		now_msec = Time.get_ticks_msec()
+	return now_msec + grace_msec >= switch_done_msec
+
+
+## Skips the rest of the current switch (respawns, tests).
+func finish_switch() -> void:
+	switch_done_msec = 0
 
 
 ## Rebuilds held items to match the hotbar: drops instances whose slot changed item, creates the
@@ -124,6 +145,8 @@ func set_current(next: Equippable) -> void:
 		current.is_active = true
 		current.visible = true
 		current.on_equipped()
+		if previous != null:
+			switch_done_msec = Time.get_ticks_msec() + int(switch_seconds * 1000.0)
 	equipped_changed.emit(current)
 
 
@@ -137,7 +160,7 @@ func handle_local_input() -> void:
 	input.secondary_pressed = right_down and not right_button_was_down
 	input.reload_pressed = Input.is_action_just_pressed("reload")
 	right_button_was_down = right_down
-	if current != null:
+	if current != null and is_switch_done():
 		current.handle_owner_input(input)
 
 
@@ -179,6 +202,7 @@ func reset_loadout() -> void:
 	give_starting_loadout()
 	inventory.flush_sync()
 	refresh()
+	finish_switch()
 
 
 ## Server: takes one item from a slot and tells the peers.

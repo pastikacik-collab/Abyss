@@ -16,7 +16,13 @@ const CROUCH_SPEED := 3.0
 const RECOIL_RECOVERY_SPEED := 0.45
 const RECOIL_PITCH_RECOVERY_SPEED := 1.5
 const RECOIL_RECOVERY_DURATION := 0.5
-const JUMP_VELOCITY := 8.0
+## About 0.6 m high with GRAVITY.
+const JUMP_VELOCITY := 5.5
+## Seconds from one jump until the next is allowed.
+const JUMP_COOLDOWN := 1.5
+## Camera roll at a full lean. Any other roll from the animations (the head tilting into the
+## sights when aiming) is taken out so the view stays level.
+const LEAN_CAMERA_ROLL_DEGREES := 15.0
 
 @export var peer_id := 1
 @export var player_name := "Player"
@@ -54,6 +60,8 @@ var last_input_received_msec := 0
 var input_timer := 0.0
 var state_timer := 0.0
 var jump_queued := false
+## Server: time (ticks msec) the next jump is allowed.
+var next_jump_msec: int = 0
 var interact_queued := false
 var input_disabled := false
 var menu_open := false
@@ -85,6 +93,7 @@ func _ready() -> void:
 	state.team_id = team_id
 	paint(player_color)
 	animation_tree.active = true
+	skeleton.skeleton_updated.connect(level_camera)
 	camera.current = peer_id == multiplayer.get_unique_id() and DisplayServer.get_name() != "headless"
 	default_camera_fov = camera.fov
 	camera.position.z = 0.0
@@ -235,6 +244,28 @@ func disable_after_elimination() -> void:
 	input_disabled = true
 	set_process_input(false)
 	set_physics_process(false)
+
+
+## After each skeleton pose: keeps where the head looks but takes the animation's roll out of the
+## view, leaving only the lean's tilt.
+func level_camera() -> void:
+	if not camera.current:
+		return
+	var camera_basis := camera.global_basis
+	var forward := -camera_basis.z.normalized()
+	var right := forward.cross(Vector3.UP)
+	if right.length_squared() < 0.0001:
+		return
+	right = right.normalized()
+	var level := Basis(right, right.cross(forward), -forward)
+	var roll := deg_to_rad(LEAN_CAMERA_ROLL_DEGREES) * lean_blend_value
+	camera.global_basis = level.rotated(forward, roll).scaled(camera_basis.get_scale())
+
+
+## Where the eye is: the first-person camera. Aimed shots are zeroed on the line from here
+## over the gun's front sight.
+func get_eye_position() -> Vector3:
+	return camera.global_position
 
 
 func get_head_aim_pitch() -> float:
@@ -469,8 +500,10 @@ func simulate_server_movement(delta: float) -> void:
 		move_input = Vector2.ZERO
 		sprint_input = false
 	if jump_queued:
-		if can_start_jump(true, is_on_floor(), can_move):
+		var now := Time.get_ticks_msec()
+		if can_start_jump(true, is_on_floor(), can_move, now >= next_jump_msec):
 			velocity.y = JUMP_VELOCITY
+			next_jump_msec = now + int(JUMP_COOLDOWN * 1000.0)
 		jump_queued = false
 	var direction := global_transform.basis * Vector3(move_input.x, 0.0, move_input.y)
 	direction.y = 0.0
@@ -485,8 +518,8 @@ func simulate_server_movement(delta: float) -> void:
 	move_and_slide()
 
 
-static func can_start_jump(jump_pressed: bool, is_grounded: bool, is_alive: bool) -> bool:
-	return jump_pressed and is_grounded and is_alive
+static func can_start_jump(jump_pressed: bool, is_grounded: bool, is_alive: bool, cooldown_over: bool = true) -> bool:
+	return jump_pressed and is_grounded and is_alive and cooldown_over
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)

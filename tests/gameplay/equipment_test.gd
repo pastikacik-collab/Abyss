@@ -54,6 +54,7 @@ func test_starting_loadout_and_equip() -> void:
 		"the starting loadout comes from the item files' starting slots")
 	var rifle := equipment.get_current()
 	expect(rifle is Firearm, "the rifle is in hand at spawn")
+	expect(equipment.is_switch_done(), "the item you spawn with is ready at once")
 	expect_eq(rifle.name, "Slot0_rifle_ar15", "held items are named by slot and item, the same on every peer")
 	expect(rifle.get_parent().name == "Weapon", "guns hang from the weapon grip")
 	expect(equipment.get_equippable(1) == null, "items are only built once their slot is selected")
@@ -69,6 +70,11 @@ func test_starting_loadout_and_equip() -> void:
 	hotbar.select_slot(0)
 	var weapon := rifle as Firearm
 	weapon.mechanism.last_shot_msec = -1
+	expect(not equipment.is_switch_done(), "bringing the rifle back out takes a moment")
+	expect(not weapon.fire_authoritatively(), "the rifle can't fire while it is coming out")
+	expect(not weapon.reload_authoritatively(0), "or reload")
+	expect(equipment.is_switch_done(Time.get_ticks_msec() + int(equipment.switch_seconds * 1000.0)), "the switch is done after switch_seconds")
+	equipment.finish_switch()
 	expect(weapon.fire_authoritatively(), "the rifle fires")
 	var rounds_after_shot: int = weapon.mechanism.get_round_count()
 	hotbar.select_slot(1)

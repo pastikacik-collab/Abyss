@@ -10,6 +10,9 @@
 script = ExtResource("1_weapon")
 definition = ExtResource("2_definition")
 
+[node name="front_sight" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.485, 0.2404, 0)
+
 [node name="ShotAudio" type="AudioStreamPlayer3D" parent="." unique_id=892852406]
 stream = ExtResource("4_shot")
 volume_db = -29.714

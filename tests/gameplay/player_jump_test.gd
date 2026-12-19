@@ -33,6 +33,10 @@ func run_tests() -> Variant:
 	player.simulate_server_movement(0.016)
 	expect(player.velocity.y > 0.0, "jump should impart positive upward velocity")
 	expect(not player.jump_queued, "jump_queued should clear after simulation step")
+	var jump_height: float = player.JUMP_VELOCITY * player.JUMP_VELOCITY / (2.0 * player.GRAVITY)
+	expect(jump_height < 0.75, "a jump is low (%.2f m)" % jump_height)
+	expect(not player_controller_script.can_start_jump(true, true, true, false), "cannot jump during the cooldown")
+	expect(player.next_jump_msec >= Time.get_ticks_msec() + int(player.JUMP_COOLDOWN * 1000.0) - 50, "a jump starts the cooldown")
 
 	# Gravity pulls player down while airborne
 	var vy_before: float = player.velocity.y

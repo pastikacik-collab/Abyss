@@ -13,16 +13,16 @@ enum Kind { FRAG, SMOKE }
 ## Seconds from the lever coming off to the explosion. Letting it go before throwing "cooks" it.
 @export_range(0.5, 10.0, 0.1) var fuse_time: float = 3.5
 ## Launch speed along the aim direction for a fully charged throw, in m/s.
-@export_range(1.0, 40.0, 0.5) var throw_speed: float = 14.0
+@export_range(1.0, 40.0, 0.5) var throw_speed: float = 22.0
 ## A tap of right click throws at this fraction of throw_speed (a gentle lob).
-@export_range(0.05, 1.0, 0.05) var min_throw_fraction: float = 0.3
+@export_range(0.05, 1.0, 0.05) var min_throw_fraction: float = 0.2
 ## Seconds right click must be held for a full-strength throw.
 @export_range(0.1, 3.0, 0.05) var full_charge_time: float = 1.0
 ## Extra upward launch speed so throws arc, in m/s.
 @export_range(0.0, 10.0, 0.1) var throw_lift: float = 2.0
 ## Every body part within this distance (and in line of sight) drops to 0 health.
-@export_range(0.1, 10.0, 0.1) var blast_radius: float = 1.0
-@export_range(0, 200) var fragment_count: int = 40
+@export_range(0.1, 10.0, 0.1) var blast_radius: float = 2.5
+@export_range(0, 200) var fragment_count: int = 120
 @export var fragment_bullet: BulletDefinition
 ## Minimum seconds between two throws by one player.
 @export_range(0.0, 5.0, 0.05) var throw_cooldown: float = 0.75

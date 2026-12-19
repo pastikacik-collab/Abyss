@@ -22,6 +22,7 @@ func run_tests() -> Variant:
 	await test_looted_ammo_reloads()
 	await test_dropped_gun_keeps_rounds()
 	await test_respawn_refills_gun()
+	await test_aimed_shots_follow_the_sights()
 	fixture.dispose()
 	return true
 
@@ -260,6 +261,8 @@ func spawn() -> CharacterBody3D:
 	next_peer += 1
 	fixture.players.spawn_player(next_peer)
 	var player: CharacterBody3D = fixture.players.get_player(next_peer)
+	# Item switch timing has its own test in equipment_test.gd; here switches are instant.
+	(player.get_node("Equipment") as EquipmentController).switch_seconds = 0.0
 	await physics_frame
 	return player
 
@@ -415,3 +418,43 @@ func test_respawn_refills_gun() -> void:
 	expect_eq(rifle.mechanism.get_round_count(), 30, "a respawn refills the rifle in hand")
 	expect_eq(inventory.count_item("ammo_556"), 60, "and the ammo")
 	fixture.projectile_service.active_projectiles.clear()
+
+
+## Aiming down sights the view stays level (only a lean tilts it), and shots are zeroed on the
+## line from the eye over the front sight post.
+func test_aimed_shots_follow_the_sights() -> void:
+	var player := await spawn()
+	var rifle := (player.get_node("Equipment") as EquipmentController).get_current() as Firearm
+	expect(rifle != null and rifle.front_sight != null, "the rifle has a front sight marker")
+	if rifle == null or rifle.front_sight == null:
+		return
+	player.camera.current = true
+	player.set_ads_active(true)
+	for frame in range(90):
+		await physics_frame
+	await process_frame
+	var view: Basis = player.camera.global_basis.orthonormalized()
+	expect_near(rad_to_deg(atan2(view.x.y, view.y.y)), 0.0, 0.5, "the aimed view is not tilted")
+
+	var eye: Vector3 = player.get_eye_position()
+	var sight_line := (rifle.front_sight.global_position - eye).normalized()
+	var bullet := rifle.definition.bullet
+	var direction := rifle.get_fire_direction(player, bullet)
+	var zero := rifle.definition.sight_zero_distance
+	for distance: float in [10.0, zero, 50.0]:
+		var travel := rifle.muzzle.global_position.distance_to(eye + sight_line * distance)
+		var flight := travel / bullet.muzzle_velocity
+		var impact := rifle.muzzle.global_position + direction * travel + Vector3.DOWN * 0.5 * ProjectileService.STANDARD_GRAVITY * bullet.gravity_scale * flight * flight
+		var miss := impact.distance_to(eye + sight_line * (impact - eye).dot(sight_line))
+		expect(miss < (0.02 if distance == zero else 0.1), "at %.0f m the shot lands on the front post (%.3f m off)" % [distance, miss])
+
+	player.set_lean_target(1.0)
+	for frame in range(90):
+		await physics_frame
+	await process_frame
+	view = player.camera.global_basis.orthonormalized()
+	expect_near(absf(rad_to_deg(atan2(view.x.y, view.y.y))), player.LEAN_CAMERA_ROLL_DEGREES, 0.5, "a lean still tilts the view")
+	player.set_lean_target(0.0)
+	player.set_ads_active(false)
+	player.camera.current = false
+	expect(rifle.get_fire_direction(player, bullet).is_equal_approx(-rifle.muzzle.global_transform.basis.z.normalized()), "from the hip shots go straight out of the barrel")

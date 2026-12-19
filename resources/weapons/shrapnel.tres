@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_script")
-damage = 20.0
+damage = 60.0
 muzzle_velocity = 250.0
-maximum_range = 15.0
+maximum_range = 20.0
 gravity_scale = 0.2

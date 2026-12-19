@@ -55,6 +55,9 @@ enum Feed {
 @export_range(0.0, 20.0, 0.05, "degrees") var horizontal_recoil_degrees: float = 0.4
 ## Camera field of view while aiming down sights; 0 keeps the player's default.
 @export_range(0.0, 100.0, 1.0) var ads_fov: float = 0.0
+## Aiming down sights, the bullet meets the line from the eye over the front sight at this
+## distance (bullet drop included). Closer or farther it lands a few centimetres low.
+@export_range(5.0, 500.0, 1.0, "suffix:m") var sight_zero_distance: float = 25.0
 
 
 func get_shot_interval_msec() -> float:
