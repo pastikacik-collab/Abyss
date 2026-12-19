@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_definition.gd" id="1_item"]
+[ext_resource type="Resource" path="res://resources/weapons/bullet_545.tres" id="2_bullet"]
+
+[resource]
+script = ExtResource("1_item")
+id = "ammo_545"
+display_name = "5.45"
+kind = 3
+max_stack = 120
+data = ExtResource("2_bullet")
+starting_count = 60
+starting_slot = 6

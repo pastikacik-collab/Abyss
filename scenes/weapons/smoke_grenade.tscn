@@ -46,12 +46,12 @@ transform = Transform3D(0.02, 0, 0, 0, 0.02, 0, 0, 0, 0.02, 0.0032019042, 0.0921
 mesh = SubResource("BoxMesh_ifeun")
 surface_material_override/0 = SubResource("StandardMaterial3D_1x3kl")
 
-[node name="ImpactAudio" type="AudioStreamPlayer3D" parent="."]
+[node name="ImpactAudio" type="AudioStreamPlayer3D" parent="." unique_id=1903433213]
 stream = ExtResource("snd_impact")
 unit_size = 5.0
 max_distance = 40.0
 
-[node name="SmokeAudio" type="AudioStreamPlayer3D" parent="."]
+[node name="SmokeAudio" type="AudioStreamPlayer3D" parent="." unique_id=1071475633]
 stream = ExtResource("snd_smoke")
 unit_size = 6.0
 max_distance = 60.0

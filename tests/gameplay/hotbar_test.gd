@@ -60,7 +60,7 @@ func test_hotbar_component() -> void:
 
 
 func test_item_catalog() -> void:
-	expect_eq(ItemRegistry.get_display_name("rifle_ar15"), "AR-15", "rifle should display as AR-15")
+	expect_eq(ItemRegistry.get_display_name("rifle_ar15"), "M4A4", "rifle should display as M4A4")
 	expect_eq(ItemRegistry.get_display_name("unknown_item"), "unknown_item", "unknown items should fall back to their id")
 	expect_eq(ItemRegistry.get_display_name(""), "", "empty slot should display nothing")
 
@@ -78,7 +78,7 @@ func test_hotbar_ui() -> void:
 	var item_labels: Array[Label] = ui.get("item_labels")
 	expect(ui.visible, "hotbar UI should show once bound")
 	expect_eq(item_labels.size(), 5, "hotbar UI should build one panel per slot")
-	expect_eq(item_labels[0].text, "AR-15", "first slot should show the rifle name")
+	expect_eq(item_labels[0].text, "M4A4", "first slot should show the rifle name")
 	expect_eq(item_labels[1].text, "", "empty slots should show no text")
 	expect(is_slot_highlighted(ui, 0), "selected slot should be highlighted")
 

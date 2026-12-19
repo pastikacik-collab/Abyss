@@ -56,7 +56,7 @@ func test_hotbar_stacks() -> void:
 	expect_eq(hotbar.call("get_slot_count", 0), 0, "empty slots count 0")
 	var hotbar_ui: GDScript = load("res://scripts/ui/hotbar.gd")
 	expect_eq(hotbar_ui.get_slot_text(GRENADE_ITEM, 2), "Frag x2", "stackable items show their count")
-	expect_eq(hotbar_ui.get_slot_text("rifle_ar15", 1), "AR-15", "single items show just the name")
+	expect_eq(hotbar_ui.get_slot_text("rifle_ar15", 1), "M4A4", "single items show just the name")
 	hotbar.free()
 
 

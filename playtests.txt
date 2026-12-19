@@ -1,0 +1,8 @@
+-grenade throw distance needs to be larger at least double at max throw
+-grenade lethal radius needs to be bigger and the fragments need way bigger damage 
+-granades need more fragments
+-rifle sights causes the bullets to high 15cm higher than front post would make you think 
+-the ads pov needs to not be tilted , so the camera needs to stay level ( the head rotates to the side as a part of the animation , thats fine , but the camera shouldn rotate to stay level
+-switching items should take some time not instant
+-jumping needs to be nerfed , smaller jump and a big cooldown
+-add sliding ? (not yet)

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3 uid="uid://dvxtgua83djkt"]
+
+[ext_resource type="Script" uid="uid://21j6d8xqsm7v" path="res://scripts/weapons/weapon_definition.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/weapons/bullet_545.tres" id="2_bullet"]
+
+[resource]
+script = ExtResource("1_script")
+fire_rate_rpm = 550.0
+fire_mode = 1
+ammo_item_id = "ammo_545"
+bullet = ExtResource("2_bullet")
+reload_time = 2.3
+vertical_recoil_degrees = 1.6
+horizontal_recoil_degrees = 0.6

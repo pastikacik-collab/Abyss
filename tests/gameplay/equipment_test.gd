@@ -20,7 +20,7 @@ func test_item_registry() -> void:
 	var rifle := ItemRegistry.get_item("rifle_ar15")
 	expect(rifle != null, "the rifle is loaded from resources/items")
 	if rifle != null:
-		expect_eq(rifle.display_name, "AR-15", "the rifle's name comes from its item file")
+		expect_eq(rifle.display_name, "M4A4", "the rifle's name comes from its item file")
 		expect_eq(rifle.kind, ItemDefinition.Kind.FIREARM, "the rifle is a firearm")
 		expect(rifle.data is WeaponDefinition, "the rifle's data is its weapon tuning")
 		expect(rifle.is_equippable() and not rifle.is_stackable(), "the rifle is held, one per slot")
@@ -50,7 +50,7 @@ func test_starting_loadout_and_equip() -> void:
 	var player := await spawn(31)
 	var hotbar: ItemContainer = player.get_node("Inventory")
 	var equipment: EquipmentController = player.get_node("Equipment")
-	expect_eq(hotbar.get_hotbar_snapshot(), ["rifle_ar15", "grenade_frag", "grenade_smoke", "", ""] as Array[String],
+	expect_eq(hotbar.get_hotbar_snapshot(), ["rifle_ar15", "grenade_frag", "grenade_smoke", "rifle_ak74m", ""] as Array[String],
 		"the starting loadout comes from the item files' starting slots")
 	var rifle := equipment.get_current()
 	expect(rifle is Firearm, "the rifle is in hand at spawn")

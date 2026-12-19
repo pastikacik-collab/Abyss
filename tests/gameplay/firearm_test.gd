@@ -23,6 +23,7 @@ func run_tests() -> Variant:
 	await test_dropped_gun_keeps_rounds()
 	await test_respawn_refills_gun()
 	await test_aimed_shots_follow_the_sights()
+	await test_ak74m_item()
 	fixture.dispose()
 	return true
 
@@ -247,7 +248,7 @@ func spawn_with_gun(definition: WeaponDefinition, item_id: String) -> Firearm:
 	item.id = item_id
 	item.display_name = item_id
 	item.kind = ItemDefinition.Kind.FIREARM
-	item.equip_scene = load("res://scenes/weapons/rifle_ar15.tscn")
+	item.equip_scene = load("res://scenes/weapons/rifle_m4a4.tscn")
 	item.data = definition
 	ItemRegistry.register(item)
 	var player := await spawn()
@@ -458,3 +459,37 @@ func test_aimed_shots_follow_the_sights() -> void:
 	expect(rad_to_deg(hip_barrel.angle_to(-player.camera.global_basis.z.normalized())) < 0.05, "from the hip the barrel is parallel to the view")
 	player.camera.current = false
 	expect(rifle.get_fire_direction(player, bullet).is_equal_approx(-rifle.muzzle.global_transform.basis.z.normalized()), "from the hip shots go straight out of the barrel")
+
+
+## The AK-74M is its own item with its own 5.45 ammo, and its barrel lines up with the view like
+## the M4A4's, aimed or not.
+func test_ak74m_item() -> void:
+	var item := ItemRegistry.get_item("rifle_ak74m")
+	expect(item != null and item.kind == ItemDefinition.Kind.FIREARM, "the AK-74M is a firearm item")
+	if item == null:
+		return
+	var definition := item.data as WeaponDefinition
+	expect(definition != null and definition.ammo_item_id == "ammo_545", "it loads 5.45")
+	expect(ItemRegistry.get_item("ammo_545") != null, "and 5.45 ammo exists")
+	var player := await spawn()
+	var inventory: ItemContainer = player.get_node("Inventory")
+	inventory.set_slot(3, "rifle_ak74m")
+	inventory.select_slot(3)
+	await physics_frame
+	var ak := (player.get_node("Equipment") as EquipmentController).get_current() as Firearm
+	expect(ak != null and ak.definition == definition, "a player can hold it")
+	if ak == null:
+		return
+	player.camera.current = true
+	for aiming: bool in [false, true]:
+		player.set_ads_active(aiming)
+		for frame in range(90):
+			await physics_frame
+		await process_frame
+		var barrel: Vector3 = -ak.muzzle.global_transform.basis.z.normalized()
+		var view: Vector3 = -player.camera.global_basis.z.normalized()
+		expect(rad_to_deg(barrel.angle_to(view)) < 0.05, "its barrel is parallel to the view (aiming: %s)" % aiming)
+	var sight: Vector3 = player.camera.global_transform.affine_inverse() * ak.front_sight.global_position
+	expect(Vector2(sight.x, sight.y).length() < 0.005, "aimed, its front sight sits on the centre of the view")
+	player.set_ads_active(false)
+	player.camera.current = false
