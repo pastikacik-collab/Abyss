@@ -1,0 +1,50 @@
+[gd_scene format=4 uid="uid://bvmxakq6rd30s"]
+
+[ext_resource type="Texture2D" uid="uid://dtyvjqxqywtjg" path="res://assets/nature/Models/GLB/grass_1_grass_1.png" id="1_vvio2"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_808sh"]
+resource_name = "grass_1"
+transparency = 4
+cull_mode = 2
+albedo_texture = ExtResource("1_vvio2")
+texture_filter = 2
+texture_repeat = false
+metadata/_gltf_primary_texture_coord = 0
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_dv61u"]
+_surfaces = [{
+"aabb": AABB(-0.24089323, 4.440892e-16, -0.3269343, 0.48178646, 0.6538713, 0.6538686),
+"format": 34896613377,
+"index_count": 18,
+"index_data": PackedByteArray("AAABAAIAAAADAAEABAAFAAYABAAHAAUACAAJAAoACAALAAkA"),
+"name": "grass_1",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 12,
+"vertex_data": PackedByteArray("AAAAAM+2AAD//yraL0kAAP//AAAvSQAAAAAq2s+2AAB/fwAAAAAAAH+A/////wAAf4AAAP7/AAB/f///AAAAADALAACiTgAAzvRvxlyxAADO9AAAXLEAADALb8aiTgAA")
+}]
+blend_shape_mode = 0
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_54vbt"]
+resource_name = "grass_1_grass_1"
+_surfaces = [{
+"aabb": AABB(-0.24089323, 4.440892e-16, -0.3269343, 0.48178646, 0.6538713, 0.6538686),
+"attribute_data": PackedByteArray("AAD/////AAD/////AAAAAAAA/////wAA/////wAAAAAAAP////8AAP////8AAAAA"),
+"format": 34896613399,
+"index_count": 18,
+"index_data": PackedByteArray("AAABAAIAAAADAAEABAAFAAYABAAHAAUACAAJAAoACAALAAkA"),
+"material": SubResource("StandardMaterial3D_808sh"),
+"name": "grass_1",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 12,
+"vertex_data": PackedByteArray("AAAAAM+2cpX//yraL0lylf//AAAvSXKVAAAq2s+2cpV/fwAAAADhv3+A/////+G/f4AAAP7/4b9/f///AADhvzALAACiTjaVzvRvxlyxNpXO9AAAXLE2lTALb8aiTjaV/38AAP9/AAD/fwAA/38AAP9/////f////3////9/////f////3////9/////f///")
+}]
+blend_shape_mode = 0
+shadow_mesh = SubResource("ArrayMesh_dv61u")
+
+[node name="Grass_green" type="Node3D" unique_id=274536723]
+
+[node name="grass_1" type="MeshInstance3D" parent="." unique_id=1537872666]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.027500987, 0, 1.0961419)
+mesh = SubResource("ArrayMesh_54vbt")

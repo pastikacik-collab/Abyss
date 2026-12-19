@@ -1,0 +1,52 @@
+[gd_scene format=4 uid="uid://cy1ygdofud361"]
+
+[ext_resource type="Texture2D" uid="uid://b1qd183lxrbrp" path="res://assets/nature/Models/GLB/grass_2_grass_2.png" id="1_71pgs"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jcyix"]
+resource_name = "grass_2"
+transparency = 4
+cull_mode = 2
+albedo_texture = ExtResource("1_71pgs")
+texture_filter = 2
+texture_repeat = false
+metadata/_gltf_primary_texture_coord = 0
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_5j4ss"]
+_surfaces = [{
+"aabb": AABB(-0.34944436, -0.04, -0.31639302, 0.755712, 1, 0.6727247),
+"format": 34896613377,
+"index_count": 72,
+"index_data": PackedByteArray("AAABAAIAAAADAAEAAwAEAAEAAwAFAAQABQAGAAQABQAHAAYACAAJAAoACAALAAkACwAMAAkACwANAAwADQAOAAwADQAPAA4AEAARABIAEAATABEAEwAUABEAEwAVABQAFQAWABQAFQAXABYAGAAZABoAGAAbABkAGwAcABkAGwAdABwAHQAeABwAHQAfAB4A"),
+"lods": [0.56011254, PackedByteArray("AAABAAIAAAADAAEAAwAEAAEAAwAFAAQABQAGAAQABQAHAAYA")],
+"name": "grass_2",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 32,
+"vertex_data": PackedByteArray("EgUAAJFxAAD//1VVVGYAAP//AACRcQAAEgVUVVRmAAD//6qqEFQAABIFqqoQVAAA/////yY1AAASBf//JjUAAGiJKgEAAAAA6psmTP36AABoiSoB/foAAOqbJkwAAAAA97O7lv36AAD3s7uWAAAAAP/VluD9+gAA/9WW4AAAAACE4UIBA3wAAB4EWks5kgAAHgRCAQN8AACE4VpLOZIAAB4E/ZSYrgAAhOH9lJiuAAAeBMvdDtYAAIThy90O1gAA14E6AkfqAACMP/ZDhBUAAD9WOgLNDwAAJGv2Q/7vAAASJA2FbxwAAKpPDYXp9gAAAAD6xIQlAACXK/rE//8AAA==")
+}]
+blend_shape_mode = 0
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_mqbmw"]
+resource_name = "grass_2_grass_2"
+_surfaces = [{
+"aabb": AABB(-0.34944436, -0.04, -0.31639302, 0.755712, 1, 0.6727247),
+"attribute_data": PackedByteArray("AAD/////qar/////AACqqv//VFUAAFVV//8AAAAAAAAAAP////+pqv////8AAKqq//9UVQAAVVX//wAAAAAAAAAA/////6mq/////wAAqqr//1RVAABVVf//AAAAAAAAAAD/////qar/////AACqqv//VFUAAFVV//8AAAAAAAA="),
+"format": 34896613399,
+"index_count": 72,
+"index_data": PackedByteArray("AAABAAIAAAADAAEAAwAEAAEAAwAFAAQABQAGAAQABQAHAAYACAAJAAoACAALAAkACwAMAAkACwANAAwADQAOAAwADQAPAA4AEAARABIAEAATABEAEwAUABEAEwAVABQAFQAWABQAFQAXABYAGAAZABoAGAAbABkAGwAcABkAGwAdABwAHQAeABwAHQAfAB4A"),
+"lods": [0.56011254, PackedByteArray("AAABAAIAAAADAAEAAwAEAAEAAwAFAAQABQAGAAQABQAHAAYA")],
+"material": SubResource("StandardMaterial3D_jcyix"),
+"name": "grass_2",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 32,
+"vertex_data": PackedByteArray("EgUAAJFxmYP//1VVVGa1hP//AACRcZmDEgVUVVRmtYT//6qqEFTIhxIFqqoQVMiH/////yY1vIkSBf//JjW8iWiJKgEAAFfA6psmTP36c8BoiSoB/fpXwOqbJkwAAHPA97O7lv361MD3s7uWAADUwP/VluD9+iHB/9WW4AAAIcGE4UIBA3z//x4EWks5kv//HgRCAQN8//+E4VpLOZL//x4E/ZSYrv//hOH9lJiu//8eBMvdDtb//4Thy90O1v//14E6AkfqicmMP/ZDhBWoyT9WOgLND4nJJGv2Q/7vqMkSJA2FbxwNyqpPDYXp9g3KAAD6xIQlWcqXK/rE//9Zyv7//3/+//9/////f/7//3/+//9//v//f/7//3////9//YkD7DaLkOn9iQPsNouQ6ViOTONYjkzjLJCl3yyQpd//f2D0/3/v8v9/YPT/f+/y/38c7/9/HO//f8fs/3/H7H6Y5AqMms4LfpjkCoyazgvanyoO2p8qDv2ijw/9oo8P")
+}]
+blend_shape_mode = 0
+shadow_mesh = SubResource("ArrayMesh_5j4ss")
+
+[node name="Grass_Green2" type="Node3D" unique_id=996080487]
+
+[node name="grass_2" type="MeshInstance3D" parent="." unique_id=1606012278]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0, 2)
+mesh = SubResource("ArrayMesh_mqbmw")
