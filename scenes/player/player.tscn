@@ -5,6 +5,7 @@
 [ext_resource type="Script" uid="uid://lrqry13gsuk1" path="res://scripts/player/health_component.gd" id="3_health"]
 [ext_resource type="Script" uid="uid://brd6ghu8eckmo" path="res://scripts/inventory/item_container.gd" id="4_inventory"]
 [ext_resource type="Script" uid="uid://brnwp4dcjwmwn" path="res://scripts/player/equipment_controller.gd" id="6_equipment"]
+[ext_resource type="Script" path="res://scripts/inventory/spatial_container.gd" id="7_backpack"]
 [ext_resource type="AudioStream" uid="uid://b48m4p1gfktrp" path="res://audio/player/sprint.mp3" id="7_0owmy"]
 [ext_resource type="AudioStream" uid="uid://qyjgals7eabh" path="res://audio/player/walk.mp3" id="10_h17s1"]
 
@@ -787,6 +788,9 @@ script = ExtResource("3_health")
 
 [node name="Inventory" type="Node" parent="." unique_id=1367861167]
 script = ExtResource("4_inventory")
+
+[node name="Backpack" type="Node" parent="." unique_id=1311840527]
+script = ExtResource("7_backpack")
 
 [node name="Equipment" type="Node" parent="." unique_id=1888666358]
 script = ExtResource("6_equipment")

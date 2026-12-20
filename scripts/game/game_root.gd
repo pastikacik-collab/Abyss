@@ -35,6 +35,8 @@ var spectator: SpectatorCamera
 var elimination_serial := 0
 ## Client: the crosshair dot and "F  <action>" text. Null on a headless server.
 var interaction_prompt: InteractionPrompt
+## Client: the backpack window (I). Null on a headless server.
+var backpack_window: BackpackWindow
 ## Server: the sandbox test loot is put down once per session.
 var sandbox_loot_spawned := false
 
@@ -84,6 +86,10 @@ func _ready() -> void:
 		interaction_prompt = InteractionPrompt.new()
 		interaction_prompt.name = "InteractionPrompt"
 		add_child(interaction_prompt)
+		backpack_window = BackpackWindow.new()
+		backpack_window.name = "BackpackWindow"
+		backpack_window.close_requested.connect(close_backpack)
+		add_child(backpack_window)
 	NetworkSession.peer_disconnected.connect(on_peer_disconnected)
 	NetworkSession.connected_to_server.connect(on_connected_to_server)
 	NetworkSession.connection_failed.connect(on_connection_failed)
@@ -164,6 +170,8 @@ func _process(_delta: float) -> void:
 	update_body_part_health_display()
 	update_hotbar_display()
 	update_interaction_prompt()
+	if is_backpack_open() and not is_local_player_alive():
+		close_backpack()
 	update_terrain_target()
 
 
@@ -171,7 +179,7 @@ func _process(_delta: float) -> void:
 func update_interaction_prompt() -> void:
 	if interaction_prompt == null:
 		return
-	var local_player := players.get_player(multiplayer.get_unique_id()) if multiplayer.has_multiplayer_peer() else null
+	var local_player := get_local_player()
 	var action := ""
 	if (
 		local_player != null
@@ -191,7 +199,9 @@ func update_terrain_target() -> void:
 	if terrain == null:
 		return
 	var camera := get_viewport().get_camera_3d()
-	var target: Node3D = camera if camera != null else self
+	var target: Node3D = self
+	if camera != null:
+		target = camera
 	if terrain.get("clipmap_target") != target:
 		terrain.set("clipmap_target", target)
 
@@ -212,10 +222,66 @@ func _input(event: InputEvent) -> void:
 		scoreboard.visible = event.pressed
 		get_viewport().set_input_as_handled()
 		return
+	if event.is_action_pressed("inventory") and not event.is_echo():
+		if is_backpack_open():
+			close_backpack()
+			get_viewport().set_input_as_handled()
+		elif open_backpack():
+			get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed and not event.echo:
+		if is_backpack_open():
+			close_backpack()
+			get_viewport().set_input_as_handled()
+			return
 		if not connection_screen.visible:
 			toggle_pause_menu()
 			get_viewport().set_input_as_handled()
+
+
+## This machine's player, or null (not connected, not spawned, or a headless server).
+func get_local_player() -> CharacterBody3D:
+	if not multiplayer.has_multiplayer_peer():
+		return null
+	return players.get_player(multiplayer.get_unique_id())
+
+
+func is_local_player_alive() -> bool:
+	var local_player := get_local_player()
+	return local_player != null and (local_player.get_node("State") as PlayerState).status == PlayerState.LifeStatus.ALIVE
+
+
+func is_backpack_open() -> bool:
+	return backpack_window != null and backpack_window.is_open()
+
+
+## Client: opens the local player's backpack, if they're alive and no other menu is up.
+func open_backpack() -> bool:
+	if backpack_window == null or pause_menu_open or connection_screen.visible:
+		return false
+	var local_player := get_local_player()
+	if not is_local_player_alive():
+		return false
+	var backpack := local_player.get_node_or_null("Backpack") as SpatialContainer
+	if backpack == null:
+		return false
+	backpack_window.open(backpack)
+	local_player.set("menu_open", true)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	return true
+
+
+## Closing drops any unconfirmed preview; the confirmed layout stays.
+func close_backpack() -> void:
+	if not is_backpack_open():
+		return
+	backpack_window.close()
+	var local_player := get_local_player()
+	if local_player != null:
+		local_player.set("menu_open", false)
+	# A dead player's screens decide the mouse themselves.
+	if is_local_player_alive():
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func toggle_pause_menu() -> void:
@@ -238,6 +304,7 @@ func set_pause_menu_open(open: bool) -> void:
 
 
 func disconnect_to_join_screen() -> void:
+	close_backpack()
 	NetworkSession.close_session()
 	NetworkSession.skip_next_startup_connection = true
 	get_tree().change_scene_to_file("res://scenes/game/game_root.tscn")

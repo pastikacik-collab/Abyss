@@ -11,8 +11,8 @@ func run_tests() -> Variant:
 
 func test_hotbar_component() -> void:
 	var hotbar := ItemContainer.new()
-	expect_eq(hotbar.hotbar_size, 5, "the hotbar is the inventory's first 5 slots")
-	expect(hotbar.slots.size() > 5, "and the backpack follows them")
+	expect_eq(hotbar.hotbar_size, 5, "the hotbar has 5 slots")
+	expect_eq(hotbar.slots.size(), 5, "and nothing else: the backpack is a separate container")
 	expect_eq(hotbar.selected_slot, 0, "first slot should be selected by default")
 	expect_eq(hotbar.get_selected_item(), "", "slots should start empty")
 
@@ -38,7 +38,7 @@ func test_hotbar_component() -> void:
 	expect(hotbar.select_slot(1), "select_slot should accept a valid slot")
 	expect(not hotbar.select_slot(1), "select_slot should ignore reselecting the same slot")
 	expect(not hotbar.select_slot(9), "select_slot should reject an invalid slot")
-	expect(not hotbar.select_slot(5), "backpack slots can't be selected into the hand")
+	expect(not hotbar.select_slot(5), "there is no sixth slot to select")
 	expect_eq(hotbar.get_selected_item(), "medkit", "selected item should follow selection")
 
 	expect(hotbar.clear_slot(1), "clear_slot should empty a filled slot")

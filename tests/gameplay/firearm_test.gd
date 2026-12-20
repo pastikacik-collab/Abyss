@@ -349,8 +349,11 @@ func test_timed_reload_from_inventory() -> void:
 	var player := await spawn()
 	var inventory: ItemContainer = player.get_node("Inventory")
 	var rifle := (player.get_node("Equipment") as EquipmentController).get_current() as Firearm
-	expect_eq(inventory.get_slot_item(5), "ammo_556", "players spawn with 5.56 in the first backpack slot")
-	expect_eq(inventory.count_item("ammo_556"), 60, "two magazines' worth")
+	var equipment: EquipmentController = player.get_node("Equipment")
+	var backpack: SpatialContainer = player.get_node("Backpack")
+	expect_eq(backpack.count_item("ammo_556"), 60, "players spawn with 5.56 in the backpack")
+	expect_eq(inventory.count_item("ammo_556"), 0, "not in the hotbar")
+	expect_eq(equipment.count_carried("ammo_556"), 60, "two magazines' worth")
 	expect_eq(rifle.mechanism.get_round_count(), 30, "the rifle spawns with 1 chambered + 29")
 	expect_eq(rifle.mechanism.chamber, "ammo_556", "loaded with its ammo item")
 	var now := Time.get_ticks_msec() + 1000
@@ -360,13 +363,13 @@ func test_timed_reload_from_inventory() -> void:
 	expect_eq(Array(inventory.get_slot_state(0).get("magazine", [])).size(), 27, "the rounds left are saved into the rifle's slot")
 
 	expect(rifle.request_reload(now + 300), "R starts a reload on the server")
-	expect_eq(inventory.count_item("ammo_556"), 60, "no ammo moves until the reload is done")
+	expect_eq(equipment.count_carried("ammo_556"), 60, "no ammo moves until the reload is done")
 	rifle.advance(now + 2299)
 	expect(rifle.mechanism.is_reloading(), "the reload takes the rifle's reload_time (2 s)")
 	rifle.advance(now + 2300)
 	expect(not rifle.mechanism.is_reloading(), "the reload finishes")
 	expect_eq(rifle.mechanism.get_round_count(), 31, "a topped-up magazine plus the chambered round")
-	expect_eq(inventory.count_item("ammo_556"), 57, "only the 3 missing rounds came out of the inventory")
+	expect_eq(backpack.count_item("ammo_556"), 57, "only the 3 missing rounds came out of the backpack")
 	expect_eq(Array(inventory.get_slot_state(0).get("magazine", [])).size(), 30, "the slot saves the reloaded magazine")
 	fixture.projectile_service.active_projectiles.clear()
 
@@ -382,7 +385,7 @@ func test_switching_cancels_reload() -> void:
 	expect(not rifle.mechanism.is_reloading(), "switching weapons cancels the reload")
 	inventory.select_slot(0)
 	rifle.advance(now + 5000)
-	expect_eq(inventory.count_item("ammo_556"), 60, "the cancelled reload used no ammo")
+	expect_eq((player.get_node("Equipment") as EquipmentController).count_carried("ammo_556"), 60, "the cancelled reload used no ammo")
 	expect_eq(rifle.mechanism.get_round_count(), 29, "and loaded nothing")
 	fixture.projectile_service.active_projectiles.clear()
 
@@ -391,14 +394,14 @@ func test_looted_ammo_reloads() -> void:
 	var player := await spawn()
 	var inventory: ItemContainer = player.get_node("Inventory")
 	var rifle := (player.get_node("Equipment") as EquipmentController).get_current() as Firearm
-	inventory.remove_item("ammo_556", 60)
+	(player.get_node("Equipment") as EquipmentController).take_carried("ammo_556", 60)
 	var now := Time.get_ticks_msec() + 1000
 	rifle.fire_authoritatively(0, Vector3.ZERO, 0.0, 0.0, now)
 	expect(not rifle.request_reload(now + 100), "no ammo in the inventory, no reload")
 	var loot: Node = fixture.loot_service
 	var loot_id: int = loot.spawn_loot("ammo_556", 20, player.global_position)
 	expect(loot.try_pickup(player.peer_id, loot_id), "the player picks up a box of 5.56")
-	expect_eq(inventory.count_item("ammo_556"), 20, "the ammo is in the inventory")
+	expect_eq(inventory.count_item("ammo_556"), 20, "the ammo is in the hotbar")
 	expect(rifle.request_reload(now + 200), "looted ammo can be reloaded")
 	rifle.advance(now + 2200)
 	expect_eq(rifle.mechanism.get_round_count(), 31, "the rifle is topped up from the looted ammo")
@@ -444,10 +447,13 @@ func test_respawn_refills_gun() -> void:
 	var rifle := (player.get_node("Equipment") as EquipmentController).get_current() as Firearm
 	var now := Time.get_ticks_msec() + 1000
 	rifle.fire_authoritatively(0, Vector3.ZERO, 0.0, 0.0, now)
-	inventory.take_item("ammo_556", 50)
-	(player.get_node("Equipment") as EquipmentController).reset_loadout()
+	var equipment: EquipmentController = player.get_node("Equipment")
+	equipment.take_carried("ammo_556", 60)
+	expect_eq(equipment.count_carried("ammo_556"), 0, "the ammo is used up")
+	expect_eq((player.get_node("Backpack") as SpatialContainer).count_item("ammo_545"), 60, "an empty box leaves the backpack; the 5.45 box stays")
+	equipment.reset_loadout()
 	expect_eq(rifle.mechanism.get_round_count(), 30, "a respawn refills the rifle in hand")
-	expect_eq(inventory.count_item("ammo_556"), 60, "and the ammo")
+	expect_eq(equipment.count_carried("ammo_556"), 60, "and the ammo")
 	fixture.projectile_service.active_projectiles.clear()
 
 

@@ -142,27 +142,24 @@ func on_unequipped() -> void:
 
 ## Matching ammo carried (server: the truth; owner: its synced, predicted copy).
 func get_reserve() -> int:
-	var inventory := get_inventory()
-	if inventory != null:
-		return inventory.count_item(mechanism.get_ammo_id())
+	if equipment != null:
+		return equipment.count_carried(mechanism.get_ammo_id())
 	return standalone_reserve
 
 
-## Takes up to `count` rounds of ammo from the inventory. Returns how many it got. On the owner
-## this edits its local copy as a prediction; the server's next sync of that slot corrects it.
+## Takes up to `count` rounds of ammo from the backpack, then the hotbar. Returns how many it
+## got. On the owner this edits its local copy as a prediction; the server's next sync corrects it.
 func take_reserve(count: int) -> int:
-	var inventory := get_inventory()
-	if inventory != null:
-		return inventory.take_item(mechanism.get_ammo_id(), count)
+	if equipment != null:
+		return equipment.take_carried(mechanism.get_ammo_id(), count)
 	var taken := clampi(count, 0, standalone_reserve)
 	standalone_reserve -= taken
 	return taken
 
 
 func flush_inventory() -> void:
-	var inventory := get_inventory()
-	if inventory != null:
-		inventory.flush_sync()
+	if equipment != null:
+		equipment.flush_carried()
 
 
 # --- Firing ------------------------------------------------------------------------------------

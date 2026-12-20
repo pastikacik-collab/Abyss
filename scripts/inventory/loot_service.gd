@@ -16,8 +16,6 @@ const GROUND_PROBE_DOWN := 5.0
 @onready var spawner: MultiplayerSpawner = get_node_or_null("../World/Loot/MultiplayerSpawner") as MultiplayerSpawner
 
 var next_loot_id := 1
-## Instance ids for items that never had one (the starting loadout). Never reused.
-var next_instance_id := 1
 ## Loot id -> {"item_id", "amount", "state", "position", "instance_id"}.
 var loot: Dictionary[int, Dictionary] = {}
 
@@ -27,12 +25,6 @@ func _ready() -> void:
 		spawner.spawn_function = create_loot_node
 
 
-func allocate_instance_id() -> int:
-	var instance_id := next_instance_id
-	next_instance_id += 1
-	return instance_id
-
-
 ## Server: puts an item on the ground. `instance_id` 0 gives it a new one. Returns the loot id, or -1.
 func spawn_loot(
 	item_id: String, amount: int, world_position: Vector3, state: Dictionary = {}, instance_id: int = 0
@@ -40,7 +32,7 @@ func spawn_loot(
 	if not multiplayer.is_server() or item_id.is_empty() or amount <= 0:
 		return -1
 	if instance_id <= 0:
-		instance_id = allocate_instance_id()
+		instance_id = ItemInstanceIds.allocate()
 	var loot_id := next_loot_id
 	next_loot_id += 1
 	loot[loot_id] = {

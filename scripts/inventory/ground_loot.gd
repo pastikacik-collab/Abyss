@@ -34,6 +34,8 @@ func _ready() -> void:
 	var box := BOX_SCENE.instantiate()
 	for child in box.get_children():
 		box.remove_child(child)
+		# It belonged to the box scene; it's part of this node now.
+		child.owner = null
 		if child is CollisionShape3D:
 			child.name = "Shape"
 			add_child(child)

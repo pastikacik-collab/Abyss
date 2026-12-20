@@ -18,6 +18,8 @@ const SWITCH_SERVER_GRACE_MSEC := 100
 
 var player: CharacterBody3D
 var inventory: ItemContainer
+## The spatial backpack (null on bodies without one).
+var backpack: SpatialContainer
 var grip_mount: Node3D
 var hand_mount: Node3D
 ## Slot index -> live instance for that slot's item.
@@ -38,11 +40,17 @@ func initialize() -> void:
 	initialized = true
 	player = get_parent() as CharacterBody3D
 	inventory = player.get_node("Inventory") as ItemContainer
+	backpack = player.get_node_or_null("Backpack") as SpatialContainer
 	grip_mount = get_node_or_null(grip_mount_path) as Node3D
 	hand_mount = get_node_or_null(hand_mount_path) as Node3D
 	give_starting_loadout()
-	# Every peer built the same loadout; nothing to send.
+	# Every peer built the same hotbar; nothing to send.
 	inventory.clear_dirty()
+	if backpack != null:
+		# Only the server fills the backpack. The owner asks for it once it exists on their side.
+		backpack.clear_dirty()
+		if not multiplayer.is_server() and int(player.get("peer_id")) == multiplayer.get_unique_id():
+			backpack.request_full_sync.rpc_id(1)
 	inventory.slots_changed.connect(_on_slots_changed)
 	inventory.selected_slot_changed.connect(_on_selected_slot_changed)
 	inventory.slot_state_replaced.connect(_on_slot_state_replaced)
@@ -166,15 +174,19 @@ func handle_local_input() -> void:
 
 # --- Loadout and slot sync ---------------------------------------------------------------------
 
-## Puts every item's starting stack in the inventory: its starting_slot if free (or already
+## Puts every item's starting stack in the hotbar: its starting_slot if free (or already
 ## holding it), else the first free slot. A stack that's already there is refilled and its item
-## state (a gun's rounds) reset. Deterministic, so every peer builds the same inventory. Returns
-## the slots filled.
+## state (a gun's rounds) reset. Deterministic, so every peer builds the same hotbar. Items that
+## start in the backpack go there instead, on the server only. Returns the hotbar slots filled.
 func give_starting_loadout() -> Array[int]:
 	var filled: Array[int] = []
 	var starting_items: Array[ItemDefinition] = []
 	for item in ItemRegistry.get_all():
-		if item.starting_count > 0:
+		if item.starting_count <= 0:
+			continue
+		if item.starting_in_backpack:
+			give_starting_backpack_item(item)
+		else:
 			starting_items.append(item)
 	# Items with a fixed slot first, then the rest in id order.
 	starting_items.sort_custom(func(a: ItemDefinition, b: ItemDefinition) -> bool:
@@ -197,10 +209,48 @@ func give_starting_loadout() -> Array[int]:
 	return filled
 
 
+## Server: refills a starting backpack item (the first one of its kind), or puts it back at its
+## starting position if it's gone and the spot is free.
+func give_starting_backpack_item(item: ItemDefinition) -> void:
+	if backpack == null or not multiplayer.is_server():
+		return
+	var count := mini(item.starting_count, item.max_stack)
+	for existing in backpack.items:
+		if existing.item_id == item.id:
+			backpack.set_item_count(existing.instance_id, count)
+			return
+	var placed := SpatialItem.new(ItemInstanceIds.allocate(), item.id, count)
+	placed.set_transform_cm(item.starting_backpack_position_cm, 0.0)
+	backpack.add_item(placed)
+
+
+## Matching items carried: hotbar plus backpack.
+func count_carried(item_id: String) -> int:
+	var total := inventory.count_item(item_id) if inventory != null else 0
+	if backpack != null:
+		total += backpack.count_item(item_id)
+	return total
+
+
+## Takes up to `amount`, from the backpack first, then the hotbar. Returns how many were taken.
+func take_carried(item_id: String, amount: int) -> int:
+	var taken := backpack.take_item(item_id, amount) if backpack != null else 0
+	if taken < amount and inventory != null:
+		taken += inventory.take_item(item_id, amount - taken)
+	return taken
+
+
+## Server: sends hotbar and backpack changes out.
+func flush_carried() -> void:
+	inventory.flush_sync()
+	if backpack != null:
+		backpack.flush_sync()
+
+
 ## Server: refill the starting loadout (respawn) and tell the peers.
 func reset_loadout() -> void:
 	give_starting_loadout()
-	inventory.flush_sync()
+	flush_carried()
 	refresh()
 	finish_switch()
 

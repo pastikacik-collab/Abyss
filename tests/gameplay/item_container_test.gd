@@ -1,6 +1,7 @@
 extends "res://tests/test_case.gd"
-## The player's inventory: one container, hotbar first, then backpack. Stacks, item state, and
-## which changes are sent to whom.
+## Slot containers: the player's hotbar, and the generic slot storage it's built on (here with
+## extra slots past the hotbar, which only the owner hears about). Stacks, item state, and which
+## changes are sent to whom.
 
 
 func run_tests() -> Variant:
@@ -33,13 +34,15 @@ func test_hotbar_pickup_slot() -> void:
 		if inventory.get_slot_item(index).is_empty():
 			inventory.set_slot(index, "filler")
 	expect_eq(inventory.add_to_free_hotbar_slot(ItemStack.new("grenade_frag", 1)), -1, "a full hotbar takes nothing")
-	expect_eq(inventory.count_item("grenade_frag"), 0, "not even into the free backpack")
+	expect_eq(inventory.count_item("grenade_frag"), 0, "not even into a free slot past the hotbar")
 	expect_eq(inventory.add_to_free_hotbar_slot(null), -1, "no stack, no slot")
 	inventory.queue_free()
 
 
+## 17 slots: the 5 hotbar slots plus 12 owner-only ones, to test both kinds.
 func make_container() -> ItemContainer:
 	var container := ItemContainer.new()
+	container.slot_count = 17
 	root.add_child(container)
 	return container
 
@@ -47,7 +50,7 @@ func make_container() -> ItemContainer:
 func test_stacking() -> void:
 	var inventory := make_container()
 	expect_eq(inventory.hotbar_size, 5, "five hotbar slots")
-	expect_eq(inventory.slot_count, 17, "plus a 12-slot backpack")
+	expect_eq(ItemContainer.new().slot_count, 5, "by default a container is just the hotbar")
 	expect(inventory.is_hotbar_slot(4) and not inventory.is_hotbar_slot(5), "slots 0-4 are the hotbar")
 
 	expect_eq(inventory.add_item("ammo_556", 100), 100, "ammo goes in")
@@ -73,7 +76,7 @@ func test_taking_and_removing() -> void:
 	inventory.set_slot(0, "ammo_556", 10)
 	inventory.set_slot(6, "ammo_556", 20)
 	expect_eq(inventory.take_item("ammo_556", 25), 25, "take_item takes what's asked for")
-	expect_eq(inventory.get_slot_item(6), "", "from the backpack first, emptying it")
+	expect_eq(inventory.get_slot_item(6), "", "from the last slots first, emptying it")
 	expect_eq(inventory.get_slot_count(0), 5, "then from the hotbar")
 	expect_eq(inventory.take_item("ammo_556", 50), 5, "take_item gives what there is")
 	expect_eq(inventory.count_item("ammo_556"), 0, "nothing left")

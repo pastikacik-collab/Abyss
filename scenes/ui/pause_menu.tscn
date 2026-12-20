@@ -55,7 +55,7 @@ text = "Controls"
 [node name="Controls" type="Label" parent="Center/Panel/Margin/Content"]
 theme_override_colors/font_color = Color(0.78, 0.8, 0.84, 1)
 theme_override_font_sizes/font_size = 14
-text = "WASD  move   ·   Shift  sprint   ·   Space  jump   ·   C  crouch\nQ / E  lean   ·   V  switch view   ·   Mouse  look\nLeft click  fire   ·   Right click  aim   ·   R  reload\n1–5  hotbar   ·   F  interact / extract   ·   Tab  scoreboard\nGrenades: hold right click to wind up, release to throw\n(hold longer to throw farther); left click while winding up cooks it"
+text = "WASD  move   ·   Shift  sprint   ·   Space  jump   ·   C  crouch\nQ / E  lean   ·   V  switch view   ·   Mouse  look\nLeft click  fire   ·   Right click  aim   ·   R  reload\n1–5  hotbar   ·   I  backpack   ·   F  interact / extract   ·   Tab  scoreboard\nGrenades: hold right click to wind up, release to throw\n(hold longer to throw farther); left click while winding up cooks it"
 
 [node name="AdminButton" type="Button" parent="Center/Panel/Margin/Content"]
 custom_minimum_size = Vector2(0, 40)

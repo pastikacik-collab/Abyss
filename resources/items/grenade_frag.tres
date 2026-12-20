@@ -10,6 +10,7 @@ id = "grenade_frag"
 display_name = "Frag"
 kind = 2
 max_stack = 10
+size_cm = Vector2(6, 10)
 equip_scene = ExtResource("2_scene")
 mount = 1
 data = ExtResource("3_data")

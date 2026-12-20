@@ -60,10 +60,12 @@ func run_tests() -> Variant:
 		if inventory.get_slot_item(slot).is_empty():
 			free_hotbar.append(slot)
 			inventory.set_slot(slot, "filler")
-	expect(inventory.slots.find("", inventory.hotbar_size) != -1, "the backpack still has room")
+	var backpack: SpatialContainer = player.get_node("Backpack")
+	var backpack_items_before := backpack.items.size()
 	expect(not loot_service.handle_pickup_request(1, lid1), "full hotbar rejects pickup")
 	expect(loot_service.loot.has(lid1), "rejected pickup leaves loot in world")
 	expect_eq(int(loot_service.loot[lid1].amount), 2, "nothing was taken from it")
+	expect_eq(backpack.items.size(), backpack_items_before, "and it didn't go into the backpack")
 	expect(loot_service.get_loot_node(lid1) != null, "its cube is still there")
 	if node1 != null:
 		expect(node1.jump_tween != null and node1.jump_tween.is_valid(), "the cube jumps for the requester")

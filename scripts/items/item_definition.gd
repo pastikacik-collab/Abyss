@@ -19,6 +19,9 @@ enum Mount {
 @export var icon: Texture2D
 ## 1 = one per slot; more = stacks with a count.
 @export_range(1, 999) var max_stack: int = 1
+## Width × height in centimetres when it lies in a spatial container (the backpack). Placeholder
+## sizes for now.
+@export var size_cm: Vector2 = Vector2(10.0, 10.0)
 
 @export_group("Equip")
 ## What the player holds while this item's slot is selected. Its root must extend Equippable.
@@ -31,8 +34,12 @@ enum Mount {
 @export_group("Starting loadout")
 ## How many every player spawns with (0 = none).
 @export_range(0, 999) var starting_count: int = 0
-## Inventory slot for the starting stack (0-4 = hotbar, 5+ = backpack); -1 = first free slot.
-@export_range(-1, 59) var starting_slot: int = -1
+## Hotbar slot for the starting stack (0-4); -1 = first free slot. Ignored when it starts in the
+## backpack.
+@export_range(-1, 4) var starting_slot: int = -1
+## Start in the backpack instead of the hotbar, at this centre (cm, from the bottom-left corner).
+@export var starting_in_backpack: bool = false
+@export var starting_backpack_position_cm: Vector2 = Vector2.ZERO
 
 
 func is_stackable() -> bool:

@@ -1,11 +1,11 @@
 class_name ItemContainer
 extends Node
-## A player's whole inventory: `slot_count` slots of item stacks, the first `hotbar_size` of which
-## are the hotbar (selectable, held in hand, visible to every peer). The rest is the backpack,
-## known only to the server and the owner.
+## Slot-based item storage. On a player it is the hotbar: `hotbar_size` slots that can be
+## selected and held, visible to every peer. The backpack is a separate SpatialContainer.
+## Slots past `hotbar_size` still work (sent to the owner only), but players have none.
 ##
 ## The server changes it and calls `flush_sync()` to send the changed slots out: hotbar slots to
-## every peer, backpack slots to the owner only. The starting loadout is built the same way on
+## every peer, other slots to the owner only. The starting loadout is built the same way on
 ## every peer, so it needs no sync.
 
 signal slots_changed(slots: Array[String])
@@ -15,7 +15,7 @@ signal selected_slot_changed(index: int)
 signal slot_state_replaced(index: int)
 
 @export_range(1, 10) var hotbar_size: int = 5
-@export_range(1, 60) var slot_count: int = 17
+@export_range(1, 60) var slot_count: int = 5
 
 ## Item id per slot ("" = empty), its stack size, its per-item state, and the instance id of the
 ## item in it (0 = none assigned yet, e.g. the starting loadout).
