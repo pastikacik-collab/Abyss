@@ -146,11 +146,17 @@ func drop_slot(peer_id: int, slot: int) -> int:
 	if stack == null:
 		return -1
 	inventory.flush_sync()
+	return spawn_loot(stack.item_id, stack.count, get_drop_position(player), stack.state, stack.instance_id)
+
+
+## Where an item the player drops lands: just in front of them, on the ground.
+func get_drop_position(player: CharacterBody3D) -> Vector3:
 	var forward := -player.global_basis.z
 	forward.y = 0.0
-	var drop_position := player.global_position + forward.normalized() * DROP_FORWARD if forward.length() > 0.01 else player.global_position
-	drop_position = find_ground(drop_position, [player.get_rid()])
-	return spawn_loot(stack.item_id, stack.count, drop_position, stack.state, stack.instance_id)
+	var drop_position := player.global_position
+	if forward.length() > 0.01:
+		drop_position += forward.normalized() * DROP_FORWARD
+	return find_ground(drop_position, [player.get_rid()])
 
 
 ## The ground under a point (or the point itself if there's nothing within reach).

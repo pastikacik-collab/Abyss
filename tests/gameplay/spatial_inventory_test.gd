@@ -196,27 +196,57 @@ func test_backpack_window() -> void:
 	var container := make_container()
 	container.add_item(box(1, Vector2(5.0, 2.5)))
 	expect(container.add_item(box(2, Vector2(54.0, 30.0), 10.0, "rifle_ar15")), "a tilted rifle goes in")
+	var hotbar := ItemContainer.new()
+	root.add_child(hotbar)
+	hotbar.set_slot(1, "grenade_frag", 2, {}, 77)
 	var window := BackpackWindow.new()
 	root.add_child(window)
-	window.open(container)
+	window.open(hotbar, container, null)
 	await physics_frame
 	expect(window.is_open(), "the window opens")
 	expect_eq(window.bodies.size(), 2, "one body per item")
+	expect_eq(window.preview_hotbar, [0, 77, 0, 0, 0] as Array[int], "the hotbar row shows the hotbar")
+	var area: Dictionary = window.areas[0]
 	var point := Vector2(12.3, 45.6)
-	expect_vec3_near(Vector3(window.px_to_cm(window.cm_to_px(point)).x, window.px_to_cm(window.cm_to_px(point)).y, 0.0), Vector3(point.x, point.y, 0.0), 0.0001, "cm and preview pixels convert both ways")
-	expect(window.cm_to_px(Vector2(0.0, 0.0)).y > window.cm_to_px(Vector2(0.0, 50.0)).y, "the container's bottom is drawn at the bottom")
+	var round_trip := window.px_to_cm(area, window.cm_to_px(area, point))
+	expect_vec3_near(Vector3(round_trip.x, round_trip.y, 0.0), Vector3(point.x, point.y, 0.0), 0.0001, "cm and preview pixels convert both ways")
+	expect(window.cm_to_px(area, Vector2.ZERO).y > window.cm_to_px(area, Vector2(0.0, 50.0)).y, "the container's bottom is drawn at the bottom")
 	expect(not window.has_edits(), "opening changes nothing")
-	var settled := window.get_settled_layout()
-	expect(settled[0].same_placement(container.get_item(1)) and settled[1].same_placement(container.get_item(2)), "the untouched preview reads back as the confirmed layout")
-	expect_eq(window.preview_problem, "", "which is valid")
+
+	var proposals := window.build_proposals()
+	expect_eq(window.preview_problem, "", "the untouched preview is valid")
+	expect_eq(proposals.size(), 2, "a request covers the backpack and the hotbar")
+	var backpack_proposal: Dictionary = proposals[0]
+	expect_eq(backpack_proposal.container, "backpack", "backpack first")
+	expect_eq(int(backpack_proposal.revision), container.revision, "with the revision it was made against")
+	var placed: Dictionary = {}
+	for placement: Dictionary in backpack_proposal.items:
+		placed[int(placement.instance_id)] = Vector2i(int(placement.x), int(placement.y))
+	expect_eq(placed.get(1), container.get_item(1).position_mm, "untouched items are proposed where they are")
+	expect_eq(Array(proposals[1].slots), [0, 77, 0, 0, 0], "and the hotbar as it is")
+
 	# Nudge an item in the preview: that's an unconfirmed edit, and the container doesn't move.
 	(window.bodies[1] as RigidBody2D).position.x += 10.0 * BackpackWindow.PX_PER_CM
-	window.read_preview()
 	expect(window.has_edits(), "a moved body is an unconfirmed edit")
+	window.read_preview()
+	expect_eq(window.status, BackpackWindow.Status.EDITED, "shown as unconfirmed (red)")
 	expect_eq(container.get_item(1).position_mm, Vector2i(50, 25), "the confirmed layout stays put")
+	window.preview_hotbar[3] = 77
+	window.preview_hotbar[1] = 0
+	expect(window.has_edits(), "a hotbar change is an edit too")
 	window.rebuild_from_confirmed()
-	expect(not window.has_edits(), "Reset goes back to the confirmed layout")
+	expect(not window.has_edits(), "Reset goes back to the confirmed state")
+	window._on_move_result(5, true, "")
+	expect_eq(window.status, BackpackWindow.Status.EDITED, "an answer to someone else's request is ignored")
+	window.pending_request = 6
+	window._on_move_result(6, false, "out of date")
+	expect_eq(window.status, BackpackWindow.Status.REJECTED, "a refusal shows red")
+	expect(window.problem_label.text.contains("out of date"), "with the reason")
+	window.pending_request = 7
+	window._on_move_result(7, true, "")
+	expect_eq(window.status, BackpackWindow.Status.ACCEPTED, "an accepted move shows green")
 	window.close()
 	expect(not window.is_open() and window.bodies.is_empty(), "closing throws the preview away")
 	window.free()
+	hotbar.free()
 	container.free()

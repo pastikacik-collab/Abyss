@@ -37,6 +37,8 @@
 [ext_resource type="Script" uid="uid://c6a57ogf3eqnf" path="res://scripts/world/spawn_zone.gd" id="100_spawn_zone"]
 [ext_resource type="PackedScene" path="res://scenes/ui/match_hud.tscn" id="101_match_hud"]
 [ext_resource type="PackedScene" path="res://scenes/ui/match_settings_screen.tscn" id="102_match_settings"]
+[ext_resource type="Script" path="res://scripts/inventory/loot_crate.gd" id="103_loot_crate"]
+[ext_resource type="Script" path="res://scripts/inventory/inventory_service.gd" id="104_inventory_service"]
 
 [sub_resource type="StandardMaterial3D" id="Material_exit"]
 albedo_color = Color(0.1, 0.8, 0.6, 1)
@@ -686,6 +688,12 @@ spawn_path = NodePath("..")
 [node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="World/Loot" unique_id=1874203551]
 spawn_path = NodePath("..")
 
+[node name="LootCrates" type="Node3D" parent="World" unique_id=1530716224]
+
+[node name="SupplyCrate" type="StaticBody3D" parent="World/LootCrates" unique_id=1530716225]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, -0.3, -31)
+script = ExtResource("103_loot_crate")
+
 [node name="ProjectileService" type="Node3D" parent="World" unique_id=1247707165]
 script = ExtResource("10_projectiles")
 
@@ -927,6 +935,9 @@ script = ExtResource("5_loot")
 
 [node name="ExtractionService" type="Node" parent="." unique_id=417884104]
 script = ExtResource("6_extract")
+
+[node name="InventoryService" type="Node" parent="." unique_id=2110579603]
+script = ExtResource("104_inventory_service")
 
 [node name="InteractionService" type="Node" parent="." unique_id=2110579602]
 script = ExtResource("40_interaction")

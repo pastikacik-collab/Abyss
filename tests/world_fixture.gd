@@ -14,6 +14,8 @@ var zone_controller: Node
 var grenades: Node3D
 var explosion_service: Node3D
 var interaction_service: Node
+var inventory_service: InventoryService
+var loot_crates: Node3D
 
 
 static func create(tree: SceneTree, with_floor: bool = false) -> RefCounted:
@@ -78,6 +80,14 @@ static func create(tree: SceneTree, with_floor: bool = false) -> RefCounted:
 	fixture.loot_service.name = "LootService"
 	fixture.game_root.add_child(fixture.loot_service)
 
+	fixture.loot_crates = Node3D.new()
+	fixture.loot_crates.name = "LootCrates"
+	fixture.world.add_child(fixture.loot_crates)
+
+	fixture.inventory_service = InventoryService.new()
+	fixture.inventory_service.name = "InventoryService"
+	fixture.game_root.add_child(fixture.inventory_service)
+
 	fixture.extraction_service = load("res://scripts/world/extraction_service.gd").new()
 	fixture.extraction_service.name = "ExtractionService"
 	fixture.game_root.add_child(fixture.extraction_service)
@@ -118,6 +128,15 @@ static func create(tree: SceneTree, with_floor: bool = false) -> RefCounted:
 
 	tree.root.add_child(fixture.game_root)
 	return fixture
+
+
+func add_crate(crate_name: String, crate_position: Vector3, storage_size_cm: Vector2 = Vector2(60.0, 40.0)) -> LootCrate:
+	var crate := LootCrate.new()
+	crate.name = crate_name
+	crate.position = crate_position
+	crate.storage_size_cm = storage_size_cm
+	loot_crates.add_child(crate)
+	return crate
 
 
 func add_wall(wall_position: Vector3, size: Vector3, rotation_euler: Vector3 = Vector3.ZERO) -> StaticBody3D:

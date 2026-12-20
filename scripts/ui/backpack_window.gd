@@ -1,21 +1,30 @@
 class_name BackpackWindow
 extends CanvasLayer
-## The backpack, seen from the side: items lie on the bottom edge and can be dragged, pushed and
-## turned. The push preview runs as 2D physics in its own little world; only the container's
-## bottom is solid (the walls at the window edges just keep items on screen).
+## The inventory window: the backpack (and an open crate beside it) seen from the side, and the
+## hotbar below. Items lie on the containers' bottoms and can be dragged, pushed and turned; the
+## push preview runs as 2D physics in its own little world, where only the bottom is solid (the
+## walls at the window edges just keep items on screen).
 ##
-## The preview is kept apart from the confirmed layout (the SpatialContainer). Once everything
-## stops moving, the preview is read back as a layout and checked with the same rules the server
-## uses. Nothing is sent yet (that's Stage 3): closing, Reset, or a change from the server throws
-## the preview away and shows the confirmed layout again.
+## Moves:
+## - Drag an item around, or from one container into the other.
+## - Drag it onto an empty hotbar slot, or from a hotbar slot into a container or another slot.
+## - Let go of it outside the window to drop it on the ground.
+##
+## The preview is kept apart from the confirmed state. Once everything stops moving and the
+## preview fits, it's sent to the server as one move request (InventoryService). The status dot
+## is red while it waits, green when the server accepts, grey once nothing is unconfirmed. A
+## refused move snaps back to the confirmed state. Closing also goes back to the confirmed state.
 
 signal close_requested
 
-const PX_PER_CM := 6.0
-## Room around the container so items can stick out and be seen doing it.
-const MARGIN_SIDE_CM := 15.0
-const MARGIN_TOP_CM := 20.0
+enum Status { CLEAN, EDITED, PENDING, ACCEPTED, REJECTED }
+
+const PX_PER_CM := 5.0
+## Room around the containers so items can stick out and be seen doing it.
+const MARGIN_SIDE_CM := 12.0
+const MARGIN_TOP_CM := 18.0
 const MARGIN_BOTTOM_CM := 4.0
+const GAP_CM := 20.0
 ## Everything counts as settled once it moves slower than this for SETTLE_SECONDS.
 const SETTLE_SPEED_PX := 4.0
 const SETTLE_SPIN := 0.05
@@ -24,31 +33,54 @@ const SETTLE_SECONDS := 0.3
 const DRAG_STIFFNESS := 18.0
 const ROTATE_STEP_DEG := 5.0
 const ITEM_FRICTION := 0.8
+const ACCEPTED_SECONDS := 1.5
+const REJECTED_SECONDS := 1.0
+const SLOT_SIZE := Vector2(96.0, 44.0)
 
 const COLOR_CONTAINER := Color(0.12, 0.13, 0.14, 0.95)
 const COLOR_CONTAINER_EDGE := Color(0.75, 0.75, 0.75)
 const COLOR_ITEM := Color(0.55, 0.5, 0.38)
 const COLOR_ITEM_EDGE := Color(0.9, 0.85, 0.7)
-const COLOR_STATUS_CLEAN := Color(0.55, 0.55, 0.55)
-const COLOR_STATUS_EDITED := Color(0.85, 0.2, 0.2)
+const COLOR_GREY := Color(0.55, 0.55, 0.55)
+const COLOR_RED := Color(0.85, 0.2, 0.2)
+const COLOR_GREEN := Color(0.25, 0.8, 0.3)
 const COLOR_PROBLEM := Color(1.0, 0.45, 0.4)
-const COLOR_OK := Color(0.6, 0.85, 0.6)
+const COLOR_HINT := Color(0.7, 0.7, 0.7)
 
-var container: SpatialContainer
-## The last settled preview, as a layout. Equal to the confirmed layout until something moves.
-var preview: Array[SpatialItem] = []
-var preview_problem: String = ""
+var service: InventoryService
+var hotbar: ItemContainer
+var backpack: SpatialContainer
+var crate: LootCrate
+## The containers shown: [{"key": "backpack"/"crate", "container", "origin_px" (top-left)}].
+var areas: Array[Dictionary] = []
+var floor_y_px: float = 0.0
+
+## Every item in the window, from the confirmed state: instance id -> its data.
+var known_items: Dictionary[int, ItemStack] = {}
 ## Instance id -> the body standing for that item in the preview.
 var bodies: Dictionary[int, RigidBody2D] = {}
+## Instance id per hotbar slot in the preview (0 = empty).
+var preview_hotbar: Array[int] = []
+var preview_problem: String = ""
+
 var dragged: RigidBody2D
 var drag_offset: Vector2 = Vector2.ZERO
 var drag_target: Vector2 = Vector2.ZERO
+## A drag that started on a hotbar slot: that slot's index, or -1.
+var slot_drag: int = -1
 var settling: bool = false
 var still_seconds: float = 0.0
 ## Bodies stay frozen until the player first grabs something, so opening the window never
 ## nudges anything.
 var physics_awake: bool = false
+## Rebuild from the confirmed state at the next quiet moment.
+var needs_rebuild: bool = false
+var pending_request: int = 0
+var status: Status = Status.CLEAN
+var status_seconds: float = 0.0
+var status_reason: String = ""
 
+var panel: PanelContainer
 var view_container: SubViewportContainer
 var view: SubViewport
 var world_root: Node2D
@@ -57,6 +89,9 @@ var title_label: Label
 var status_dot: Panel
 var status_label: Label
 var problem_label: Label
+var slot_panels: Array[PanelContainer] = []
+var slot_labels: Array[Label] = []
+var ghost: Label
 
 
 func _ready() -> void:
@@ -69,44 +104,89 @@ func is_open() -> bool:
 	return visible
 
 
-func open(backpack: SpatialContainer) -> void:
-	if backpack == null:
+func get_crate_id() -> String:
+	return crate.get_crate_id() if crate != null else ""
+
+
+## Opens on the player's hotbar and backpack, plus a crate if one is given.
+func open(player_hotbar: ItemContainer, player_backpack: SpatialContainer, inventory_service: InventoryService, open_crate: LootCrate = null) -> void:
+	if player_backpack == null or player_hotbar == null:
 		return
-	if container != backpack:
-		if container != null and container.layout_changed.is_connected(_on_layout_changed):
-			container.layout_changed.disconnect(_on_layout_changed)
-		container = backpack
-		container.layout_changed.connect(_on_layout_changed)
+	disconnect_sources()
+	hotbar = player_hotbar
+	backpack = player_backpack
+	service = inventory_service
+	crate = open_crate
+	connect_sources()
 	visible = true
+	pending_request = 0
+	set_status(Status.CLEAN)
+	title_label.text = "BACKPACK" if crate == null else "BACKPACK  ·  %s" % crate.display_name.to_upper()
 	rebuild_from_confirmed()
 
 
-## Throws the preview away: the confirmed layout is what's left.
+## Throws the preview away: the confirmed state is what's left.
 func close() -> void:
 	visible = false
 	dragged = null
+	end_slot_drag()
 	clear_bodies()
-	preview.clear()
+	disconnect_sources()
+	crate = null
+	pending_request = 0
 
 
-func get_viewport_size_px() -> Vector2:
-	var size_cm := container.size_cm if container != null else Vector2(100.0, 50.0)
-	return Vector2(size_cm.x + MARGIN_SIDE_CM * 2.0, size_cm.y + MARGIN_TOP_CM + MARGIN_BOTTOM_CM) * PX_PER_CM
+func connect_sources() -> void:
+	backpack.layout_changed.connect(_on_confirmed_changed)
+	hotbar.slots_changed.connect(_on_slots_changed)
+	if crate != null:
+		crate.storage.layout_changed.connect(_on_confirmed_changed)
+	if service != null:
+		service.move_result_received.connect(_on_move_result)
 
 
-func get_container_origin_px() -> Vector2:
-	return Vector2(MARGIN_SIDE_CM, MARGIN_TOP_CM) * PX_PER_CM
+func disconnect_sources() -> void:
+	if backpack != null and backpack.layout_changed.is_connected(_on_confirmed_changed):
+		backpack.layout_changed.disconnect(_on_confirmed_changed)
+	if hotbar != null and hotbar.slots_changed.is_connected(_on_slots_changed):
+		hotbar.slots_changed.disconnect(_on_slots_changed)
+	if crate != null and is_instance_valid(crate) and crate.storage.layout_changed.is_connected(_on_confirmed_changed):
+		crate.storage.layout_changed.disconnect(_on_confirmed_changed)
+	if service != null and service.move_result_received.is_connected(_on_move_result):
+		service.move_result_received.disconnect(_on_move_result)
 
 
-## Container centimetres (y up from the bottom) to preview pixels (y down).
-func cm_to_px(point_cm: Vector2) -> Vector2:
-	var origin := get_container_origin_px()
-	return Vector2(origin.x + point_cm.x * PX_PER_CM, origin.y + (container.size_cm.y - point_cm.y) * PX_PER_CM)
+# --- Coordinates -------------------------------------------------------------------------------
+
+## Container centimetres (y up from its bottom) to preview pixels (y down).
+func cm_to_px(area: Dictionary, point_cm: Vector2) -> Vector2:
+	var origin: Vector2 = area.origin_px
+	return Vector2(origin.x + point_cm.x * PX_PER_CM, floor_y_px - point_cm.y * PX_PER_CM)
 
 
-func px_to_cm(point_px: Vector2) -> Vector2:
-	var origin := get_container_origin_px()
-	return Vector2((point_px.x - origin.x) / PX_PER_CM, container.size_cm.y - (point_px.y - origin.y) / PX_PER_CM)
+func px_to_cm(area: Dictionary, point_px: Vector2) -> Vector2:
+	var origin: Vector2 = area.origin_px
+	return Vector2((point_px.x - origin.x) / PX_PER_CM, (floor_y_px - point_px.y) / PX_PER_CM)
+
+
+## Lays the shown containers out side by side, bottoms on one line.
+func layout_areas() -> Vector2:
+	areas.clear()
+	var containers: Array[Dictionary] = [{"key": "backpack", "container": backpack}]
+	if crate != null:
+		containers.append({"key": "crate", "container": crate.storage})
+	var tallest := 0.0
+	for entry in containers:
+		tallest = maxf(tallest, (entry.container as SpatialContainer).size_cm.y)
+	floor_y_px = (MARGIN_TOP_CM + tallest) * PX_PER_CM
+	var x_cm := MARGIN_SIDE_CM
+	for entry in containers:
+		var size_cm: Vector2 = (entry.container as SpatialContainer).size_cm
+		entry["origin_px"] = Vector2(x_cm * PX_PER_CM, floor_y_px - size_cm.y * PX_PER_CM)
+		areas.append(entry)
+		x_cm += size_cm.x + GAP_CM
+	x_cm += MARGIN_SIDE_CM - GAP_CM
+	return Vector2(x_cm * PX_PER_CM, floor_y_px + MARGIN_BOTTOM_CM * PX_PER_CM)
 
 
 # --- Building ----------------------------------------------------------------------------------
@@ -116,7 +196,7 @@ func build_window() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
-	var panel := PanelContainer.new()
+	panel = PanelContainer.new()
 	var panel_style := StyleBoxFlat.new()
 	panel_style.bg_color = Color(0.05, 0.05, 0.06, 0.92)
 	panel_style.set_content_margin_all(14.0)
@@ -131,7 +211,6 @@ func build_window() -> void:
 	header.add_theme_constant_override("separation", 8)
 	column.add_child(header)
 	title_label = Label.new()
-	title_label.text = "BACKPACK"
 	title_label.add_theme_font_size_override("font_size", 18)
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title_label)
@@ -144,7 +223,11 @@ func build_window() -> void:
 	var reset_button := Button.new()
 	reset_button.text = "Reset"
 	reset_button.focus_mode = Control.FOCUS_NONE
-	reset_button.pressed.connect(rebuild_from_confirmed)
+	reset_button.pressed.connect(func() -> void:
+		if pending_request == 0:
+			rebuild_from_confirmed()
+			set_status(Status.CLEAN)
+	)
 	header.add_child(reset_button)
 	var close_button := Button.new()
 	close_button.text = "Close"
@@ -160,59 +243,89 @@ func build_window() -> void:
 	view.world_2d = World2D.new()
 	view.transparent_bg = true
 	view.handle_input_locally = false
-	view.physics_object_picking = false
 	view_container.add_child(view)
 	world_root = Node2D.new()
 	world_root.name = "World"
 	view.add_child(world_root)
 
+	var hotbar_row := HBoxContainer.new()
+	hotbar_row.add_theme_constant_override("separation", 6)
+	hotbar_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_child(hotbar_row)
+	for index in range(5):
+		var slot := PanelContainer.new()
+		slot.custom_minimum_size = SLOT_SIZE
+		slot.mouse_filter = Control.MOUSE_FILTER_STOP
+		slot.gui_input.connect(_on_slot_input.bind(index))
+		var slot_label := Label.new()
+		slot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		slot_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		slot_label.add_theme_font_size_override("font_size", 13)
+		slot_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(slot_label)
+		hotbar_row.add_child(slot)
+		slot_panels.append(slot)
+		slot_labels.append(slot_label)
+
 	problem_label = Label.new()
 	problem_label.add_theme_font_size_override("font_size", 14)
+	problem_label.add_theme_color_override("font_color", COLOR_PROBLEM)
 	column.add_child(problem_label)
 	var hint := Label.new()
-	hint.text = "Drag to move and push  ·  Mouse wheel while dragging to turn  ·  I / Esc to close"
+	hint.text = "Drag to move and push  ·  Wheel while dragging to turn  ·  Drag onto a hotbar slot to equip  ·  Let go outside the window to drop  ·  I / Esc to close"
 	hint.add_theme_font_size_override("font_size", 12)
-	hint.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
+	hint.add_theme_color_override("font_color", COLOR_HINT)
 	column.add_child(hint)
 
+	ghost = Label.new()
+	ghost.visible = false
+	ghost.add_theme_font_size_override("font_size", 14)
+	ghost.add_theme_color_override("font_color", Color.WHITE)
+	ghost.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.9))
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(ghost)
 
-## The static parts: container outline, its solid bottom, and the window-edge walls.
+
+## The static parts: container outlines, the solid bottom, and the window-edge walls.
 func build_world() -> void:
 	for child in world_root.get_children():
 		world_root.remove_child(child)
 		child.queue_free()
-	items_root = Node2D.new()
-	items_root.name = "Items"
-	var size_px := get_viewport_size_px()
+	var size_px := layout_areas()
 	view.size = Vector2i(size_px.ceil())
 	view_container.custom_minimum_size = size_px
-	var top_left := cm_to_px(Vector2(0.0, container.size_cm.y))
-	var bottom_right := cm_to_px(Vector2(container.size_cm.x, 0.0))
-
-	var fill := Polygon2D.new()
-	fill.color = COLOR_CONTAINER
-	fill.polygon = PackedVector2Array([top_left, Vector2(bottom_right.x, top_left.y), bottom_right, Vector2(top_left.x, bottom_right.y)])
-	world_root.add_child(fill)
-	var outline := Line2D.new()
-	outline.width = 2.0
-	outline.default_color = COLOR_CONTAINER_EDGE
-	outline.closed = true
-	outline.points = fill.polygon
-	world_root.add_child(outline)
-
-	# The bottom spans the whole window, so items pushed past the sides still rest on it.
-	add_wall(Rect2(Vector2(0.0, bottom_right.y), Vector2(size_px.x, MARGIN_BOTTOM_CM * PX_PER_CM + 50.0)))
+	for area in areas:
+		var container: SpatialContainer = area.container
+		var top_left: Vector2 = area.origin_px
+		var bottom_right := top_left + container.size_cm * PX_PER_CM
+		var outline_points := PackedVector2Array([top_left, Vector2(bottom_right.x, top_left.y), bottom_right, Vector2(top_left.x, bottom_right.y)])
+		var fill := Polygon2D.new()
+		fill.color = COLOR_CONTAINER
+		fill.polygon = outline_points
+		world_root.add_child(fill)
+		var outline := Line2D.new()
+		outline.width = 2.0
+		outline.default_color = COLOR_CONTAINER_EDGE
+		outline.closed = true
+		outline.points = outline_points
+		world_root.add_child(outline)
+		var caption := Label.new()
+		caption.text = "%s  %d × %d cm" % [
+			"Backpack" if area.key == "backpack" else crate.display_name,
+			roundi(container.size_cm.x), roundi(container.size_cm.y),
+		]
+		caption.position = top_left + Vector2(0.0, -20.0)
+		caption.add_theme_font_size_override("font_size", 12)
+		caption.add_theme_color_override("font_color", COLOR_HINT)
+		world_root.add_child(caption)
+	# One bottom across the whole window, so items pushed past the sides still rest on it.
+	add_wall(Rect2(Vector2(0.0, floor_y_px), Vector2(size_px.x, MARGIN_BOTTOM_CM * PX_PER_CM + 50.0)))
 	add_wall(Rect2(Vector2(-50.0, -200.0), Vector2(50.0, size_px.y + 400.0)))
 	add_wall(Rect2(Vector2(size_px.x, -200.0), Vector2(50.0, size_px.y + 400.0)))
 	add_wall(Rect2(Vector2(0.0, -50.0), Vector2(size_px.x, 50.0)))
+	items_root = Node2D.new()
+	items_root.name = "Items"
 	world_root.add_child(items_root)
-
-	var size_label := Label.new()
-	size_label.text = "%d × %d cm" % [roundi(container.size_cm.x), roundi(container.size_cm.y)]
-	size_label.position = top_left + Vector2(0.0, -20.0)
-	size_label.add_theme_font_size_override("font_size", 12)
-	size_label.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
-	world_root.add_child(size_label)
 
 
 func add_wall(rect: Rect2) -> void:
@@ -226,19 +339,20 @@ func add_wall(rect: Rect2) -> void:
 	world_root.add_child(wall)
 
 
-func make_body(item: SpatialItem) -> RigidBody2D:
-	var size_px := item.get_size_cm() * PX_PER_CM
+func make_body(instance_id: int, center_px: Vector2, body_rotation: float) -> RigidBody2D:
+	var stack: ItemStack = known_items[instance_id]
+	var size_cm := SpatialItem.size_of(stack.item_id)
+	var size_px := size_cm * PX_PER_CM
 	var body := RigidBody2D.new()
-	body.name = "Item_%d" % item.instance_id
-	body.set_meta("instance_id", item.instance_id)
-	body.position = cm_to_px(item.get_center_cm())
-	# Screen y points down, so a counter-clockwise turn is a negative rotation here.
-	body.rotation = -item.get_angle()
+	body.name = "Item_%d" % instance_id
+	body.set_meta("instance_id", instance_id)
+	body.position = center_px
+	body.rotation = body_rotation
 	var material := PhysicsMaterial.new()
 	material.friction = ITEM_FRICTION
 	material.bounce = 0.0
 	body.physics_material_override = material
-	body.mass = maxf(item.get_size_cm().x * item.get_size_cm().y / 100.0, 0.2)
+	body.mass = maxf(size_cm.x * size_cm.y / 100.0, 0.2)
 	body.freeze_mode = RigidBody2D.FREEZE_MODE_STATIC
 	body.freeze = not physics_awake
 	body.can_sleep = true
@@ -261,9 +375,7 @@ func make_body(item: SpatialItem) -> RigidBody2D:
 	edge.points = outline
 	body.add_child(edge)
 	var label := Label.new()
-	label.text = ItemRegistry.get_display_name(item.item_id)
-	if item.count > 1:
-		label.text += " ×%d" % item.count
+	label.text = get_item_text(stack)
 	label.add_theme_font_size_override("font_size", 11 if minf(size_px.x, size_px.y) < 40.0 else 13)
 	label.add_theme_color_override("font_color", Color.WHITE)
 	label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.9))
@@ -274,7 +386,16 @@ func make_body(item: SpatialItem) -> RigidBody2D:
 	label.clip_text = true
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.add_child(label)
+	items_root.add_child(body)
+	bodies[instance_id] = body
 	return body
+
+
+static func get_item_text(stack: ItemStack) -> String:
+	var text := ItemRegistry.get_display_name(stack.item_id)
+	if stack.count > 1:
+		text += " ×%d" % stack.count
+	return text
 
 
 func clear_bodies() -> void:
@@ -285,25 +406,54 @@ func clear_bodies() -> void:
 	bodies.clear()
 
 
-## Shows the confirmed layout again, dropping any preview.
+## Shows the confirmed state again, dropping any preview.
 func rebuild_from_confirmed() -> void:
-	if container == null:
+	if backpack == null:
 		return
+	needs_rebuild = false
 	dragged = null
+	end_slot_drag()
 	settling = false
 	physics_awake = false
 	clear_bodies()
+	known_items.clear()
 	build_world()
-	for item in container.items:
-		var body := make_body(item)
-		items_root.add_child(body)
-		bodies[item.instance_id] = body
-	preview = container.get_layout_copy()
-	preview_problem = container.validate_layout(preview)
-	update_status()
+	for area in areas:
+		for item in (area.container as SpatialContainer).items:
+			known_items[item.instance_id] = ItemStack.new(item.item_id, item.count, item.state, item.instance_id)
+			# Screen y points down, so a counter-clockwise turn is a negative rotation here.
+			make_body(item.instance_id, cm_to_px(area, item.get_center_cm()), -item.get_angle())
+	preview_hotbar.clear()
+	for index in range(hotbar.hotbar_size):
+		var instance_id := hotbar.get_slot_instance_id(index)
+		if not hotbar.get_slot_item(index).is_empty():
+			known_items[instance_id] = hotbar.get_slot_stack(index)
+		preview_hotbar.append(instance_id if not hotbar.get_slot_item(index).is_empty() else 0)
+	preview_problem = ""
+	update_hotbar_row()
+	update_problem()
 
 
-# --- Input and physics -------------------------------------------------------------------------
+func update_hotbar_row() -> void:
+	for index in range(slot_panels.size()):
+		var instance_id := preview_hotbar[index] if index < preview_hotbar.size() else 0
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.1, 0.1, 0.11, 0.95)
+		style.border_color = COLOR_ITEM_EDGE if instance_id != 0 else Color(0.35, 0.35, 0.35)
+		style.set_border_width_all(1)
+		style.set_corner_radius_all(3)
+		slot_panels[index].add_theme_stylebox_override("panel", style)
+		var text := "%d" % (index + 1)
+		if instance_id != 0 and known_items.has(instance_id):
+			text += "  " + get_item_text(known_items[instance_id])
+		slot_labels[index].text = text
+
+
+# --- Input -------------------------------------------------------------------------------------
+
+func is_busy() -> bool:
+	return pending_request != 0
+
 
 func _on_view_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
@@ -324,10 +474,11 @@ func _on_view_input(event: InputEvent) -> void:
 
 
 func start_drag(point_px: Vector2) -> void:
+	if is_busy():
+		return
 	var query := PhysicsPointQueryParameters2D.new()
 	query.position = point_px
-	var hits := view.world_2d.direct_space_state.intersect_point(query, 8)
-	for hit in hits:
+	for hit in view.world_2d.direct_space_state.intersect_point(query, 8):
 		var body := hit.collider as RigidBody2D
 		if body != null and body.has_meta("instance_id"):
 			wake_physics()
@@ -342,13 +493,96 @@ func start_drag(point_px: Vector2) -> void:
 func end_drag() -> void:
 	if dragged == null:
 		return
-	dragged.gravity_scale = 1.0
-	dragged.lock_rotation = false
-	dragged.linear_velocity = Vector2.ZERO
-	dragged.sleeping = false
+	var body := dragged
 	dragged = null
-	settling = true
-	still_seconds = 0.0
+	var instance_id := int(body.get_meta("instance_id"))
+	var mouse := get_mouse()
+	var slot := get_slot_at(mouse)
+	if slot >= 0 and preview_hotbar[slot] == 0:
+		# Into the hotbar: the body leaves the preview world.
+		bodies.erase(instance_id)
+		body.get_parent().remove_child(body)
+		body.queue_free()
+		preview_hotbar[slot] = instance_id
+		update_hotbar_row()
+		start_settling()
+		return
+	if not panel.get_global_rect().has_point(mouse):
+		drop_item(instance_id)
+		return
+	body.gravity_scale = 1.0
+	body.lock_rotation = false
+	body.linear_velocity = Vector2.ZERO
+	body.sleeping = false
+	start_settling()
+
+
+func _on_slot_input(event: InputEvent, index: int) -> void:
+	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			if not is_busy() and index < preview_hotbar.size() and preview_hotbar[index] != 0:
+				slot_drag = index
+				ghost.text = get_item_text(known_items[preview_hotbar[index]])
+				ghost.visible = true
+				ghost.position = get_mouse() + Vector2(12.0, 8.0)
+		elif slot_drag >= 0:
+			finish_slot_drag()
+		slot_panels[index].accept_event()
+	elif event is InputEventMouseMotion and slot_drag >= 0:
+		ghost.position = get_mouse() + Vector2(12.0, 8.0)
+
+
+func finish_slot_drag() -> void:
+	var from := slot_drag
+	end_slot_drag()
+	var instance_id := preview_hotbar[from]
+	var mouse := get_mouse()
+	var target := get_slot_at(mouse)
+	if target >= 0:
+		if target == from:
+			return
+		# Swap the two slots.
+		preview_hotbar[from] = preview_hotbar[target]
+		preview_hotbar[target] = instance_id
+		update_hotbar_row()
+		read_preview()
+		return
+	var view_rect := view_container.get_global_rect()
+	if view_rect.has_point(mouse):
+		wake_physics()
+		preview_hotbar[from] = 0
+		update_hotbar_row()
+		make_body(instance_id, mouse - view_rect.position, 0.0)
+		start_settling()
+		return
+	if not panel.get_global_rect().has_point(mouse):
+		drop_item(instance_id)
+
+
+func end_slot_drag() -> void:
+	slot_drag = -1
+	if ghost != null:
+		ghost.visible = false
+
+
+func get_mouse() -> Vector2:
+	return panel.get_viewport().get_mouse_position()
+
+
+func get_slot_at(point: Vector2) -> int:
+	for index in range(slot_panels.size()):
+		if slot_panels[index].get_global_rect().has_point(point):
+			return index
+	return -1
+
+
+## Let go outside the window: ask the server to put the item on the ground.
+func drop_item(instance_id: int) -> void:
+	if service == null:
+		needs_rebuild = true
+		return
+	pending_request = service.send_drop(instance_id)
+	set_status(Status.PENDING)
 
 
 func wake_physics() -> void:
@@ -360,6 +594,14 @@ func wake_physics() -> void:
 		body.sleeping = false
 
 
+func start_settling() -> void:
+	settling = true
+	still_seconds = 0.0
+	set_status(Status.EDITED)
+
+
+# --- Physics and settling ----------------------------------------------------------------------
+
 func _physics_process(delta: float) -> void:
 	if not visible or not physics_awake:
 		return
@@ -368,7 +610,8 @@ func _physics_process(delta: float) -> void:
 		dragged.angular_velocity = 0.0
 		settling = true
 		still_seconds = 0.0
-		mark_edited()
+		if status != Status.EDITED:
+			set_status(Status.EDITED)
 		return
 	if not settling:
 		return
@@ -382,57 +625,145 @@ func _physics_process(delta: float) -> void:
 		read_preview()
 
 
-## Everything stopped: the bodies' places become the preview layout, checked like the server would.
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	if needs_rebuild and dragged == null and slot_drag < 0 and not settling and not is_busy():
+		rebuild_from_confirmed()
+	if status == Status.ACCEPTED or status == Status.REJECTED:
+		status_seconds -= delta
+		if status_seconds <= 0.0:
+			set_status(Status.EDITED if has_edits() else Status.CLEAN)
+
+
+## Everything stopped: read the preview back, check it, and send it if it fits.
 func read_preview() -> void:
-	preview = get_settled_layout()
-	preview_problem = container.validate_layout(preview)
-	update_status()
+	var proposals := build_proposals()
+	update_problem()
+	if not has_edits():
+		set_status(Status.CLEAN)
+		return
+	if not preview_problem.is_empty() or service == null:
+		set_status(Status.EDITED)
+		return
+	pending_request = service.send_move(proposals)
+	set_status(Status.PENDING)
 
 
-func get_settled_layout() -> Array[SpatialItem]:
-	var layout: Array[SpatialItem] = []
-	for item in container.items:
-		var body: RigidBody2D = bodies.get(item.instance_id)
-		var placed := item.copy()
-		if body != null:
-			placed.set_transform_cm(px_to_cm(body.global_position), -body.rotation)
-		layout.append(placed)
-	return layout
+## The preview as a move request. Also sets `preview_problem` ("" when everything fits).
+func build_proposals() -> Array:
+	preview_problem = ""
+	var layouts: Dictionary[String, Array] = {}
+	for area in areas:
+		layouts[area.key] = [] as Array[SpatialItem]
+	for instance_id in bodies:
+		var body: RigidBody2D = bodies[instance_id]
+		var stack: ItemStack = known_items[instance_id]
+		var best_key := ""
+		var best_fraction := -1.0
+		var best_item: SpatialItem = null
+		for area in areas:
+			var item := SpatialItem.new(instance_id, stack.item_id, stack.count, stack.state)
+			item.set_transform_cm(px_to_cm(area, body.global_position), -body.rotation)
+			var fraction := SpatialGeometry.inside_fraction(item.get_corners(), (area.container as SpatialContainer).size_cm)
+			if fraction > best_fraction:
+				best_fraction = fraction
+				best_key = area.key
+				best_item = item
+		(layouts[best_key] as Array).append(best_item)
+	var proposals: Array = []
+	for area in areas:
+		var container: SpatialContainer = area.container
+		var layout: Array[SpatialItem] = []
+		layout.assign(layouts[area.key])
+		if preview_problem.is_empty():
+			preview_problem = container.validate_layout(layout)
+		var placements: Array = []
+		for item in layout:
+			placements.append({"instance_id": item.instance_id, "x": item.position_mm.x, "y": item.position_mm.y, "rot": item.rotation_ddeg})
+		var proposal := {"container": area.key, "revision": container.revision, "items": placements}
+		if area.key == "crate":
+			proposal["crate_id"] = crate.get_crate_id()
+		proposals.append(proposal)
+	proposals.append({"container": "hotbar", "slots": preview_hotbar.duplicate()})
+	return proposals
 
 
-## True when the preview puts something somewhere other than the confirmed layout.
+## True when the preview differs from the confirmed state.
 func has_edits() -> bool:
-	if container == null:
+	if backpack == null:
 		return false
-	for placed in preview:
-		if not placed.same_placement(container.get_item(placed.instance_id)):
+	for index in range(preview_hotbar.size()):
+		var confirmed := hotbar.get_slot_instance_id(index) if not hotbar.get_slot_item(index).is_empty() else 0
+		if preview_hotbar[index] != confirmed:
+			return true
+	for instance_id in bodies:
+		var body: RigidBody2D = bodies[instance_id]
+		var found := false
+		for area in areas:
+			var confirmed_item := (area.container as SpatialContainer).get_item(instance_id)
+			if confirmed_item == null:
+				continue
+			found = true
+			var placed := confirmed_item.copy()
+			placed.set_transform_cm(px_to_cm(area, body.global_position), -body.rotation)
+			if not placed.same_placement(confirmed_item):
+				return true
+		if not found:
 			return true
 	return false
 
 
-func mark_edited() -> void:
-	set_status(true, "moving…")
-
-
-func update_status() -> void:
-	var edited := has_edits()
-	set_status(edited, "unconfirmed changes" if edited else "no changes")
-	if preview_problem.is_empty():
-		problem_label.text = "Layout fits" if edited else ""
-		problem_label.add_theme_color_override("font_color", COLOR_OK)
-	else:
+func update_problem() -> void:
+	if not status_reason.is_empty() and status == Status.REJECTED:
+		problem_label.text = "Not accepted: " + status_reason
+	elif not preview_problem.is_empty() and has_edits():
 		problem_label.text = "Doesn't fit: " + preview_problem
-		problem_label.add_theme_color_override("font_color", COLOR_PROBLEM)
+	else:
+		problem_label.text = ""
 
 
-func set_status(edited: bool, text: String) -> void:
+func set_status(next: Status, reason: String = "") -> void:
+	status = next
+	status_reason = reason
+	var color := COLOR_GREY
+	var text := "no changes"
+	match next:
+		Status.EDITED:
+			color = COLOR_RED
+			text = "unconfirmed changes"
+		Status.PENDING:
+			color = COLOR_RED
+			text = "saving…"
+		Status.ACCEPTED:
+			color = COLOR_GREEN
+			text = "saved"
+			status_seconds = ACCEPTED_SECONDS
+		Status.REJECTED:
+			color = COLOR_RED
+			text = "not accepted"
+			status_seconds = REJECTED_SECONDS
 	var style := StyleBoxFlat.new()
-	style.bg_color = COLOR_STATUS_EDITED if edited else COLOR_STATUS_CLEAN
+	style.bg_color = color
 	style.set_corner_radius_all(6)
 	status_dot.add_theme_stylebox_override("panel", style)
 	status_label.text = text
+	update_problem()
 
 
-func _on_layout_changed() -> void:
-	if visible:
-		rebuild_from_confirmed()
+func _on_move_result(request_id: int, accepted: bool, reason: String) -> void:
+	if request_id != pending_request:
+		return
+	pending_request = 0
+	# Accepted: the confirmed state now matches the preview (its syncs came first). Refused: it
+	# snaps back. Either way, show the confirmed state.
+	needs_rebuild = true
+	set_status(Status.ACCEPTED if accepted else Status.REJECTED, reason)
+
+
+func _on_confirmed_changed() -> void:
+	needs_rebuild = true
+
+
+func _on_slots_changed(_slots: Array[String]) -> void:
+	needs_rebuild = true

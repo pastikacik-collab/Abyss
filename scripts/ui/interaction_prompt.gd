@@ -13,6 +13,9 @@ var dot: Control
 var key_badge: PanelContainer
 var action_label: Label
 var current_action: String = ""
+## A short message shown instead of the action (e.g. "In use"), and how long it has left.
+var flash_text: String = ""
+var flash_seconds: float = 0.0
 
 
 func _ready() -> void:
@@ -67,10 +70,27 @@ func _ready() -> void:
 	set_action("")
 
 
+## Shows `text` next to the dot for a moment, without the key badge.
+func flash(text: String, seconds: float = 1.5) -> void:
+	flash_text = text
+	flash_seconds = seconds
+
+
+func _process(delta: float) -> void:
+	if flash_seconds > 0.0:
+		flash_seconds -= delta
+		if flash_seconds <= 0.0:
+			flash_text = ""
+
+
 ## Shows the dot and `action`, or hides both when it's empty.
 func set_action(action: String) -> void:
-	if action == current_action and root.visible == not action.is_empty():
+	if not flash_text.is_empty():
+		key_badge.visible = false
+		action_label.text = flash_text
+		root.visible = true
 		return
+	key_badge.visible = true
 	current_action = action
 	action_label.text = action
 	root.visible = not action.is_empty()

@@ -12,7 +12,12 @@ signal layout_changed
 @export var size_cm: Vector2 = Vector2(100.0, 50.0)
 
 var items: Array[SpatialItem] = []
+## Bumped by the server on every change and sent with the layout; a client only ever takes the
+## server's number, so a move request can say which layout it was made against.
 var revision: int = 0
+## Who gets the layout: -1 = the parent's `peer_id` (a player's backpack); otherwise this peer
+## (a loot crate's current editor, 0 = nobody).
+var viewer_peer_id: int = -1
 ## Server: changed since the last flush_sync().
 var dirty: bool = false
 
@@ -139,11 +144,25 @@ func clear() -> void:
 
 # --- Sync --------------------------------------------------------------------------------------
 
+func is_authority() -> bool:
+	return not is_inside_tree() or not multiplayer.has_multiplayer_peer() or multiplayer.is_server()
+
+
 func mark_changed() -> void:
-	revision += 1
-	if is_inside_tree() and multiplayer.has_multiplayer_peer() and multiplayer.is_server():
-		dirty = true
+	if is_authority():
+		revision += 1
+		if is_inside_tree() and multiplayer.has_multiplayer_peer():
+			dirty = true
 	layout_changed.emit()
+
+
+## Server: swaps in a whole new list of items (an accepted move). No checks here: the caller
+## validated it.
+func replace_items(new_items: Array[SpatialItem]) -> void:
+	items.clear()
+	for item in new_items:
+		items.append(item.copy())
+	mark_changed()
 
 
 ## Forgets a pending change without sending it.
@@ -175,13 +194,6 @@ func send_full_layout() -> void:
 	sync_layout.rpc_id(owner_peer, revision, to_array())
 
 
-## Owner: asks for the whole layout (after spawning, the server may have filled it already).
-@rpc("any_peer", "call_remote", "reliable")
-func request_full_sync() -> void:
-	if multiplayer.is_server() and multiplayer.get_remote_sender_id() == get_owner_peer_id():
-		send_full_layout()
-
-
 @rpc("authority", "call_remote", "reliable")
 func sync_layout(server_revision: int, data: Array) -> void:
 	if multiplayer.is_server():
@@ -195,5 +207,7 @@ func sync_layout(server_revision: int, data: Array) -> void:
 
 
 func get_owner_peer_id() -> int:
+	if viewer_peer_id >= 0:
+		return viewer_peer_id
 	var owner_node := get_parent()
 	return int(owner_node.get("peer_id")) if owner_node != null and "peer_id" in owner_node else 0

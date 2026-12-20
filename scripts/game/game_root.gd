@@ -21,6 +21,7 @@ const STARTUP_JOIN_RETRY_DELAY := 1.0
 @onready var elimination_hint: Label = $EliminationScreen/Center/Panel/Content/Hint
 @onready var interaction_service: InteractionService = $InteractionService
 @onready var loot_service: Node = $LootService
+@onready var inventory_service: InventoryService = $InventoryService
 
 var pause_menu_open := false
 var displayed_health_component: HealthComponent
@@ -51,6 +52,8 @@ const SANDBOX_LOOT: Array[Array] = [
 	["ammo_556", 30], ["ammo_545", 30], ["grenade_frag", 1], ["grenade_smoke", 1], ["rifle_ak74m", 1],
 ]
 const SANDBOX_LOOT_SPACING := 0.8
+## Sandbox crate contents: item id and count.
+const SANDBOX_CRATE_ITEMS: Array[Array] = [["ammo_556", 60], ["ammo_545", 30], ["grenade_frag", 1], ["grenade_smoke", 1]]
 
 
 ## Before the children enter the tree: give the terrain a level-of-detail target, so it doesn't
@@ -90,6 +93,9 @@ func _ready() -> void:
 		backpack_window.name = "BackpackWindow"
 		backpack_window.close_requested.connect(close_backpack)
 		add_child(backpack_window)
+		inventory_service.crate_opened.connect(_on_crate_opened)
+		inventory_service.crate_closed.connect(_on_crate_closed)
+		inventory_service.crate_denied.connect(func(_crate_id: String) -> void: interaction_prompt.flash("In use"))
 	NetworkSession.peer_disconnected.connect(on_peer_disconnected)
 	NetworkSession.connected_to_server.connect(on_connected_to_server)
 	NetworkSession.connection_failed.connect(on_connection_failed)
@@ -255,33 +261,58 @@ func is_backpack_open() -> bool:
 	return backpack_window != null and backpack_window.is_open()
 
 
-## Client: opens the local player's backpack, if they're alive and no other menu is up.
-func open_backpack() -> bool:
+## Client: opens the local player's hotbar and backpack (and a crate the server let us open), if
+## they're alive and no other menu is up.
+func open_backpack(crate: LootCrate = null) -> bool:
 	if backpack_window == null or pause_menu_open or connection_screen.visible:
 		return false
 	var local_player := get_local_player()
 	if not is_local_player_alive():
 		return false
 	var backpack := local_player.get_node_or_null("Backpack") as SpatialContainer
-	if backpack == null:
+	var hotbar := local_player.get_node_or_null("Inventory") as ItemContainer
+	if backpack == null or hotbar == null:
 		return false
-	backpack_window.open(backpack)
+	backpack_window.open(hotbar, backpack, inventory_service, crate)
 	local_player.set("menu_open", true)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	return true
 
 
-## Closing drops any unconfirmed preview; the confirmed layout stays.
+## Closing drops any unconfirmed preview; the confirmed layout stays. An open crate is let go.
 func close_backpack() -> void:
 	if not is_backpack_open():
 		return
+	var crate_id := backpack_window.get_crate_id()
 	backpack_window.close()
+	if not crate_id.is_empty():
+		inventory_service.close_crate(crate_id)
 	var local_player := get_local_player()
 	if local_player != null:
 		local_player.set("menu_open", false)
 	# A dead player's screens decide the mouse themselves.
 	if is_local_player_alive():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _on_crate_opened(crate: LootCrate) -> void:
+	if is_backpack_open():
+		if backpack_window.get_crate_id() == crate.get_crate_id():
+			return
+		close_backpack()
+	if not open_backpack(crate):
+		inventory_service.close_crate(crate.get_crate_id())
+
+
+## The server ended our crate lease (walked away, idle, ...): the window closes.
+func _on_crate_closed(crate_id: String) -> void:
+	if is_backpack_open() and backpack_window.get_crate_id() == crate_id:
+		backpack_window.close()
+		var local_player := get_local_player()
+		if local_player != null:
+			local_player.set("menu_open", false)
+		if is_local_player_alive():
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func toggle_pause_menu() -> void:
@@ -595,6 +626,22 @@ func spawn_sandbox_loot() -> void:
 		var entry: Array = SANDBOX_LOOT[index]
 		var spot: Vector3 = loot_service.find_ground(start + anchor.global_basis.x * SANDBOX_LOOT_SPACING * index)
 		loot_service.spawn_loot(str(entry[0]), int(entry[1]), spot)
+	fill_sandbox_crates()
+
+
+## Server, sandbox only: a few test items in every crate, lying on its bottom.
+func fill_sandbox_crates() -> void:
+	for node in get_tree().get_nodes_in_group("loot_crates"):
+		var crate := node as LootCrate
+		if crate == null or not crate.storage.items.is_empty():
+			continue
+		var x_cm := 0.0
+		for entry: Array in SANDBOX_CRATE_ITEMS:
+			var item := SpatialItem.new(ItemInstanceIds.allocate(), str(entry[0]), int(entry[1]))
+			var size := item.get_size_cm()
+			item.set_transform_cm(Vector2(x_cm + size.x * 0.5 + 1.0, size.y * 0.5), 0.0)
+			if crate.storage.add_item(item):
+				x_cm += size.x + 1.0
 
 
 ## Server: kills and deaths start again from zero when a match starts.

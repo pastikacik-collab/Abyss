@@ -92,6 +92,12 @@ Use typed GDScript.
 
 **Check:** stale, retried and unauthorized requests can't duplicate, erase or move items; accepted and rejected results reconcile; instance id and state survive every transfer; the lease blocks a second editor and is released in every listed case.
 
+**As built:**
+- The hotbar has no revision: a move that touches it must place every item the hotbar holds right now, so a hotbar that changed since (a grenade thrown) makes the move fail instead.
+- Starting hotbar items get server instance ids; the owner fetches them (and the backpack) once their player exists on their side.
+- Drops: let go of an item outside the inventory window.
+- On a refused move the server resends the player's hotbar, backpack and open crate.
+
 ## Deferred
 
 Stacking/merging and splitting, spatial auto-sort pickup, concurrent container editing, real definition-driven sizes, equipment-slot redesign, persistence, irregular shapes, dropping inventory on death.

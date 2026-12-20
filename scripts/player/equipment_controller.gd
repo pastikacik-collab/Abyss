@@ -47,10 +47,11 @@ func initialize() -> void:
 	# Every peer built the same hotbar; nothing to send.
 	inventory.clear_dirty()
 	if backpack != null:
-		# Only the server fills the backpack. The owner asks for it once it exists on their side.
 		backpack.clear_dirty()
-		if not multiplayer.is_server() and int(player.get("peer_id")) == multiplayer.get_unique_id():
-			backpack.request_full_sync.rpc_id(1)
+	# Only the server knows the backpack and the items' instance ids. The owner asks for them once
+	# this player exists on their side.
+	if not multiplayer.is_server() and int(player.get("peer_id")) == multiplayer.get_unique_id():
+		request_owner_sync.rpc_id(1)
 	inventory.slots_changed.connect(_on_slots_changed)
 	inventory.selected_slot_changed.connect(_on_selected_slot_changed)
 	inventory.slot_state_replaced.connect(_on_slot_state_replaced)
@@ -205,6 +206,8 @@ func give_starting_loadout() -> Array[int]:
 		inventory.set_slot(slot, item.id, mini(item.starting_count, item.max_stack), saved_state)
 		if not saved_state.is_empty():
 			inventory.replace_slot_state(slot, {})
+		if multiplayer.is_server() and inventory.get_slot_instance_id(slot) == 0:
+			inventory.set_slot_instance_id(slot, ItemInstanceIds.allocate())
 		filled.append(slot)
 	return filled
 
@@ -238,6 +241,19 @@ func take_carried(item_id: String, amount: int) -> int:
 	if taken < amount and inventory != null:
 		taken += inventory.take_item(item_id, amount - taken)
 	return taken
+
+
+## Owner -> server: send me my hotbar (with instance ids) and my backpack.
+@rpc("any_peer", "call_remote", "reliable")
+func request_owner_sync() -> void:
+	if not multiplayer.is_server() or player == null:
+		return
+	var owner_peer := int(player.get("peer_id"))
+	if multiplayer.get_remote_sender_id() != owner_peer:
+		return
+	inventory.send_all_to(owner_peer)
+	if backpack != null:
+		backpack.send_full_layout()
 
 
 ## Server: sends hotbar and backpack changes out.

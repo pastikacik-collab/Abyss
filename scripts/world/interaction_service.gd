@@ -16,6 +16,7 @@ const CAMERA_PATH := ^"Torso/Armature/Skeleton3D/head_bone/CameraHolder/Camera3D
 @onready var bot_spawn: Marker3D = get_node("../World/Warehouse/PracticeBotSpawn")
 @onready var extraction_service: ExtractionService = get_node("../ExtractionService")
 @onready var loot_service: Node = get_node_or_null("../LootService")
+@onready var inventory_service: InventoryService = get_node_or_null("../InventoryService") as InventoryService
 
 
 ## Local player pressed F.
@@ -27,16 +28,19 @@ func interact_locally(player: CharacterBody3D) -> void:
 			loot_service.handle_pickup_request(peer_id, int(target.loot_id))
 		else:
 			loot_service.request_pickup.rpc_id(1, int(target.loot_id))
+	elif target.kind == "crate":
+		if inventory_service != null:
+			inventory_service.open_crate(str(target.crate_id))
 	elif multiplayer.is_server():
 		interact_for_peer(peer_id)
 	else:
 		request_interaction.rpc_id(1)
 
 
-## What the player is aiming at that F would act on: {"kind": "loot"/"keypad"/"notebook" or "",
-## "loot_id", "action"}. "action" is the text shown next to the crosshair.
+## What the player is aiming at that F would act on: {"kind": "loot"/"crate"/"keypad"/"notebook"
+## or "", "loot_id", "crate_id", "action"}. "action" is the text shown next to the crosshair.
 func get_aimed_target(player: CharacterBody3D) -> Dictionary:
-	var none := {"kind": "", "loot_id": 0, "action": ""}
+	var none := {"kind": "", "loot_id": 0, "crate_id": "", "action": ""}
 	if player == null or not player.is_inside_tree():
 		return none
 	var camera := player.get_node_or_null(CAMERA_PATH) as Camera3D
@@ -49,12 +53,17 @@ func get_aimed_target(player: CharacterBody3D) -> Dictionary:
 		var loot_node := hit_node as GroundLoot
 		if player.global_position.distance_to(loot_node.global_position) > loot_service.PICKUP_DISTANCE:
 			return none
-		return {"kind": "loot", "loot_id": loot_node.loot_id, "action": "Pick up %s" % loot_node.get_display_name()}
+		return {"kind": "loot", "loot_id": loot_node.loot_id, "crate_id": "", "action": "Pick up %s" % loot_node.get_display_name()}
+	if hit_node is LootCrate:
+		var crate := hit_node as LootCrate
+		if player.global_position.distance_to(crate.global_position) > InventoryService.CRATE_REACH:
+			return none
+		return {"kind": "crate", "loot_id": 0, "crate_id": crate.get_crate_id(), "action": "Open %s" % crate.display_name}
 	var target := _classify(hit_node)
 	if target == keypad:
-		return {"kind": "keypad", "loot_id": 0, "action": "Spawn practice bot"}
+		return {"kind": "keypad", "loot_id": 0, "crate_id": "", "action": "Spawn practice bot"}
 	if target == notebook:
-		return {"kind": "notebook", "loot_id": 0, "action": "Spawn bots"}
+		return {"kind": "notebook", "loot_id": 0, "crate_id": "", "action": "Spawn bots"}
 	return none
 
 

@@ -134,6 +134,22 @@ func get_slot_instance_id(index: int) -> int:
 	return slot_instance_ids[index] if is_valid_slot(index) else 0
 
 
+## Server: gives the item in a slot its instance id (the starting loadout has none at first).
+func set_slot_instance_id(index: int, instance_id: int) -> bool:
+	if not is_valid_slot(index) or slots[index].is_empty() or slot_instance_ids[index] == instance_id:
+		return false
+	slot_instance_ids[index] = instance_id
+	mark_changed(index)
+	return true
+
+
+## The slot holding this instance, or -1.
+func find_instance(instance_id: int) -> int:
+	if instance_id <= 0:
+		return -1
+	return slot_instance_ids.find(instance_id)
+
+
 ## Stores an item's own state (a gun saving its rounds). Kept on this peer only: the item that
 ## owns the state already syncs it its own way. Use `replace_slot_state` to push a new state out.
 func set_slot_state(index: int, state: Dictionary) -> bool:
@@ -304,6 +320,14 @@ func flush_sync() -> void:
 			sync_slot.rpc_id(
 				owner_peer, index, slots[index], slot_counts[index], slot_states[index], slot_instance_ids[index]
 			)
+
+
+## Server: sends every slot to one peer (the owner catching up after spawning).
+func send_all_to(peer_id: int) -> void:
+	if not multiplayer.is_server() or not peer_id in multiplayer.get_peers():
+		return
+	for index in range(slots.size()):
+		sync_slot.rpc_id(peer_id, index, slots[index], slot_counts[index], slot_states[index], slot_instance_ids[index])
 
 
 func get_owner_peer_id() -> int:

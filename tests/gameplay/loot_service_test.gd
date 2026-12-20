@@ -92,12 +92,13 @@ func run_tests() -> Variant:
 	expect(loot_service.try_pickup(1, dropped_id), "it can be picked up again")
 	expect_eq(inventory.get_slot_instance_id(free_hotbar[0]), instance1, "still the same item")
 
-	# A starting-loadout item has no instance id until it's dropped.
+	# Starting-loadout items get their instance id from the server, and keep it when dropped.
 	var loadout_slot := inventory.slots.find("rifle_ar15")
 	if loadout_slot >= 0:
-		expect_eq(inventory.get_slot_instance_id(loadout_slot), 0, "starting items have no instance id")
+		var rifle_id := inventory.get_slot_instance_id(loadout_slot)
+		expect(rifle_id > 0, "starting items have an instance id")
 		var rifle_loot: int = loot_service.drop_slot(1, loadout_slot)
-		expect(int(loot_service.loot[rifle_loot].instance_id) > 0, "dropping one gives it an instance id")
+		expect_eq(int(loot_service.loot[rifle_loot].instance_id), rifle_id, "and keep it when dropped")
 
 	# Looking at a cube within reach: F would pick it up, and the prompt says what.
 	var interaction: InteractionService = fixture.interaction_service
