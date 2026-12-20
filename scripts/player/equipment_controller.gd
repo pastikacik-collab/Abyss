@@ -10,6 +10,8 @@ signal equipped_changed(equippable: Equippable)
 ## The server accepts use this much before its own switch timer ends, since the owner's switch
 ## started a little earlier on their machine.
 const SWITCH_SERVER_GRACE_MSEC := 100
+## Grid spacing when looking for a free spot in the backpack for a bought item.
+const BACKPACK_SEARCH_STEP_CM := 2.5
 
 ## Mount for gun models (rotated/scaled to the hand's grip).
 @export var grip_mount_path: NodePath = ^"../Torso/Armature/Skeleton3D/left_hand_bone/Weapon"
@@ -43,7 +45,8 @@ func initialize() -> void:
 	backpack = player.get_node_or_null("Backpack") as SpatialContainer
 	grip_mount = get_node_or_null(grip_mount_path) as Node3D
 	hand_mount = get_node_or_null(hand_mount_path) as Node3D
-	give_starting_loadout()
+	if gets_starting_loadout():
+		give_starting_loadout()
 	# Every peer built the same hotbar; nothing to send.
 	inventory.clear_dirty()
 	if backpack != null:
@@ -265,10 +268,100 @@ func flush_carried() -> void:
 
 ## Server: refill the starting loadout (respawn) and tell the peers.
 func reset_loadout() -> void:
-	give_starting_loadout()
+	if gets_starting_loadout():
+		give_starting_loadout()
 	flush_carried()
 	refresh()
 	finish_switch()
+
+
+func gets_starting_loadout() -> bool:
+	return player == null or not "gets_starting_loadout" in player or bool(player.get("gets_starting_loadout"))
+
+
+## Server: puts a bought item where it belongs (ammo in the backpack first, everything else in the
+## hotbar first) and tells the peers. All or nothing: false, with nothing changed, if it fits
+## neither place.
+func give_bought(item: ItemDefinition, count: int) -> bool:
+	if item == null or count <= 0 or count > item.max_stack:
+		return false
+	var placed := false
+	if item.kind == ItemDefinition.Kind.AMMO:
+		placed = add_to_backpack(item, count) or add_to_hotbar(item, count)
+	else:
+		placed = add_to_hotbar(item, count) or add_to_backpack(item, count)
+	if placed:
+		flush_carried()
+		refresh()
+	return placed
+
+
+## Tops up matching hotbar stacks, then uses empty hotbar slots; only if all of it fits.
+func add_to_hotbar(item: ItemDefinition, count: int) -> bool:
+	var hotbar_slots := mini(inventory.hotbar_size, inventory.slots.size())
+	var room := 0
+	for slot in range(hotbar_slots):
+		var slot_item := inventory.get_slot_item(slot)
+		if slot_item.is_empty():
+			room += item.max_stack
+		elif item.is_stackable() and slot_item == item.id and inventory.get_slot_state(slot).is_empty():
+			room += item.max_stack - inventory.get_slot_count(slot)
+	if room < count:
+		return false
+	var remaining := count
+	if item.is_stackable():
+		for slot in range(hotbar_slots):
+			if remaining <= 0:
+				break
+			if inventory.get_slot_item(slot) == item.id and inventory.get_slot_state(slot).is_empty():
+				var moved := mini(item.max_stack - inventory.get_slot_count(slot), remaining)
+				inventory.set_slot_count(slot, inventory.get_slot_count(slot) + moved)
+				remaining -= moved
+	for slot in range(hotbar_slots):
+		if remaining <= 0:
+			break
+		if inventory.get_slot_item(slot).is_empty():
+			var placed := mini(item.max_stack, remaining)
+			inventory.set_slot(slot, item.id, placed, {}, ItemInstanceIds.allocate())
+			remaining -= placed
+	return true
+
+
+## Tops up a matching backpack stack that can take all of it, else lays a new stack down at the
+## lowest free spot (upright or turned a quarter).
+func add_to_backpack(item: ItemDefinition, count: int) -> bool:
+	if backpack == null:
+		return false
+	if item.is_stackable():
+		for existing in backpack.items:
+			if existing.item_id == item.id and existing.state.is_empty() and existing.count + count <= item.max_stack:
+				return backpack.set_item_count(existing.instance_id, existing.count + count)
+	var placed := SpatialItem.new(ItemInstanceIds.allocate(), item.id, count)
+	var step := BACKPACK_SEARCH_STEP_CM
+	for angle: float in [0.0, PI / 2.0]:
+		var turned := angle > 0.0
+		var half := (Vector2(item.size_cm.y, item.size_cm.x) if turned else item.size_cm) / 2.0
+		var y := half.y
+		while y <= backpack.size_cm.y - half.y + 0.01:
+			var x := half.x
+			while x <= backpack.size_cm.x - half.x + 0.01:
+				placed.set_transform_cm(Vector2(x, y), angle)
+				if backpack.add_item(placed):
+					return true
+				x += step
+			y += step
+	return false
+
+
+## Server: empties the hotbar and the backpack (a new match or half time in Team Deathmatch).
+func clear_carried() -> void:
+	for slot in range(inventory.slots.size()):
+		if not inventory.get_slot_item(slot).is_empty():
+			inventory.clear_slot(slot)
+	if backpack != null:
+		backpack.clear()
+	flush_carried()
+	refresh()
 
 
 ## Server: takes one item from a slot and tells the peers.

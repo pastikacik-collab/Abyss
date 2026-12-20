@@ -1,0 +1,35 @@
+[gd_scene format=3 uid="uid://jp5b7eyhsk66"]
+
+[ext_resource type="Script" uid="uid://cyh40c6tcgtkd" path="res://scripts/weapons/firearm.gd" id="1_weapon"]
+[ext_resource type="Resource" path="res://resources/weapons/smg_mp5sd.tres" id="2_definition"]
+[ext_resource type="PackedScene" uid="uid://dqmuftp0cqity" path="res://scenes/weapons/mp_5_sd.tscn" id="3_model"]
+[ext_resource type="AudioStream" uid="uid://vxx3eb1dbcuk" path="res://audio/rifles/mp5_sd_shot.mp3" id="4_shot"]
+[ext_resource type="AudioStream" uid="uid://c7ahs14hgjde2" path="res://audio/rifles/mp5_reload.mp3" id="5_reload"]
+
+[node name="smg_mp5sd" type="Node3D" unique_id=1519907971]
+transform = Transform3D(-7.430936e-08, 0, 1.7, 0, 1.7, 0, -1.7, 0, -7.430936e-08, 0, 0, 0)
+script = ExtResource("1_weapon")
+definition = ExtResource("2_definition")
+
+[node name="Model" parent="." unique_id=2085500654 instance=ExtResource("3_model")]
+transform = Transform3D(1.0000001, 0, 0, 0, 1.0000001, 0, 0, 0, 1.0000001, 0.10000001, 0.16124763, 0)
+
+[node name="muzzle" type="Node3D" parent="." unique_id=1960159518]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0.5, 0.197, 0)
+
+[node name="ejection_port" type="Node3D" parent="." unique_id=665209900]
+transform = Transform3D(-4.371141e-08, 1.0000004, 4.3711402e-08, 0, -4.3711402e-08, 1.0000004, 1.0000005, 4.3711402e-08, 1.910686e-15, 0.09, 0.2, 0.035)
+
+[node name="front_sight" type="Marker3D" parent="." unique_id=734224334]
+transform = Transform3D(1.0000001, 0, 0, 0, 1.0000001, 0, 0, 0, 1.0000001, 0.33500004, 0.2573572, 0)
+
+[node name="ShotAudio" type="AudioStreamPlayer3D" parent="." unique_id=870699067]
+stream = ExtResource("4_shot")
+unit_size = 5.0
+max_distance = 120.0
+max_polyphony = 30
+
+[node name="ReloadAudio" type="AudioStreamPlayer3D" parent="." unique_id=7664197]
+stream = ExtResource("5_reload")
+unit_size = 6.0
+max_distance = 30.0

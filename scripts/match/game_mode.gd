@@ -115,6 +115,17 @@ func on_kill(_killer_peer_id: int, _victim_peer_id: int, _credit: int) -> void:
 	pass
 
 
+## False when players start with nothing and buy their items (see TeamDeathmatchMode).
+func gives_starting_loadout() -> bool:
+	return true
+
+
+## Server: a player asks to buy one purchase of an item. Returns "" when it went through, else
+## why not. Modes without a shop refuse everything.
+func handle_buy(_peer_id: int, _item_id: String) -> String:
+	return "Nothing to buy in this mode"
+
+
 func allows_bots() -> bool:
 	return true
 

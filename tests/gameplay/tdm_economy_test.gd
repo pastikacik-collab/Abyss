@@ -1,0 +1,263 @@
+extends "res://tests/test_case.gd"
+## Team Deathmatch money and buying: start money, round and kill rewards, carry-over between
+## rounds, buy time, limits, keeping gear when surviving, and the reset at half time.
+
+const GAME_ROOT_STUB_SOURCE := """extends Node3D
+func record_player_elimination(_killer_peer_id: int, _eliminated_peer_id: int) -> void:
+	pass
+func notify_player_eliminated(_peer_id: int) -> void:
+	pass
+func get_player_name(peer_id: int) -> String:
+	return "Player%d" % peer_id
+"""
+
+
+func run_tests() -> Variant:
+	await test_warmup_loadout_and_start_money()
+	await test_buying()
+	await test_rewards_and_carry_over()
+	await test_half_time_reset()
+	await test_admin_prices()
+	await test_admin_money()
+	test_timed_deathmatch_has_no_shop()
+	return true
+
+
+func create_fixture() -> RefCounted:
+	var fixture: RefCounted = (load("res://tests/world_fixture.gd") as GDScript).create(self, false)
+	var stub := GDScript.new()
+	stub.source_code = GAME_ROOT_STUB_SOURCE
+	stub.reload()
+	fixture.game_root.set_script(stub)
+	add_zone(fixture.world, "RedSpawn", Team.Id.RED, Vector3(0.0, 0.0, -30.0))
+	add_zone(fixture.world, "BlueSpawn", Team.Id.BLUE, Vector3(0.0, 0.0, 30.0))
+	return fixture
+
+
+func add_zone(world: Node3D, zone_name: String, team: Team.Id, center: Vector3) -> void:
+	var zone := SpawnZone.new()
+	zone.name = zone_name
+	zone.team = team
+	zone.size = Vector3(12.0, 3.0, 6.0)
+	zone.position = center
+	for index in range(3):
+		var marker := Marker3D.new()
+		marker.name = "Spawn%d" % index
+		marker.position = Vector3(-2.0 + 2.0 * index, 1.15, 0.0)
+		zone.add_child(marker)
+	world.add_child(zone)
+
+
+func start_tdm(fixture: RefCounted, peer_ids: Array[int], rounds_to_win: int = 8, round_limit: int = 15) -> TeamDeathmatchMode:
+	var director: MatchDirector = fixture.match_director
+	director.set_mode(MatchSettings.Mode.TEAM_DEATHMATCH)
+	director.settings.freeze_seconds = 10
+	director.settings.round_seconds = 115
+	director.settings.rounds_to_win = rounds_to_win
+	director.settings.round_limit = round_limit
+	director.start_match()
+	for peer_id in peer_ids:
+		director.on_player_joined(peer_id)
+	return director.mode as TeamDeathmatchMode
+
+
+func kill(fixture: RefCounted, peer_id: int) -> void:
+	fixture.match_director.eliminate_player(peer_id)
+	fixture.players.eliminate_player(peer_id)
+
+
+func carried(fixture: RefCounted, peer_id: int, item_id: String) -> int:
+	var player: CharacterBody3D = fixture.players.get_player(peer_id)
+	return (player.get_node("Equipment") as EquipmentController).count_carried(item_id) if player != null else -1
+
+
+func next_round(tdm: TeamDeathmatchMode) -> void:
+	await create_timer(0.35).timeout
+	tdm.tick(tdm.phase_ends_msec)
+
+
+func test_warmup_loadout_and_start_money() -> void:
+	var fixture := create_fixture()
+	var tdm := start_tdm(fixture, [10])
+	expect(tdm.gives_starting_loadout(), "warmup hands out the free loadout")
+	expect_eq(carried(fixture, 10, "rifle_ak74m"), 1, "a warmup player has the free rifle")
+	fixture.match_director.on_player_joined(11)
+	expect_eq(tdm.round_phase, TeamDeathmatchMode.RoundPhase.FREEZE, "round 1 starts")
+	expect(not tdm.gives_starting_loadout(), "rounds hand out nothing")
+	for peer_id in [10, 11]:
+		expect_eq(carried(fixture, peer_id, "rifle_ak74m"), 0, "round 1 starts with empty pockets (%d)" % peer_id)
+		expect_eq(carried(fixture, peer_id, "ammo_545"), 0, "and no ammo (%d)" % peer_id)
+		expect_eq(tdm.get_money(peer_id), TeamDeathmatchMode.START_MONEY, "everyone starts with the start money")
+	var state := tdm.get_match_state()
+	expect(bool(state.economy), "the state says rounds have a shop")
+	expect_eq(int((state.money as Dictionary)[10]), TeamDeathmatchMode.START_MONEY, "the state carries the money")
+	expect(float(state.buy_seconds_left) > 10.0, "buy time covers the freeze time and a bit more")
+	fixture.dispose()
+
+
+func test_buying() -> void:
+	var fixture := create_fixture()
+	var tdm := start_tdm(fixture, [10, 11])
+	expect_eq(tdm.handle_buy(10, "rifle_ak74m"), "", "an AK can be bought in the freeze time")
+	expect_eq(carried(fixture, 10, "rifle_ak74m"), 1, "the AK is carried")
+	expect_eq(tdm.get_money(10), TeamDeathmatchMode.START_MONEY - 2700, "and paid for")
+	var inventory := fixture.players.get_player(10).get_node("Inventory") as ItemContainer
+	expect(inventory.find_instance(inventory.get_slot_instance_id(inventory.slots.find("rifle_ak74m"))) >= 0, "the bought rifle has an instance id")
+	expect(inventory.get_slot_instance_id(inventory.slots.find("rifle_ak74m")) > 0, "a real one")
+	expect_eq(tdm.handle_buy(10, "rifle_ak74m"), "Not enough money", "too poor for a second")
+	expect_eq(tdm.handle_buy(10, "ammo_545"), "", "ammo can be bought")
+	expect_eq(carried(fixture, 10, "ammo_545"), 30, "a box of 30")
+	var backpack := fixture.players.get_player(10).get_node("Backpack") as SpatialContainer
+	expect_eq(backpack.count_item("ammo_545"), 30, "ammo goes in the backpack")
+	expect_eq(tdm.handle_buy(10, "ammo_545"), "", "a second box")
+	expect_eq(backpack.items.size(), 1, "tops up the same stack")
+	expect_eq(tdm.get_money(10), TeamDeathmatchMode.START_MONEY - 2700 - 200, "two boxes paid for")
+	expect_eq(tdm.handle_buy(10, "unknown_item"), "Not for sale", "unknown items are refused")
+
+	for index in range(6):
+		expect_eq(tdm.handle_buy(11, "grenade_frag"), "", "frag %d" % (index + 1))
+	expect_eq(tdm.handle_buy(11, "grenade_frag"), "You can't carry more", "the frag limit is 6")
+	expect_eq(carried(fixture, 11, "grenade_frag"), 6, "six frags carried")
+	var blue_inventory := fixture.players.get_player(11).get_node("Inventory") as ItemContainer
+	expect_eq(blue_inventory.count_item("grenade_frag"), 6, "grenades go in the hotbar")
+	expect_eq(blue_inventory.slots.count("grenade_frag"), 1, "in one stack")
+	expect_eq(tdm.handle_buy(11, "grenade_smoke"), "", "a smoke")
+	expect_eq(tdm.get_money(11), TeamDeathmatchMode.START_MONEY - 6 * 400 - 300, "six frags at $400 and a smoke paid for")
+
+	tdm.tick(tdm.phase_ends_msec)
+	expect_eq(tdm.round_phase, TeamDeathmatchMode.RoundPhase.LIVE, "live")
+	expect_eq(tdm.handle_buy(11, "grenade_smoke"), "", "buying still works early in the live round")
+	tdm.live_started_msec -= (TeamDeathmatchMode.BUY_SECONDS_AFTER_FREEZE + 1) * 1000
+	expect_eq(tdm.get_buy_seconds_left(), -1.0, "the buy time runs out")
+	expect_eq(tdm.handle_buy(11, "ammo_556"), "Buy time is over", "no buying after it")
+
+	kill(fixture, 10)
+	await process_frame
+	expect_eq(tdm.handle_buy(10, "ammo_545"), "Buy time is over", "dead players can't buy either")
+	fixture.dispose()
+
+
+func test_rewards_and_carry_over() -> void:
+	var fixture := create_fixture()
+	var director: MatchDirector = fixture.match_director
+	var tdm := start_tdm(fixture, [10, 11])
+	tdm.handle_buy(10, "rifle_ak74m")
+	tdm.handle_buy(10, "ammo_545")
+	tdm.handle_buy(11, "rifle_ak74m")
+	tdm.tick(tdm.phase_ends_msec)
+	director.record_kill(10, 11, director.get_kill_credit(10, 11))
+	kill(fixture, 11)
+	await process_frame
+	expect_eq(tdm.round_winner, Team.Id.RED, "Red wins round 1")
+	var red_money := TeamDeathmatchMode.START_MONEY - 2800 + TeamDeathmatchMode.KILL_MONEY + TeamDeathmatchMode.ROUND_WIN_MONEY
+	expect_eq(tdm.get_money(10), red_money, "the winner gets the kill and the win money")
+	expect_eq(tdm.get_money(11), TeamDeathmatchMode.START_MONEY - 2700 + TeamDeathmatchMode.ROUND_LOSS_MONEY, "the loser gets the loss money")
+
+	await next_round(tdm)
+	expect_eq(tdm.round_number, 2, "round 2")
+	expect_eq(tdm.get_money(10), red_money, "money carries over to the next round")
+	expect_eq(carried(fixture, 10, "rifle_ak74m"), 1, "the survivor keeps the AK")
+	expect_eq(carried(fixture, 10, "ammo_545"), 30, "and the ammo")
+	expect_eq(carried(fixture, 11, "rifle_ak74m"), 0, "the dead player lost theirs")
+
+	tdm.add_money(10, 100000)
+	expect_eq(tdm.get_money(10), TeamDeathmatchMode.MAX_MONEY, "money is capped")
+	fixture.dispose()
+
+
+func test_half_time_reset() -> void:
+	var fixture := create_fixture()
+	var tdm := start_tdm(fixture, [10, 11], 3, 4)
+	tdm.handle_buy(10, "rifle_ak74m")
+	for round_index in range(2):
+		tdm.tick(tdm.phase_ends_msec)
+		tdm.tick(tdm.phase_ends_msec)
+		if round_index == 0:
+			await next_round(tdm)
+	expect(tdm.half_time, "round 2 of 4 ends the first half")
+	expect(tdm.get_money(10) != TeamDeathmatchMode.START_MONEY, "money changed during the half")
+	await next_round(tdm)
+	expect(tdm.sides_swapped, "sides switched")
+	for peer_id in [10, 11]:
+		expect_eq(tdm.get_money(peer_id), TeamDeathmatchMode.START_MONEY, "money resets at half time (%d)" % peer_id)
+		expect_eq(carried(fixture, peer_id, "rifle_ak74m"), 0, "and so do the items (%d)" % peer_id)
+	fixture.dispose()
+
+
+func test_admin_prices() -> void:
+	var fixture := create_fixture()
+	var director: MatchDirector = fixture.match_director
+	var states: Array[Dictionary] = []
+	director.match_state_changed.connect(func(state: Dictionary) -> void: states.append(state))
+	var tdm := start_tdm(fixture, [10, 11])
+	expect_eq(director.get_item_price("grenade_frag"), 400, "frags cost their own price")
+	expect_eq(int((states.back().prices as Dictionary)["grenade_frag"]), 400, "the state carries the prices")
+	expect(not (states.back().prices as Dictionary).has("rpg_7"), "items without a price are not listed")
+
+	expect(director.set_item_price("rifle_ak74m", 1000), "the admin changes the AK's price mid-round")
+	expect_eq(int((states.back().prices as Dictionary)["rifle_ak74m"]), 1000, "everyone hears the new price")
+	expect_eq(director.get_price_from_state("rifle_ak74m"), 1000, "clients read it from the state")
+	expect_eq(tdm.handle_buy(10, "rifle_ak74m"), "", "the AK at the new price")
+	expect_eq(tdm.get_money(10), TeamDeathmatchMode.START_MONEY - 1000, "is charged the new price")
+
+	director.set_item_price("grenade_smoke", 0)
+	expect_eq(tdm.handle_buy(10, "grenade_smoke"), "", "a free smoke")
+	expect_eq(tdm.get_money(10), TeamDeathmatchMode.START_MONEY - 1000, "costs nothing")
+	director.set_item_price("grenade_frag", 999999)
+	expect_eq(director.get_item_price("grenade_frag"), MatchDirector.MAX_PRICE, "prices are capped")
+	expect(not director.set_item_price("unknown_item", 5), "items not for sale can't be priced")
+
+	director.set_item_price("rifle_ak74m", 2700)
+	expect(not director.price_overrides.has("rifle_ak74m"), "the item's own price clears the override")
+	director.reset_item_prices()
+	expect(director.price_overrides.is_empty(), "reset puts every price back")
+	expect_eq(director.get_item_price("grenade_smoke"), 300, "smokes cost $300 again")
+	fixture.dispose()
+
+
+func test_admin_money() -> void:
+	var fixture := create_fixture()
+	var director: MatchDirector = fixture.match_director
+	var states: Array[Dictionary] = []
+	director.match_state_changed.connect(func(state: Dictionary) -> void: states.append(state))
+	var tdm := start_tdm(fixture, [10, 11])
+	expect_eq(director.get_money_setting(TeamDeathmatchMode.MONEY_KILL), TeamDeathmatchMode.KILL_MONEY, "a kill pays the default")
+	expect_eq(int((states.back().money_settings as Dictionary)["kill"]), TeamDeathmatchMode.KILL_MONEY, "the state carries the money rules")
+	expect_eq((states.back().money_settings as Dictionary).size(), TeamDeathmatchMode.MONEY_SETTINGS.size(), "all of them")
+
+	expect(director.set_money_setting(&"kill", 1000), "the admin raises the kill money mid-round")
+	expect(director.set_money_setting(&"round_win", 500), "and lowers the win money")
+	expect(director.set_money_setting(&"round_loss", 50), "and the loss money")
+	expect(director.set_money_setting(&"team_kill", 0), "and drops the team kill fine")
+	expect_eq(int((states.back().money_settings as Dictionary)["kill"]), 1000, "everyone hears it")
+	expect(not director.set_money_setting(&"bogus", 5), "unknown rules are refused")
+	tdm.tick(tdm.phase_ends_msec)
+	director.record_kill(10, 11, director.get_kill_credit(10, 11))
+	kill(fixture, 11)
+	await process_frame
+	var start := TeamDeathmatchMode.START_MONEY
+	expect_eq(tdm.get_money(10), start + 1000 + 500, "the new kill and win money are paid")
+	expect_eq(tdm.get_money(11), start + 50, "and the new loss money")
+
+	director.set_money_setting(&"max", 4000)
+	tdm.add_money(10, 1)
+	expect_eq(tdm.get_money(10), 4000, "a lower cap trims money at the next payment")
+	director.set_money_setting(&"start", 5000)
+	tdm.reset_money()
+	expect_eq(tdm.get_money(11), 4000, "a reset gives the new starting money, up to the cap")
+	director.set_money_setting(&"max", 999999)
+	expect_eq(director.get_money_setting(&"max"), MatchDirector.MAX_PRICE, "amounts are capped")
+	director.set_money_setting(&"kill", TeamDeathmatchMode.KILL_MONEY)
+	expect(not director.money_overrides.has(&"kill"), "the default clears the override")
+	director.reset_money_settings()
+	expect(director.money_overrides.is_empty(), "reset puts every rule back")
+	expect_eq(director.get_money_setting(&"start"), TeamDeathmatchMode.START_MONEY, "starting money is the default again")
+	fixture.dispose()
+
+
+func test_timed_deathmatch_has_no_shop() -> void:
+	var mode := TimedDeathmatchMode.new()
+	expect(not mode.uses_economy(), "Timed Deathmatch has no money")
+	expect(mode.gives_starting_loadout(), "and hands out the free loadout")
+	expect_eq(mode.handle_buy(10, "rifle_ak74m"), "Nothing to buy in this mode", "and refuses purchases")
+	mode.free()

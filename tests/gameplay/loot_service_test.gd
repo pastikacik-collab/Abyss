@@ -42,6 +42,8 @@ func run_tests() -> Variant:
 
 	fixture.players.spawn_player(1)
 	var player: CharacterBody3D = fixture.players.get_player(1)
+	# The starting loadout fills the hotbar; free a slot for the pickups below.
+	(player.get_node("Inventory") as ItemContainer).clear_slot(4)
 
 	# Out of range (> 2.5m)
 	player.position = Vector3(5.0, 0.0, 0.0)

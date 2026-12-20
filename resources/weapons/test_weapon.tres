@@ -5,9 +5,9 @@
 
 [resource]
 script = ExtResource("1_script")
+fire_rate_rpm = 800.0
 fire_mode = 1
 ammo_item_id = "ammo_556"
 bullet = ExtResource("2_bullet")
-reload_time = 2.0
 vertical_recoil_degrees = 1.4
 horizontal_recoil_degrees = 0.5

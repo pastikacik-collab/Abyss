@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3 uid="uid://c3xox3t2v4352"]
+
+[ext_resource type="Script" uid="uid://21j6d8xqsm7v" path="res://scripts/weapons/weapon_definition.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/weapons/bullet_9mm.tres" id="2_bullet"]
+
+[resource]
+script = ExtResource("1_script")
+fire_rate_rpm = 800.0
+fire_mode = 1
+ammo_item_id = "ammo_9mm"
+bullet = ExtResource("2_bullet")
+reload_time = 2.4
+vertical_recoil_degrees = 0.9
+horizontal_recoil_degrees = 0.35

@@ -18,6 +18,23 @@ var match_director: MatchDirector
 var state: Dictionary = {}
 var round_phase := -1
 var go_until_msec := 0
+## Bottom left: the local player's money and, while it lasts, "B  buy". Team Deathmatch only.
+var money_label: Label
+
+
+func _ready() -> void:
+	money_label = Label.new()
+	money_label.name = "Money"
+	money_label.add_theme_font_size_override("font_size", 22)
+	money_label.add_theme_color_override("font_color", BuyMenu.COLOR_MONEY)
+	money_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	money_label.add_theme_constant_override("outline_size", 4)
+	money_label.anchor_top = 1.0
+	money_label.anchor_bottom = 1.0
+	money_label.offset_left = 24.0
+	money_label.offset_top = -150.0
+	money_label.offset_bottom = -120.0
+	add_child(money_label)
 
 
 func bind_director(director: MatchDirector) -> void:
@@ -52,6 +69,7 @@ func _process(_delta: float) -> void:
 
 func refresh() -> void:
 	var seconds := match_director.get_phase_seconds_left() if match_director != null else -1.0
+	refresh_money()
 	clock.text = format_clock(seconds) if seconds >= 0.0 else "--:--"
 	banner.remove_theme_color_override("font_color")
 	sub_banner.text = ""
@@ -77,6 +95,21 @@ func refresh() -> void:
 			sub_banner.text = "Waiting for the admin to start a new match"
 		_:
 			banner.text = ""
+
+
+func refresh_money() -> void:
+	if money_label == null:
+		return
+	if match_director == null or not multiplayer.has_multiplayer_peer():
+		money_label.text = ""
+		return
+	var money := match_director.get_money_from_state(multiplayer.get_unique_id())
+	if money < 0:
+		money_label.text = ""
+	elif match_director.get_buy_seconds_left() >= 0.0:
+		money_label.text = "$%d    B  buy" % money
+	else:
+		money_label.text = "$%d" % money
 
 
 static func is_timed(match_state: Dictionary) -> bool:

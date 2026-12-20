@@ -49,12 +49,14 @@ func build_spawn_data(peer_id: int, player_name: String, slot: int, spawn_positi
 	if match_director != null and match_director.mode != null:
 		team_id = match_director.assign_team(peer_id, slot)
 		color = match_director.get_player_color(peer_id, team_id)
+	var starting_loadout := match_director == null or match_director.gives_starting_loadout()
 	return {
 		"peer_id": peer_id,
 		"player_name": player_name,
 		"team_id": team_id,
 		"color": color,
-		"position": spawn_position
+		"position": spawn_position,
+		"starting_loadout": starting_loadout,
 	}
 
 
@@ -177,6 +179,7 @@ func respawn_peer_at(peer_id: int, spawn_position: Vector3) -> CharacterBody3D:
 		if match_director.has_fixed_teams():
 			team_id = match_director.get_team_for_player(peer_id)
 		player.call("set_team_for_all", team_id, match_director.get_player_color(peer_id, team_id))
+		player.set("gets_starting_loadout", match_director.gives_starting_loadout())
 	if player == null:
 		free_despawning_bodies(peer_id)
 		var slot := get_players().size()
@@ -199,6 +202,7 @@ func create_player_from_spawn_data(data: Variant) -> Node:
 	player.set("player_name", str(data.get("player_name", "Player")))
 	player.set("team_id", int(data.team_id))
 	player.set("player_color", data.color)
+	player.set("gets_starting_loadout", bool(data.get("starting_loadout", true)))
 	player.position = data.position
 	players_by_peer[int(data.peer_id)] = player
 	player.tree_exiting.connect(_on_player_tree_exiting.bind(int(data.peer_id), player), CONNECT_ONE_SHOT)

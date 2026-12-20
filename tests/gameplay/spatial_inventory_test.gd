@@ -177,10 +177,11 @@ func test_player_backpack() -> void:
 	var backpack: SpatialContainer = player.get_node("Backpack")
 	var inventory: ItemContainer = player.get_node("Inventory")
 	expect_eq(inventory.slot_count, 5, "the hotbar is all the slot inventory there is")
-	expect_eq(backpack.items.size(), 2, "players spawn with two ammo boxes in the backpack")
+	expect_eq(backpack.items.size(), 3, "players spawn with three ammo boxes in the backpack")
 	expect_eq(backpack.validate_layout(backpack.items), "", "in a valid layout")
 	expect_eq(backpack.count_item("ammo_556"), 60, "60 rounds of 5.56")
-	expect_eq(backpack.count_item("ammo_545"), 60, "and 60 of 5.45")
+	expect_eq(backpack.count_item("ammo_545"), 60, "60 of 5.45")
+	expect_eq(backpack.count_item("ammo_9mm"), 60, "and 60 of 9mm")
 	for item in backpack.items:
 		expect(item.instance_id > 0, "each box has an instance id")
 		expect_eq(item.position_mm.y, 25, "lying on the bottom")
@@ -188,7 +189,7 @@ func test_player_backpack() -> void:
 	backpack.take_item("ammo_545", 10)
 	equipment.reset_loadout()
 	expect_eq(backpack.count_item("ammo_545"), 60, "a respawn refills the box")
-	expect_eq(backpack.items.size(), 2, "without adding another")
+	expect_eq(backpack.items.size(), 3, "without adding another")
 	fixture.dispose()
 
 

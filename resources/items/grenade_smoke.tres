@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="ItemDefinition" load_steps=4 format=3]
+[gd_resource type="Resource" script_class="ItemDefinition" format=3 uid="uid://dhfu6lua08gui"]
 
-[ext_resource type="Script" path="res://scripts/items/item_definition.gd" id="1_item"]
+[ext_resource type="Script" uid="uid://btlu0df8y78t2" path="res://scripts/items/item_definition.gd" id="1_item"]
 [ext_resource type="PackedScene" path="res://scenes/items/smoke_grenade_held.tscn" id="2_scene"]
 [ext_resource type="Resource" path="res://resources/weapons/smoke_grenade.tres" id="3_data"]
 
@@ -14,5 +14,5 @@ size_cm = Vector2(6, 10)
 equip_scene = ExtResource("2_scene")
 mount = 1
 data = ExtResource("3_data")
-starting_count = 2
-starting_slot = 2
+price = 300
+buy_limit = 2

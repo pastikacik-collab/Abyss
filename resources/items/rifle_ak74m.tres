@@ -8,9 +8,11 @@
 script = ExtResource("1_item")
 id = "rifle_ak74m"
 display_name = "AK-74M"
-size_cm = Vector2(90, 25)
 kind = 1
+size_cm = Vector2(90, 25)
 equip_scene = ExtResource("2_scene")
 data = ExtResource("3_data")
+price = 2700
+buy_limit = 1
 starting_count = 1
 starting_slot = 3

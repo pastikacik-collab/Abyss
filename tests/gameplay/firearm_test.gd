@@ -400,6 +400,8 @@ func test_looted_ammo_reloads() -> void:
 	expect(not rifle.request_reload(now + 100), "no ammo in the inventory, no reload")
 	var loot: Node = fixture.loot_service
 	var loot_id: int = loot.spawn_loot("ammo_556", 20, player.global_position)
+	# The starting loadout fills the hotbar; pickups need a free slot.
+	inventory.clear_slot(4)
 	expect(loot.try_pickup(player.peer_id, loot_id), "the player picks up a box of 5.56")
 	expect_eq(inventory.count_item("ammo_556"), 20, "the ammo is in the hotbar")
 	expect(rifle.request_reload(now + 200), "looted ammo can be reloaded")

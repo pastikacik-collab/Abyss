@@ -50,8 +50,8 @@ func test_starting_loadout_and_equip() -> void:
 	var player := await spawn(31)
 	var hotbar: ItemContainer = player.get_node("Inventory")
 	var equipment: EquipmentController = player.get_node("Equipment")
-	expect_eq(hotbar.get_hotbar_snapshot(), ["rifle_ar15", "grenade_frag", "grenade_smoke", "rifle_ak74m", ""] as Array[String],
-		"the starting loadout comes from the item files' starting slots")
+	expect_eq(hotbar.get_hotbar_snapshot(), ["rifle_ar15", "grenade_frag", "grenade_smoke", "rifle_ak74m", "smg_mp5sd"] as Array[String],
+		"the starting loadout comes from the items' starting slots")
 	var rifle := equipment.get_current()
 	expect(rifle is Firearm, "the rifle is in hand at spawn")
 	expect(equipment.is_switch_done(), "the item you spawn with is ready at once")

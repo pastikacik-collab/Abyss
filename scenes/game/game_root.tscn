@@ -37,8 +37,8 @@
 [ext_resource type="Script" uid="uid://c6a57ogf3eqnf" path="res://scripts/world/spawn_zone.gd" id="100_spawn_zone"]
 [ext_resource type="PackedScene" path="res://scenes/ui/match_hud.tscn" id="101_match_hud"]
 [ext_resource type="PackedScene" path="res://scenes/ui/match_settings_screen.tscn" id="102_match_settings"]
-[ext_resource type="Script" path="res://scripts/inventory/loot_crate.gd" id="103_loot_crate"]
-[ext_resource type="Script" path="res://scripts/inventory/inventory_service.gd" id="104_inventory_service"]
+[ext_resource type="Script" uid="uid://c86d5p8gxsrho" path="res://scripts/inventory/loot_crate.gd" id="103_loot_crate"]
+[ext_resource type="Script" uid="uid://rc27jwo1qx5y" path="res://scripts/inventory/inventory_service.gd" id="104_inventory_service"]
 
 [sub_resource type="StandardMaterial3D" id="Material_exit"]
 albedo_color = Color(0.1, 0.8, 0.6, 1)

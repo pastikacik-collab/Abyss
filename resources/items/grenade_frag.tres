@@ -14,5 +14,5 @@ size_cm = Vector2(6, 10)
 equip_scene = ExtResource("2_scene")
 mount = 1
 data = ExtResource("3_data")
-starting_count = 2
-starting_slot = 1
+price = 400
+buy_limit = 6

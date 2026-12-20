@@ -31,6 +31,14 @@ enum Mount {
 ## Kind-specific tuning: a WeaponDefinition, GrenadeDefinition, ...
 @export var data: Resource
 
+@export_group("Shop")
+## Price on the Team Deathmatch buy screen (0 = not for sale).
+@export_range(0, 20000, 50) var price: int = 0
+## How many one purchase gives (a box of 30 rounds, one grenade, ...).
+@export_range(1, 999) var buy_amount: int = 1
+## Most a player can carry and still buy more (0 = no limit but space).
+@export_range(0, 999) var buy_limit: int = 0
+
 @export_group("Starting loadout")
 ## How many every player spawns with (0 = none).
 @export_range(0, 999) var starting_count: int = 0

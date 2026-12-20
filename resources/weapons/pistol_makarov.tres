@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3 uid="uid://32p6e11fab10"]
+
+[ext_resource type="Resource" uid="uid://di2bqen4bryx3" path="res://resources/weapons/bullet_9x18mm.tres" id="1_coqfb"]
+[ext_resource type="Script" uid="uid://21j6d8xqsm7v" path="res://scripts/weapons/weapon_definition.gd" id="2_58b25"]
+
+[resource]
+script = ExtResource("2_58b25")
+fire_rate_rpm = 250.0
+ammo_item_id = "ammo_9x18mm"
+bullet = ExtResource("1_coqfb")
+magazine_capacity = 8
+vertical_recoil_degrees = 3.5
+horizontal_recoil_degrees = 1.5

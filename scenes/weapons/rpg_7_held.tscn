@@ -1,0 +1,15 @@
+[gd_scene format=3 uid="uid://ba8owhaeqgtre"]
+
+[ext_resource type="Script" uid="uid://b3ysr1cuxof20" path="res://scripts/weapons/rocket_launcher.gd" id="1_launcher"]
+[ext_resource type="PackedScene" uid="uid://cwbqqdrk7qxuf" path="res://scenes/weapons/rpg_7.tscn" id="2_model"]
+[ext_resource type="PackedScene" uid="uid://cf02r60t7syig" path="res://scenes/weapons/rpg_7_rocket.tscn" id="3_rocket"]
+
+[node name="rpg_7_held" type="Node3D" unique_id=1454744195]
+transform = Transform3D(-7.430936e-08, 0, 1.7, 0, 1.7, 0, -1.7, 0, -7.430936e-08, 0.02, 0, 0)
+script = ExtResource("1_launcher")
+
+[node name="Model" parent="." unique_id=435219278 instance=ExtResource("2_model")]
+transform = Transform3D(-3.4969123e-08, 0, -0.80000037, 0, 0.80000037, 0, 0.80000037, 0, -3.4969123e-08, -0.115, 0.136, -0.01)
+
+[node name="LoadedRocket" parent="Model" unique_id=823004445 instance=ExtResource("3_rocket")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.066, -0.49)

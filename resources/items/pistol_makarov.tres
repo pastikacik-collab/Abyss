@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemDefinition" format=3 uid="uid://donak0q5is3hx"]
+
+[ext_resource type="Script" uid="uid://btlu0df8y78t2" path="res://scripts/items/item_definition.gd" id="1_g5o7k"]
+[ext_resource type="PackedScene" uid="uid://cmp57fhrarbfs" path="res://scenes/weapons/pistol_makarov.tscn" id="1_gxfui"]
+[ext_resource type="Resource" uid="uid://32p6e11fab10" path="res://resources/weapons/pistol_makarov.tres" id="1_hu1sm"]
+
+[resource]
+script = ExtResource("1_g5o7k")
+id = "pistol_makarov"
+display_name = "PM"
+kind = 1
+equip_scene = ExtResource("1_gxfui")
+data = ExtResource("1_hu1sm")
+price = 500
+buy_limit = 1
+starting_count = 1
+starting_slot = 2

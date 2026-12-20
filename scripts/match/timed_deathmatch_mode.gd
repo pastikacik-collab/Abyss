@@ -19,6 +19,10 @@ func get_mode_id() -> MatchSettings.Mode:
 	return MatchSettings.Mode.TIMED_DEATHMATCH
 
 
+func uses_economy() -> bool:
+	return false
+
+
 # --- Teams --------------------------------------------------------------------------------------
 
 ## Team moves apply at once: there are no rounds to wait for.

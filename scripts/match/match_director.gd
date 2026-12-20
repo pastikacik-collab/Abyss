@@ -10,6 +10,8 @@ signal mode_changed(new_mode: GameMode)
 signal match_started
 ## Every peer: the server sent a new match state (see GameMode.get_match_state).
 signal match_state_changed(state: Dictionary)
+## The buyer's peer: the server's answer to a buy request. reason is "" when it went through.
+signal buy_result_received(item_id: String, reason: String)
 
 enum Phase { LOBBY, IN_PROGRESS, COMPLETE }
 
@@ -22,6 +24,13 @@ var player_teams: Dictionary[int, int] = {}
 ## Every peer: the last match state from the server, and when it arrived (Time.get_ticks_msec()).
 var match_state: Dictionary = {"mode": int(MatchSettings.Mode.SANDBOX)}
 var match_state_received_msec := 0
+## Server: prices the admin changed during the session, item id -> price. They outlive matches.
+var price_overrides: Dictionary[String, int] = {}
+## Server: money rules the admin changed during the session (TeamDeathmatchMode.MONEY_SETTINGS
+## key -> amount). They outlive matches, like the prices.
+var money_overrides: Dictionary[StringName, int] = {}
+
+const MAX_PRICE := 20000
 
 
 func _ready() -> void:
@@ -175,6 +184,8 @@ func broadcast_match_state() -> void:
 func build_match_state() -> Dictionary:
 	var state := mode.get_match_state()
 	state["debug_projectiles"] = settings.debug_projectiles
+	state["prices"] = get_prices()
+	state["money_settings"] = get_money_settings()
 	return state
 
 
@@ -253,6 +264,157 @@ func record_kill(killer_peer_id: int, victim_peer_id: int, credit: int) -> void:
 
 func allows_bots() -> bool:
 	return mode.allows_bots()
+
+
+# --- Buying -------------------------------------------------------------------------------------
+
+## Client (or host): asks the server for one purchase of an item.
+func send_buy(item_id: String) -> void:
+	if not multiplayer.has_multiplayer_peer():
+		return
+	if multiplayer.is_server():
+		receive_buy_result(item_id, mode.handle_buy(multiplayer.get_unique_id(), item_id))
+	else:
+		request_buy.rpc_id(1, item_id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_buy(item_id: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var peer_id := multiplayer.get_remote_sender_id()
+	receive_buy_result.rpc_id(peer_id, item_id, mode.handle_buy(peer_id, item_id))
+
+
+@rpc("authority", "call_remote", "reliable")
+func receive_buy_result(item_id: String, reason: String) -> void:
+	buy_result_received.emit(item_id, reason)
+
+
+## Every peer: a player's money from the server's state, -1 when the mode has no money.
+func get_money_from_state(peer_id: int) -> int:
+	if not bool(match_state.get("economy", false)):
+		return -1
+	var money: Dictionary = match_state.get("money", {})
+	return int(money.get(peer_id, get_money_setting(TeamDeathmatchMode.MONEY_START)))
+
+
+## Every peer: seconds left to buy, counted down since the state arrived. -1 when the shop is shut.
+func get_buy_seconds_left() -> float:
+	var seconds := float(match_state.get("buy_seconds_left", -1.0))
+	if seconds < 0.0:
+		return -1.0
+	var left := seconds - float(Time.get_ticks_msec() - match_state_received_msec) / 1000.0
+	return left if left > 0.0 else -1.0
+
+
+# --- Prices -------------------------------------------------------------------------------------
+
+## Server: what an item costs now: the admin's price, else the item's own. Items whose own price is
+## 0 are never for sale, so they always answer 0.
+func get_item_price(item_id: String) -> int:
+	var item := ItemRegistry.get_item(item_id)
+	if item == null or item.price <= 0:
+		return 0
+	return int(price_overrides.get(item_id, item.price))
+
+
+## Server: item id -> price for everything for sale.
+func get_prices() -> Dictionary:
+	var prices := {}
+	for item in ItemRegistry.get_all():
+		if item.price > 0:
+			prices[item.id] = get_item_price(item.id)
+	return prices
+
+
+## Server (admin): sets an item's price for the rest of the session and tells everyone. A price
+## equal to the item's own clears the override. False for items not for sale.
+func set_item_price(item_id: String, price: int) -> bool:
+	if not multiplayer.is_server():
+		return false
+	var item := ItemRegistry.get_item(item_id)
+	if item == null or item.price <= 0:
+		return false
+	price = clampi(price, 0, MAX_PRICE)
+	if price == item.price:
+		price_overrides.erase(item_id)
+	else:
+		price_overrides[item_id] = price
+	broadcast_match_state()
+	return true
+
+
+## Server (admin): every item back to its own price.
+func reset_item_prices() -> void:
+	if not multiplayer.is_server():
+		return
+	price_overrides.clear()
+	broadcast_match_state()
+
+
+# --- Money rules --------------------------------------------------------------------------------
+
+## A money rule's default, or -1 for a key that isn't one.
+static func get_money_setting_default(key: StringName) -> int:
+	for setting in TeamDeathmatchMode.MONEY_SETTINGS:
+		if setting.key == key:
+			return int(setting.default)
+	return -1
+
+
+## Server: a money rule's amount now: the admin's value, else the default.
+func get_money_setting(key: StringName) -> int:
+	return int(money_overrides.get(key, get_money_setting_default(key)))
+
+
+## Server: key (as a String, for the match state) -> amount for every money rule.
+func get_money_settings() -> Dictionary:
+	var result := {}
+	for setting in TeamDeathmatchMode.MONEY_SETTINGS:
+		result[String(setting.key)] = get_money_setting(setting.key)
+	return result
+
+
+## Server (admin): changes a money rule for the rest of the session and tells everyone. It counts
+## from the next payment: a new starting amount applies at the next reset (first round, half
+## time) and to players who join; a lower cap trims money at the next payment. A value equal to
+## the default clears the override. False for unknown keys.
+func set_money_setting(key: StringName, amount: int) -> bool:
+	if not multiplayer.is_server():
+		return false
+	var default_amount := get_money_setting_default(key)
+	if default_amount < 0:
+		return false
+	amount = clampi(amount, 0, MAX_PRICE)
+	if amount == default_amount:
+		money_overrides.erase(key)
+	else:
+		money_overrides[key] = amount
+	broadcast_match_state()
+	return true
+
+
+## Server (admin): every money rule back to its default.
+func reset_money_settings() -> void:
+	if not multiplayer.is_server():
+		return
+	money_overrides.clear()
+	broadcast_match_state()
+
+
+## Every peer: an item's price from the server's state (its own price before any state arrives).
+func get_price_from_state(item_id: String) -> int:
+	var prices: Dictionary = match_state.get("prices", {})
+	if prices.has(item_id):
+		return int(prices[item_id])
+	var item := ItemRegistry.get_item(item_id)
+	return item.price if item != null else 0
+
+
+## Server: whether a body spawning now gets the free starting items.
+func gives_starting_loadout() -> bool:
+	return mode == null or mode.gives_starting_loadout()
 
 
 func has_extraction_and_zone() -> bool:

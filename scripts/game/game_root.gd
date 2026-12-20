@@ -38,6 +38,12 @@ var elimination_serial := 0
 var interaction_prompt: InteractionPrompt
 ## Client: the backpack window (I). Null on a headless server.
 var backpack_window: BackpackWindow
+## Client: the Team Deathmatch buy screen (B). Null on a headless server.
+var buy_menu: BuyMenu
+## Client, admin only: edits the buy screen's prices. Null on a headless server.
+var item_prices_screen: ItemPricesScreen
+## The round phase in the last match state, to open the buy screen when a freeze time starts.
+var last_round_phase := -1
 ## Server: the sandbox test loot is put down once per session.
 var sandbox_loot_spawned := false
 
@@ -49,7 +55,7 @@ const ZONE_ENABLED := false
 const SPECTATE_DELAY := 2.0
 ## Sandbox test loot: item id and count, laid out in a row next to the first player spawn.
 const SANDBOX_LOOT: Array[Array] = [
-	["ammo_556", 30], ["ammo_545", 30], ["grenade_frag", 1], ["grenade_smoke", 1], ["rifle_ak74m", 1],
+	["ammo_556", 30], ["ammo_545", 30], ["grenade_frag", 1], ["grenade_smoke", 1], ["rifle_ak74m", 1], ["launcher_rpg7", 4],
 ]
 const SANDBOX_LOOT_SPACING := 0.8
 ## Sandbox crate contents: item id and count.
@@ -93,6 +99,21 @@ func _ready() -> void:
 		backpack_window.name = "BackpackWindow"
 		backpack_window.close_requested.connect(close_backpack)
 		add_child(backpack_window)
+		buy_menu = BuyMenu.new()
+		buy_menu.name = "BuyMenu"
+		buy_menu.buy_requested.connect(match_director.send_buy)
+		add_child(buy_menu)
+		match_director.buy_result_received.connect(buy_menu.show_result)
+		item_prices_screen = ItemPricesScreen.new()
+		item_prices_screen.name = "ItemPricesScreen"
+		item_prices_screen.price_change_requested.connect(func(item_id: String, price: int) -> void: send_admin_request(&"set_item_price", [item_id, price]))
+		item_prices_screen.money_change_requested.connect(func(key: String, amount: int) -> void: send_admin_request(&"set_money_setting", [key, amount]))
+		item_prices_screen.reset_requested.connect(func() -> void:
+			send_admin_request(&"reset_item_prices")
+			send_admin_request(&"reset_money_settings"))
+		item_prices_screen.close_requested.connect(close_pause_menu)
+		add_child(item_prices_screen)
+		pause_menu.item_prices_requested.connect(open_item_prices)
 		inventory_service.crate_opened.connect(_on_crate_opened)
 		inventory_service.crate_closed.connect(_on_crate_closed)
 		inventory_service.crate_denied.connect(func(_crate_id: String) -> void: interaction_prompt.flash("In use"))
@@ -178,6 +199,8 @@ func _process(_delta: float) -> void:
 	update_interaction_prompt()
 	if is_backpack_open() and not is_local_player_alive():
 		close_backpack()
+	if is_buy_menu_open() and (not is_local_player_alive() or match_director.get_buy_seconds_left() < 0.0):
+		close_buy_menu()
 	update_terrain_target()
 
 
@@ -228,6 +251,13 @@ func _input(event: InputEvent) -> void:
 		scoreboard.visible = event.pressed
 		get_viewport().set_input_as_handled()
 		return
+	if event.is_action_pressed("buy_menu") and not event.is_echo():
+		if is_buy_menu_open():
+			close_buy_menu()
+			get_viewport().set_input_as_handled()
+		elif open_buy_menu():
+			get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("inventory") and not event.is_echo():
 		if is_backpack_open():
 			close_backpack()
@@ -236,6 +266,10 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed and not event.echo:
+		if is_buy_menu_open():
+			close_buy_menu()
+			get_viewport().set_input_as_handled()
+			return
 		if is_backpack_open():
 			close_backpack()
 			get_viewport().set_input_as_handled()
@@ -266,6 +300,7 @@ func is_backpack_open() -> bool:
 func open_backpack(crate: LootCrate = null) -> bool:
 	if backpack_window == null or pause_menu_open or connection_screen.visible:
 		return false
+	close_buy_menu()
 	var local_player := get_local_player()
 	if not is_local_player_alive():
 		return false
@@ -292,6 +327,36 @@ func close_backpack() -> void:
 		local_player.set("menu_open", false)
 	# A dead player's screens decide the mouse themselves.
 	if is_local_player_alive():
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func is_buy_menu_open() -> bool:
+	return buy_menu != null and buy_menu.is_open()
+
+
+## Client: opens the buy screen while the local player is alive and buy time lasts.
+func open_buy_menu() -> bool:
+	if buy_menu == null or pause_menu_open or connection_screen.visible or not is_local_player_alive():
+		return false
+	if match_director.get_buy_seconds_left() < 0.0:
+		return false
+	close_backpack()
+	var local_player := get_local_player()
+	buy_menu.open(match_director, local_player.get_node_or_null("Equipment") as EquipmentController)
+	local_player.set("menu_open", true)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	return true
+
+
+func close_buy_menu() -> void:
+	if not is_buy_menu_open():
+		return
+	buy_menu.close()
+	var local_player := get_local_player()
+	if local_player != null:
+		local_player.set("menu_open", false)
+	# A dead player's screens decide the mouse themselves.
+	if is_local_player_alive() and not pause_menu_open:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -324,10 +389,14 @@ func close_pause_menu() -> void:
 
 
 func set_pause_menu_open(open: bool) -> void:
+	if open:
+		close_buy_menu()
 	pause_menu_open = open
 	pause_menu.visible = open
 	if not open:
 		match_settings_screen.visible = false
+		if item_prices_screen != null:
+			item_prices_screen.visible = false
 	var local_player := players.get_player(multiplayer.get_unique_id())
 	if local_player != null:
 		local_player.set("menu_open", open)
@@ -336,6 +405,7 @@ func set_pause_menu_open(open: bool) -> void:
 
 func disconnect_to_join_screen() -> void:
 	close_backpack()
+	close_buy_menu()
 	NetworkSession.close_session()
 	NetworkSession.skip_next_startup_connection = true
 	get_tree().change_scene_to_file("res://scenes/game/game_root.tscn")
@@ -673,8 +743,20 @@ func stop_spectating() -> void:
 
 
 ## Every peer: the server sent a new match state.
+func open_buy_menu_when_spawned() -> void:
+	for _attempt in range(30):
+		if is_buy_menu_open() or open_buy_menu():
+			return
+		if match_director.get_buy_seconds_left() < 0.0:
+			return
+		await get_tree().create_timer(0.1).timeout
+
+
 func _on_match_state_changed(state: Dictionary) -> void:
 	match_hud.set_state(state)
+	if item_prices_screen != null:
+		item_prices_screen.show_prices(state.get("prices", {}))
+		item_prices_screen.show_money_settings(state.get("money_settings", {}))
 	scoreboard.call("set_match_state", state)
 	pause_menu.set_debug_projectiles_shown(bool(state.get("debug_projectiles", false)))
 	var team_mode := match_director.is_team_mode_state()
@@ -687,6 +769,14 @@ func _on_match_state_changed(state: Dictionary) -> void:
 	if multiplayer.is_server():
 		refresh_scoreboard()
 	var round_phase := int(state.get("round_phase", -1))
+	if (
+		round_phase == TeamDeathmatchMode.RoundPhase.FREEZE
+		and last_round_phase != round_phase
+		and bool(state.get("economy", false))
+	):
+		# The new body may arrive a moment after the state; give it a frame or two.
+		open_buy_menu_when_spawned.call_deferred()
+	last_round_phase = round_phase
 	var respawns_now := match_director.is_instant_respawn_state() and Team.is_playable(get_local_team_from_state())
 	if (
 		not team_mode
@@ -721,6 +811,15 @@ func open_match_settings() -> void:
 	pause_menu.visible = false
 	match_settings_screen.visible = true
 	send_admin_request(&"match_settings")
+
+
+func open_item_prices() -> void:
+	if not is_privileged_player_locally() or item_prices_screen == null:
+		return
+	pause_menu.visible = false
+	item_prices_screen.show_prices(match_director.match_state.get("prices", {}))
+	item_prices_screen.show_money_settings(match_director.match_state.get("money_settings", {}))
+	item_prices_screen.visible = true
 
 
 func is_privileged_player_locally() -> bool:
@@ -784,6 +883,34 @@ func request_set_debug_projectiles(enabled: Variant) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
+func request_set_item_price(item_id: Variant, price: Variant) -> void:
+	var sender_id := get_admin_sender()
+	if sender_id != 0 and item_id is String and price is int:
+		admin_set_item_price(sender_id, item_id, price)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_reset_item_prices() -> void:
+	var sender_id := get_admin_sender()
+	if sender_id != 0:
+		admin_reset_item_prices(sender_id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_set_money_setting(key: Variant, amount: Variant) -> void:
+	var sender_id := get_admin_sender()
+	if sender_id != 0 and key is String and amount is int:
+		admin_set_money_setting(sender_id, key, amount)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_reset_money_settings() -> void:
+	var sender_id := get_admin_sender()
+	if sender_id != 0:
+		admin_reset_money_settings(sender_id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
 func request_end_match() -> void:
 	var sender_id := get_admin_sender()
 	if sender_id != 0:
@@ -814,6 +941,22 @@ func admin_shuffle_teams(requester_id: int) -> void:
 func admin_set_debug_projectiles(requester_id: int, enabled: bool) -> void:
 	match_director.set_debug_projectiles(enabled)
 	send_match_settings_to(requester_id)
+
+
+func admin_set_item_price(_requester_id: int, item_id: String, price: int) -> void:
+	match_director.set_item_price(item_id, price)
+
+
+func admin_reset_item_prices(_requester_id: int) -> void:
+	match_director.reset_item_prices()
+
+
+func admin_set_money_setting(_requester_id: int, key: String, amount: int) -> void:
+	match_director.set_money_setting(StringName(key), amount)
+
+
+func admin_reset_money_settings(_requester_id: int) -> void:
+	match_director.reset_money_settings()
 
 
 func admin_end_match(requester_id: int) -> void:

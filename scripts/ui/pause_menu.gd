@@ -7,6 +7,7 @@ signal respawn_all_requested
 signal respawn_self_requested
 signal randomize_spawns_requested
 signal match_settings_requested
+signal item_prices_requested
 ## Applied at once for everyone; the server checks the request comes from the admin.
 signal debug_projectiles_toggled(enabled: bool)
 
@@ -26,6 +27,8 @@ var admin_controls_allowed: bool = false
 var self_respawn_available: bool = false
 ## False in team modes, where the sandbox's respawn and teleport tools would break the rounds.
 var playtest_controls_allowed: bool = true
+## Admin page: opens the item prices screen. Built in code, under the match settings button.
+var item_prices_button: Button
 
 
 func _ready() -> void:
@@ -41,6 +44,12 @@ func _ready() -> void:
 	respawn_self_button.pressed.connect(func() -> void: respawn_self_requested.emit())
 	random_spawns_button.pressed.connect(func() -> void: randomize_spawns_requested.emit())
 	match_settings_button.pressed.connect(func() -> void: match_settings_requested.emit())
+	item_prices_button = Button.new()
+	item_prices_button.name = "ItemPricesButton"
+	item_prices_button.text = "Prices and money"
+	item_prices_button.custom_minimum_size = Vector2(0.0, 40.0)
+	item_prices_button.pressed.connect(func() -> void: item_prices_requested.emit())
+	match_settings_button.add_sibling(item_prices_button)
 	debug_trails_check.toggled.connect(func(enabled: bool) -> void: debug_projectiles_toggled.emit(enabled))
 	# Every time the menu opens it starts on the main page.
 	visibility_changed.connect(func() -> void:
@@ -96,6 +105,8 @@ func refresh_admin_controls() -> void:
 	if not admin_controls_allowed and admin_panel.visible:
 		show_main_page()
 	match_settings_button.visible = admin_controls_allowed
+	if item_prices_button != null:
+		item_prices_button.visible = admin_controls_allowed
 	debug_trails_check.visible = admin_controls_allowed
 	match_controls_label.visible = playtest_visible
 	respawn_all_button.visible = playtest_visible

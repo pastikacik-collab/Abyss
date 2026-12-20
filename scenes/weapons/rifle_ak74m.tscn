@@ -12,7 +12,7 @@ script = ExtResource("1_weapon")
 definition = ExtResource("2_definition")
 
 [node name="Model" parent="." unique_id=1431169527 instance=ExtResource("3_model")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0.54, 0.131109, -0.048406)
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0.54, 0.13, -0.048)
 
 [node name="muzzle" type="Node3D" parent="." unique_id=1240400645]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0.649771, 0.18779, 0)

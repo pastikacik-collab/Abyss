@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ItemDefinition" format=3 uid="uid://dogv617v5reyu"]
+
+[ext_resource type="Script" uid="uid://btlu0df8y78t2" path="res://scripts/items/item_definition.gd" id="1_scsqi"]
+[ext_resource type="Resource" uid="uid://di2bqen4bryx3" path="res://resources/weapons/bullet_9x18mm.tres" id="1_yyrt3"]
+
+[resource]
+script = ExtResource("1_scsqi")
+id = "ammo_9x18mm"
+display_name = "9x18mm"
+kind = 3
+max_stack = 60
+data = ExtResource("1_yyrt3")
+price = 100
+buy_amount = 30
+buy_limit = 30
+starting_count = 30
+starting_in_backpack = true
+starting_backpack_position_cm = Vector2(20, 30)

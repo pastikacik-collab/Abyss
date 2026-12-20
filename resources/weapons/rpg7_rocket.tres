@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="GrenadeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/grenade_definition.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/weapons/shrapnel.tres" id="2_shrapnel"]
+[ext_resource type="PackedScene" path="res://scenes/weapons/rpg_7_rocket_projectile.tscn" id="3_scene"]
+[ext_resource type="AudioStream" path="res://audio/granades/rpg7_impact.mp3" id="4_impact"]
+
+[resource]
+script = ExtResource("1_script")
+kind = 2
+scene = ExtResource("3_scene")
+fuse_time = 4.5
+fragment_bullet = ExtResource("2_shrapnel")
+throw_cooldown = 0.5
+explosion_sound = ExtResource("4_impact")
+rocket_speed = 70.0
+rocket_gravity_scale = 0.15

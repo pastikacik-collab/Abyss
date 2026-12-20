@@ -1,11 +1,13 @@
 class_name GrenadeDefinition
 extends Resource
-## Shared tuning for one kind of throwable grenade. Its item (name, stack size, held scene,
+## Shared tuning for one kind of throwable grenade (or a launcher's rocket, which explodes the
+## same way). Its item (name, stack size, held scene,
 ## starting count) is the ItemDefinition in resources/items/ that points at this resource.
 
-enum Kind { FRAG, SMOKE }
+enum Kind { FRAG, SMOKE, ROCKET }
 
-## FRAG blasts and throws shrapnel; SMOKE releases a smoke cloud that lingers.
+## FRAG blasts and throws shrapnel; SMOKE releases a smoke cloud that lingers; ROCKET is fired
+## from a launcher and blasts like a frag on impact.
 @export var kind: Kind = Kind.FRAG
 ## The thrown body. Its root must use grenade.gd.
 @export var scene: PackedScene
@@ -26,6 +28,15 @@ enum Kind { FRAG, SMOKE }
 @export var fragment_bullet: BulletDefinition
 ## Minimum seconds between two throws by one player.
 @export_range(0.0, 5.0, 0.05) var throw_cooldown: float = 0.75
+
+## Played where it explodes, on top of the explosion effect's own sound. Optional.
+@export var explosion_sound: AudioStream
+
+@export_group("Rocket")
+## Launch speed along the aim, in m/s. The rocket keeps it (no drag).
+@export_range(5.0, 300.0, 1.0) var rocket_speed: float = 70.0
+## How much gravity pulls the rocket down: 1 = like a thrown grenade, 0 = dead straight.
+@export_range(0.0, 1.0, 0.01) var rocket_gravity_scale: float = 0.15
 
 @export_group("Smoke")
 ## Seconds the grenade keeps pouring out smoke after it pops.

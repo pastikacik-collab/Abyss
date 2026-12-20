@@ -4,11 +4,44 @@ extends GameMode
 ## the teams' spawn zones; a team wins the round by wiping out the other, or by having more
 ## players alive when the timer runs out. The first team to rounds_to_win wins the match.
 ## At half time the teams swap spawn zones. See docs/plans/team_deathmatch.md.
+##
+## Economy: players start every round with what they survived the last one with, and buy more
+## with money during the freeze time (and a little after). Money comes from round results and
+## kills and carries over between rounds; at the first round and at half time everyone goes back
+## to START_MONEY with empty pockets.
 
 enum RoundPhase { WARMUP, FREEZE, LIVE, ROUND_END, MATCH_END }
 
 const HALF_TIME_EXTRA_SECONDS := 5
 const TEAMS: Array[int] = [Team.Id.RED, Team.Id.BLUE]
+
+const START_MONEY := 800
+const MAX_MONEY := 8000
+const ROUND_WIN_MONEY := 2000
+## For the losing team, and for everyone after a draw.
+const ROUND_LOSS_MONEY := 1500
+const KILL_MONEY := 300
+## Taken for killing a teammate.
+const TEAM_KILL_MONEY := 300
+## The buy screen stays usable this long into the live round.
+const BUY_SECONDS_AFTER_FREEZE := 15
+
+## The money rules the admin can tune during a game (see MatchDirector.set_money_setting). The
+## constants above are their defaults.
+const MONEY_START := &"start"
+const MONEY_MAX := &"max"
+const MONEY_ROUND_WIN := &"round_win"
+const MONEY_ROUND_LOSS := &"round_loss"
+const MONEY_KILL := &"kill"
+const MONEY_TEAM_KILL := &"team_kill"
+const MONEY_SETTINGS: Array[Dictionary] = [
+	{"key": MONEY_START, "label": "Starting money", "hint": "at the first round and half time", "default": START_MONEY},
+	{"key": MONEY_MAX, "label": "Money cap", "hint": "most a player can hold", "default": MAX_MONEY},
+	{"key": MONEY_ROUND_WIN, "label": "Round win", "hint": "each player on the winning team", "default": ROUND_WIN_MONEY},
+	{"key": MONEY_ROUND_LOSS, "label": "Round loss or draw", "hint": "each player on the other team", "default": ROUND_LOSS_MONEY},
+	{"key": MONEY_KILL, "label": "Kill", "hint": "for killing an enemy", "default": KILL_MONEY},
+	{"key": MONEY_TEAM_KILL, "label": "Team kill fine", "hint": "taken for killing a teammate", "default": TEAM_KILL_MONEY},
+]
 
 ## peer_id -> Team.Id (NONE = spectating) for every player in the match, alive or dead.
 var roster: Dictionary[int, int] = {}
@@ -28,6 +61,10 @@ var match_winner: int = Team.Id.NONE
 ## When the current phase ends, in Time.get_ticks_msec(). 0 when it has no end (warmup, match end).
 var phase_ends_msec := 0
 var round_end_check_queued := false
+## peer_id -> money. Kept between rounds; reset at the first round and at half time.
+var money: Dictionary[int, int] = {}
+## When the live part of the round began, in Time.get_ticks_msec().
+var live_started_msec := 0
 
 
 func get_mode_id() -> MatchSettings.Mode:
@@ -51,6 +88,8 @@ func allows_bots() -> bool:
 func assign_team(peer_id: int, _slot: int) -> int:
 	if not roster.has(peer_id):
 		roster[peer_id] = get_smaller_team()
+	if not money.has(peer_id):
+		money[peer_id] = get_start_money()
 	return roster[peer_id]
 
 
@@ -229,6 +268,7 @@ func start_round_if_ready() -> bool:
 
 
 func start_round() -> void:
+	var fresh_start := round_number == 0 or half_time
 	if half_time:
 		sides_swapped = not sides_swapped
 		half_time = false
@@ -236,6 +276,10 @@ func start_round() -> void:
 	round_winner = Team.Id.NONE
 	clear_round_leftovers()
 	director.player_teams.clear()
+	# Set before the spawns: bodies spawned in a round get no free items.
+	round_phase = RoundPhase.FREEZE
+	if fresh_start:
+		reset_money()
 	for peer_id in roster:
 		if not Team.is_playable(roster[peer_id]):
 			remove_body(peer_id)
@@ -244,7 +288,8 @@ func start_round() -> void:
 		var positions := get_spawn_positions(team_id, members.size())
 		for index in range(members.size()):
 			spawn_player_in_zone(members[index], team_id, positions[index], true)
-	round_phase = RoundPhase.FREEZE
+			if fresh_start:
+				clear_carried(members[index])
 	if get_settings().freeze_seconds <= 0:
 		begin_live()
 		return
@@ -254,6 +299,7 @@ func start_round() -> void:
 
 func begin_live() -> void:
 	round_phase = RoundPhase.LIVE
+	live_started_msec = Time.get_ticks_msec()
 	phase_ends_msec = Time.get_ticks_msec() + get_settings().round_seconds * 1000
 	var registry := get_registry()
 	if registry != null:
@@ -268,6 +314,7 @@ func end_round(winning_team: int) -> void:
 	round_winner = winning_team
 	if Team.is_playable(winning_team):
 		team_scores[winning_team] += 1
+	pay_round_rewards(winning_team)
 	var settings := get_settings()
 	var red_score := team_scores[Team.Id.RED]
 	var blue_score := team_scores[Team.Id.BLUE]
@@ -384,6 +431,7 @@ func on_player_eliminated(_peer_id: int, _team_id: int) -> void:
 func on_player_left(peer_id: int, _team_id: int, _was_in_play: bool) -> void:
 	roster.erase(peer_id)
 	pending_teams.erase(peer_id)
+	money.erase(peer_id)
 	queue_round_end_check()
 	broadcast()
 
@@ -400,6 +448,110 @@ func get_kill_credit(killer_peer_id: int, victim_peer_id: int) -> int:
 	if not are_teammates(killer_peer_id, victim_peer_id):
 		return 1
 	return -1 if get_settings().team_kill_penalty else 0
+
+
+func on_kill(killer_peer_id: int, victim_peer_id: int, credit: int) -> void:
+	if not uses_economy() or not is_round_running():
+		return
+	if credit > 0:
+		add_money(killer_peer_id, get_money_rule(MONEY_KILL))
+	elif are_teammates(killer_peer_id, victim_peer_id):
+		add_money(killer_peer_id, -get_money_rule(MONEY_TEAM_KILL))
+	broadcast()
+
+
+# --- Money and buying ---------------------------------------------------------------------------
+
+## Rounds with a shop. Timed Deathmatch has none: everyone respawns with the free loadout.
+func uses_economy() -> bool:
+	return true
+
+
+## Free items only while warming up; in rounds players buy them.
+func gives_starting_loadout() -> bool:
+	return not uses_economy() or round_phase == RoundPhase.WARMUP
+
+
+## A money rule's amount now: the admin's value, else the default.
+func get_money_rule(key: StringName) -> int:
+	return director.get_money_setting(key)
+
+
+## What players get at a reset, never above the cap.
+func get_start_money() -> int:
+	return mini(get_money_rule(MONEY_START), get_money_rule(MONEY_MAX))
+
+
+func get_money(peer_id: int) -> int:
+	return int(money.get(peer_id, get_start_money()))
+
+
+func add_money(peer_id: int, amount: int) -> void:
+	money[peer_id] = clampi(get_money(peer_id) + amount, 0, get_money_rule(MONEY_MAX))
+
+
+func reset_money() -> void:
+	money.clear()
+	for peer_id in roster:
+		money[peer_id] = get_start_money()
+
+
+func pay_round_rewards(winning_team: int) -> void:
+	if not uses_economy():
+		return
+	for peer_id in roster:
+		var team_id := roster[peer_id]
+		if not Team.is_playable(team_id):
+			continue
+		add_money(peer_id, get_money_rule(MONEY_ROUND_WIN) if team_id == winning_team else get_money_rule(MONEY_ROUND_LOSS))
+
+
+## Seconds left to buy this round, or -1 when the shop is shut.
+func get_buy_seconds_left(now_msec: int = -1) -> float:
+	if not uses_economy():
+		return -1.0
+	if now_msec < 0:
+		now_msec = Time.get_ticks_msec()
+	match round_phase:
+		RoundPhase.FREEZE:
+			var freeze_left := maxf(float(phase_ends_msec - now_msec) / 1000.0, 0.0)
+			return freeze_left + BUY_SECONDS_AFTER_FREEZE
+		RoundPhase.LIVE:
+			var left := float(live_started_msec + BUY_SECONDS_AFTER_FREEZE * 1000 - now_msec) / 1000.0
+			return left if left > 0.0 else -1.0
+	return -1.0
+
+
+func handle_buy(peer_id: int, item_id: String) -> String:
+	if not uses_economy():
+		return super.handle_buy(peer_id, item_id)
+	if get_buy_seconds_left() < 0.0:
+		return "Buy time is over"
+	var item := ItemRegistry.get_item(item_id)
+	if item == null or item.price <= 0:
+		return "Not for sale"
+	var price := director.get_item_price(item_id)
+	var registry := get_registry()
+	var player: CharacterBody3D = registry.get_player(peer_id) if registry != null else null
+	if player == null or not director.player_teams.has(peer_id):
+		return "You are not in play"
+	if get_money(peer_id) < price:
+		return "Not enough money"
+	var equipment := player.get_node("Equipment") as EquipmentController
+	if item.buy_limit > 0 and equipment.count_carried(item.id) + item.buy_amount > item.buy_limit:
+		return "You can't carry more"
+	if not equipment.give_bought(item, item.buy_amount):
+		return "No room"
+	add_money(peer_id, -price)
+	broadcast()
+	return ""
+
+
+func clear_carried(peer_id: int) -> void:
+	var registry := get_registry()
+	var player: CharacterBody3D = registry.get_player(peer_id) if registry != null else null
+	if player != null:
+		(player.get_node("Equipment") as EquipmentController).clear_carried()
 
 
 # --- World --------------------------------------------------------------------------------------
@@ -485,6 +637,9 @@ func get_match_state() -> Dictionary:
 		"sides_swapped": sides_swapped,
 		"roster": to_plain(roster),
 		"pending_teams": to_plain(pending_teams),
+		"economy": uses_economy(),
+		"money": to_plain(money),
+		"buy_seconds_left": get_buy_seconds_left(),
 	}
 
 

@@ -17,9 +17,38 @@ var interaction_service: Node
 var inventory_service: InventoryService
 var loot_crates: Node3D
 
+## The loadout every test player spawns with, whatever the item files say, so tuning the game's
+## loadout doesn't break tests. item id -> [count, hotbar slot] or [count, backpack position cm].
+## Items not listed start with nothing.
+const TEST_LOADOUT := {
+	"rifle_ar15": [1, 0],
+	"grenade_frag": [2, 1],
+	"grenade_smoke": [2, 2],
+	"rifle_ak74m": [1, 3],
+	"smg_mp5sd": [1, 4],
+	"ammo_556": [60, Vector2(5.0, 2.5)],
+	"ammo_545": [60, Vector2(16.0, 2.5)],
+	"ammo_9mm": [60, Vector2(27.0, 2.5)],
+}
+
+
+## Overrides the starting fields of the registered items in memory (never saved).
+static func apply_test_loadout() -> void:
+	for item in ItemRegistry.get_all():
+		var entry: Array = TEST_LOADOUT.get(item.id, [0, -1])
+		item.starting_count = int(entry[0])
+		if entry[1] is Vector2:
+			item.starting_in_backpack = true
+			item.starting_backpack_position_cm = entry[1]
+			item.starting_slot = -1
+		else:
+			item.starting_in_backpack = false
+			item.starting_slot = int(entry[1])
+
 
 static func create(tree: SceneTree, with_floor: bool = false) -> RefCounted:
 	var fixture: RefCounted = (load("res://tests/world_fixture.gd") as GDScript).new()
+	apply_test_loadout()
 	tree.get_multiplayer().multiplayer_peer = OfflineMultiplayerPeer.new()
 
 	fixture.game_root = Node3D.new()

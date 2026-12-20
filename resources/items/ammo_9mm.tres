@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ItemDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_definition.gd" id="1_item"]
+[ext_resource type="Resource" path="res://resources/weapons/bullet_9mm.tres" id="2_bullet"]
+
+[resource]
+script = ExtResource("1_item")
+id = "ammo_9mm"
+display_name = "9mm"
+kind = 3
+max_stack = 120
+size_cm = Vector2(10, 5)
+data = ExtResource("2_bullet")
+price = 100
+buy_amount = 30
+buy_limit = 240
+starting_count = 60
+starting_in_backpack = true
+starting_backpack_position_cm = Vector2(27, 2.5)

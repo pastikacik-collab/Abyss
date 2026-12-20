@@ -71,6 +71,9 @@ var next_jump_msec: int = 0
 var interact_queued := false
 var input_disabled := false
 var menu_open := false
+## False when the match mode hands out no free items (Team Deathmatch rounds: players buy them).
+## Set from the spawn data on every peer, and by the server before each respawn.
+var gets_starting_loadout: bool = true
 var server_is_on_floor: bool = true
 var target_position := Vector3.ZERO
 var target_yaw := 0.0

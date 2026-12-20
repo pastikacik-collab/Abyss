@@ -18,6 +18,9 @@ func run_tests() -> Variant:
 	hotbar = player.get_node("Inventory")
 	backpack = player.get_node("Backpack")
 	await physics_frame
+	# These tests move things into the last hotbar slot and around two ammo boxes: start from that.
+	hotbar.clear_slot(4)
+	backpack.take_item("ammo_9mm", backpack.count_item("ammo_9mm"))
 
 	test_instance_ids()
 	test_move_within_backpack()

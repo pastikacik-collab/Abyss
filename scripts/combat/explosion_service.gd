@@ -30,9 +30,9 @@ func explode(center: Vector3, definition: GrenadeDefinition, attacker_peer_id: i
 			definition.fragment_count,
 			random.randi()
 		)
-	explosion_happened.rpc(center, definition.blast_radius)
+	explosion_happened.rpc(center, definition.blast_radius, definition.resource_path)
 	if DisplayServer.get_name() != "headless":
-		show_explosion(center, definition.blast_radius)
+		show_explosion(center, definition.blast_radius, definition)
 	return destroyed
 
 
@@ -143,11 +143,31 @@ func collect_actor_rids() -> Array[RID]:
 
 
 @rpc("authority", "call_remote", "reliable")
-func explosion_happened(center: Vector3, radius: float) -> void:
-	if not multiplayer.is_server():
-		show_explosion(center, radius)
+func explosion_happened(center: Vector3, radius: float, definition_path: String = "") -> void:
+	if multiplayer.is_server() or not center.is_finite() or not is_finite(radius):
+		return
+	var definition: GrenadeDefinition = null
+	if definition_path.begins_with("res://") and ResourceLoader.exists(definition_path):
+		definition = load(definition_path) as GrenadeDefinition
+	show_explosion(center, radius, definition)
 
 
-## The explosion scene (scenes/effects/explosion.tscn): particles plus a light flash.
-func show_explosion(center: Vector3, radius: float) -> void:
+## The explosion scene (scenes/effects/explosion.tscn): particles plus a light flash, and the
+## definition's extra explosion sound if it has one.
+func show_explosion(center: Vector3, radius: float, definition: GrenadeDefinition = null) -> void:
 	ParticleEffects.spawn_explosion(self, center, radius)
+	if definition != null and definition.explosion_sound != null and DisplayServer.get_name() != "headless":
+		play_sound_at(definition.explosion_sound, center)
+
+
+## A one-off sound at a point, freed when it ends.
+func play_sound_at(stream: AudioStream, point: Vector3) -> void:
+	var player := AudioStreamPlayer3D.new()
+	player.stream = stream
+	player.unit_size = 10.0
+	player.max_distance = 300.0
+	player.volume_db = 6.0
+	add_child(player)
+	player.global_position = point
+	player.finished.connect(player.queue_free)
+	player.play()
