@@ -19,6 +19,8 @@ const STARTUP_JOIN_RETRY_DELAY := 1.0
 @onready var match_settings_screen: MatchSettingsScreen = $MatchSettingsScreen
 @onready var elimination_message: Label = $EliminationScreen/Center/Panel/Content/Message
 @onready var elimination_hint: Label = $EliminationScreen/Center/Panel/Content/Hint
+@onready var interaction_service: InteractionService = $InteractionService
+@onready var loot_service: Node = $LootService
 
 var pause_menu_open := false
 var displayed_health_component: HealthComponent
@@ -31,6 +33,10 @@ var startup_join_retries_left := 0
 var spectator: SpectatorCamera
 ## Bumped on every elimination and new round, so a stale "start spectating" timer does nothing.
 var elimination_serial := 0
+## Client: the crosshair dot and "F  <action>" text. Null on a headless server.
+var interaction_prompt: InteractionPrompt
+## Server: the sandbox test loot is put down once per session.
+var sandbox_loot_spawned := false
 
 const TERRAIN_PATH := ^"World/Terrain3D"
 const ADMIN_NAME := "Vamex1"
@@ -38,6 +44,11 @@ const ADMIN_NAME := "Vamex1"
 const ZONE_ENABLED := false
 ## Seconds the elimination screen shows in Team Deathmatch before spectating starts.
 const SPECTATE_DELAY := 2.0
+## Sandbox test loot: item id and count, laid out in a row next to the first player spawn.
+const SANDBOX_LOOT: Array[Array] = [
+	["ammo_556", 30], ["ammo_545", 30], ["grenade_frag", 1], ["grenade_smoke", 1], ["rifle_ak74m", 1],
+]
+const SANDBOX_LOOT_SPACING := 0.8
 
 
 ## Before the children enter the tree: give the terrain a level-of-detail target, so it doesn't
@@ -70,6 +81,9 @@ func _ready() -> void:
 		spectator.registry = players
 		spectator.target_changed.connect(match_hud.set_spectating)
 		add_child(spectator)
+		interaction_prompt = InteractionPrompt.new()
+		interaction_prompt.name = "InteractionPrompt"
+		add_child(interaction_prompt)
 	NetworkSession.peer_disconnected.connect(on_peer_disconnected)
 	NetworkSession.connected_to_server.connect(on_connected_to_server)
 	NetworkSession.connection_failed.connect(on_connection_failed)
@@ -149,7 +163,25 @@ func _process(_delta: float) -> void:
 		update_status("Host on :%d | %d players" % [NetworkSession.get_port_from_args(), players.get_player_count()])
 	update_body_part_health_display()
 	update_hotbar_display()
+	update_interaction_prompt()
 	update_terrain_target()
+
+
+## Client: the dot and "F  <action>" while the local player looks at something F acts on.
+func update_interaction_prompt() -> void:
+	if interaction_prompt == null:
+		return
+	var local_player := players.get_player(multiplayer.get_unique_id()) if multiplayer.has_multiplayer_peer() else null
+	var action := ""
+	if (
+		local_player != null
+		and not pause_menu_open
+		and not connection_screen.visible
+		and not bool(local_player.get("menu_open"))
+		and (local_player.get_node("State") as PlayerState).status == PlayerState.LifeStatus.ALIVE
+	):
+		action = str(interaction_service.get_aimed_target(local_player).action)
+	interaction_prompt.set_action(action)
 
 
 ## The terrain's detail follows the camera in use (the player's or the spectator's), or this node
@@ -475,11 +507,27 @@ func apply_mode_world() -> void:
 				zone.stop_zone()
 	elif zone != null:
 		zone.stop_zone()
+	spawn_sandbox_loot()
 	if not match_director.allows_bots():
 		var bot_director := get_node_or_null("World/Bots") as BotDirector
 		if bot_director != null:
 			for bot_id in bot_director.bots.keys():
 				bot_director.remove_bot(bot_id)
+
+
+## Server, sandbox only: a row of test items next to the first spawn, to try pickup with.
+func spawn_sandbox_loot() -> void:
+	if sandbox_loot_spawned or int(match_director.match_state.get("mode", -1)) != MatchSettings.Mode.SANDBOX:
+		return
+	var anchor := get_node_or_null("World/Players/Spawns/spawn1") as Node3D
+	if anchor == null:
+		return
+	sandbox_loot_spawned = true
+	var start := anchor.global_position + anchor.global_basis.x * 1.5
+	for index in range(SANDBOX_LOOT.size()):
+		var entry: Array = SANDBOX_LOOT[index]
+		var spot: Vector3 = loot_service.find_ground(start + anchor.global_basis.x * SANDBOX_LOOT_SPACING * index)
+		loot_service.spawn_loot(str(entry[0]), int(entry[1]), spot)
 
 
 ## Server: kills and deaths start again from zero when a match starts.

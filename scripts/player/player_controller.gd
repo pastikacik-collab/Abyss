@@ -168,7 +168,7 @@ func _physics_process(delta: float) -> void:
 			rotation.y = get_effective_aim_yaw()
 			set_head_aim_pitch(get_effective_aim_pitch())
 			if interact_queued:
-				interaction_service.interact_for_peer(peer_id)
+				interaction_service.interact_locally(self)
 				interact_queued = false
 		simulate_server_movement(delta)
 		state_timer += delta
@@ -510,7 +510,7 @@ func read_and_send_client_input(delta: float) -> void:
 	)
 	jump_queued = false
 	if interact_queued:
-		interaction_service.request_interaction.rpc_id(1)
+		interaction_service.interact_locally(self)
 		interact_queued = false
 func simulate_server_movement(delta: float) -> void:
 	var can_move := state.status == PlayerState.LifeStatus.ALIVE and not state.actions_locked

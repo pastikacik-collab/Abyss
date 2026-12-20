@@ -17,10 +17,12 @@ signal slot_state_replaced(index: int)
 @export_range(1, 10) var hotbar_size: int = 5
 @export_range(1, 60) var slot_count: int = 17
 
-## Item id per slot ("" = empty), its stack size, and its per-item state.
+## Item id per slot ("" = empty), its stack size, its per-item state, and the instance id of the
+## item in it (0 = none assigned yet, e.g. the starting loadout).
 var slots: Array[String] = []
 var slot_counts: Array[int] = []
 var slot_states: Array[Dictionary] = []
+var slot_instance_ids: Array[int] = []
 var selected_slot: int = 0
 ## Server: slots changed since the last flush_sync().
 var dirty_slots: Dictionary[int, bool] = {}
@@ -40,10 +42,12 @@ func resize_slots() -> void:
 	slots.resize(slot_count)
 	slot_counts.resize(slot_count)
 	slot_states.resize(slot_count)
+	slot_instance_ids.resize(slot_count)
 	for index in range(previous_size, slot_count):
 		slots[index] = ""
 		slot_counts[index] = 0
 		slot_states[index] = {}
+		slot_instance_ids[index] = 0
 	selected_slot = clampi(selected_slot, 0, hotbar_size - 1)
 
 
@@ -62,14 +66,23 @@ static func get_max_stack(item_id: String) -> int:
 
 # --- Slots -------------------------------------------------------------------------------------
 
-func set_slot(index: int, item_id: String, count: int = 1, state: Dictionary = {}) -> bool:
+## `instance_id` -1 keeps the slot's instance id when it already holds this item, else uses 0.
+func set_slot(index: int, item_id: String, count: int = 1, state: Dictionary = {}, instance_id: int = -1) -> bool:
 	if not is_valid_slot(index) or item_id.is_empty() or count <= 0:
 		return false
-	if slots[index] == item_id and slot_counts[index] == count and slot_states[index] == state:
+	if instance_id < 0:
+		instance_id = slot_instance_ids[index] if slots[index] == item_id else 0
+	if (
+		slots[index] == item_id
+		and slot_counts[index] == count
+		and slot_states[index] == state
+		and slot_instance_ids[index] == instance_id
+	):
 		return false
 	slots[index] = item_id
 	slot_counts[index] = count
 	slot_states[index] = state.duplicate(true)
+	slot_instance_ids[index] = instance_id
 	mark_changed(index)
 	return true
 
@@ -80,6 +93,7 @@ func clear_slot(index: int) -> bool:
 	slots[index] = ""
 	slot_counts[index] = 0
 	slot_states[index] = {}
+	slot_instance_ids[index] = 0
 	mark_changed(index)
 	return true
 
@@ -116,6 +130,10 @@ func get_slot_state(index: int) -> Dictionary:
 	return slot_states[index] if is_valid_slot(index) else {}
 
 
+func get_slot_instance_id(index: int) -> int:
+	return slot_instance_ids[index] if is_valid_slot(index) else 0
+
+
 ## Stores an item's own state (a gun saving its rounds). Kept on this peer only: the item that
 ## owns the state already syncs it its own way. Use `replace_slot_state` to push a new state out.
 func set_slot_state(index: int, state: Dictionary) -> bool:
@@ -137,7 +155,7 @@ func replace_slot_state(index: int, state: Dictionary) -> bool:
 func get_slot_stack(index: int) -> ItemStack:
 	if not is_valid_slot(index) or slots[index].is_empty():
 		return null
-	return ItemStack.new(slots[index], slot_counts[index], slot_states[index])
+	return ItemStack.new(slots[index], slot_counts[index], slot_states[index], slot_instance_ids[index])
 
 
 ## Removes and returns a slot's whole stack (null if empty).
@@ -173,6 +191,18 @@ func add_item(item_id: String, count: int = 1, state: Dictionary = {}) -> int:
 		set_slot(index, item_id, placed, state)
 		remaining -= placed
 	return count - remaining
+
+
+## Puts a whole item, unmerged (count, state and instance id kept), in the first empty hotbar
+## slot. Returns the slot, or -1 if the hotbar is full.
+func add_to_free_hotbar_slot(stack: ItemStack) -> int:
+	if stack == null or stack.is_empty():
+		return -1
+	for index in range(mini(hotbar_size, slots.size())):
+		if slots[index].is_empty():
+			set_slot(index, stack.item_id, stack.count, stack.state, stack.instance_id)
+			return index
+	return -1
 
 
 ## Adds a whole stack. Returns how many fitted.
@@ -269,9 +299,11 @@ func flush_sync() -> void:
 	var owner_connected := owner_peer in multiplayer.get_peers()
 	for index: int in changed:
 		if is_hotbar_slot(index):
-			sync_slot.rpc(index, slots[index], slot_counts[index], slot_states[index])
+			sync_slot.rpc(index, slots[index], slot_counts[index], slot_states[index], slot_instance_ids[index])
 		elif owner_connected:
-			sync_slot.rpc_id(owner_peer, index, slots[index], slot_counts[index], slot_states[index])
+			sync_slot.rpc_id(
+				owner_peer, index, slots[index], slot_counts[index], slot_states[index], slot_instance_ids[index]
+			)
 
 
 func get_owner_peer_id() -> int:
@@ -280,7 +312,7 @@ func get_owner_peer_id() -> int:
 
 
 @rpc("authority", "call_remote", "reliable")
-func sync_slot(index: int, item_id: String, count: int, state: Dictionary) -> void:
+func sync_slot(index: int, item_id: String, count: int, state: Dictionary, instance_id: int = 0) -> void:
 	if multiplayer.is_server() or not is_valid_slot(index):
 		return
 	# Same item, new state: the server's word on it (e.g. a gun refilled on respawn).
@@ -288,6 +320,6 @@ func sync_slot(index: int, item_id: String, count: int, state: Dictionary) -> vo
 	if item_id.is_empty() or count <= 0:
 		clear_slot(index)
 		return
-	set_slot(index, item_id, count, state)
+	set_slot(index, item_id, count, state, instance_id)
 	if state_changed:
 		slot_state_replaced.emit(index)

@@ -10,7 +10,32 @@ func run_tests() -> Variant:
 	test_item_state()
 	test_sync_bookkeeping()
 	test_client_applies_server_slots()
+	test_hotbar_pickup_slot()
 	return true
+
+
+func test_hotbar_pickup_slot() -> void:
+	var inventory := make_container()
+	inventory.set_slot(0, "rifle_ar15")
+	inventory.set_slot(1, "ammo_556", 10)
+	var stack := ItemStack.new("ammo_556", 30, {"note": "x"}, 77)
+	expect_eq(inventory.add_to_free_hotbar_slot(stack), 2, "goes in the first empty hotbar slot")
+	expect_eq(inventory.get_slot_count(1), 10, "it doesn't merge into the matching stack")
+	expect_eq(inventory.get_slot_count(2), 30, "it keeps its count")
+	expect_eq(inventory.get_slot_state(2), {"note": "x"}, "and its state")
+	expect_eq(inventory.get_slot_instance_id(2), 77, "and its instance id")
+	expect_eq(inventory.take_stack(2).instance_id, 77, "taking it out keeps the instance id")
+	expect_eq(inventory.get_slot_instance_id(2), 0, "an emptied slot has no instance id")
+	inventory.set_slot(0, "rifle_ar15", 1, {}, 5)
+	inventory.set_slot(0, "rifle_ar15", 1, {"rounds": 3})
+	expect_eq(inventory.get_slot_instance_id(0), 5, "refilling the same item keeps its instance id")
+	for index in range(inventory.hotbar_size):
+		if inventory.get_slot_item(index).is_empty():
+			inventory.set_slot(index, "filler")
+	expect_eq(inventory.add_to_free_hotbar_slot(ItemStack.new("grenade_frag", 1)), -1, "a full hotbar takes nothing")
+	expect_eq(inventory.count_item("grenade_frag"), 0, "not even into the free backpack")
+	expect_eq(inventory.add_to_free_hotbar_slot(null), -1, "no stack, no slot")
+	inventory.queue_free()
 
 
 func make_container() -> ItemContainer:

@@ -1,8 +1,13 @@
 class_name InteractionService
 extends Node
-## Validates player interactions on the server.
+## Validates player interactions on the server, and tells the local player what F would do.
+##
+## F on ground loot is decided on the client (it knows what it's looking at) and sent as a
+## pickup request for that loot id; the server checks it. Everything else goes through
+## `request_interaction`, which the server resolves itself.
 
 const INTERACTION_DISTANCE := 3.5
+const CAMERA_PATH := ^"Torso/Armature/Skeleton3D/head_bone/CameraHolder/Camera3D"
 
 @onready var players: PlayerRegistry = get_node("../World/Players")
 @onready var bots: BotDirector = get_node("../World/Bots")
@@ -10,6 +15,47 @@ const INTERACTION_DISTANCE := 3.5
 @onready var notebook: Node3D = get_node("../World/Warehouse/notebook")
 @onready var bot_spawn: Marker3D = get_node("../World/Warehouse/PracticeBotSpawn")
 @onready var extraction_service: ExtractionService = get_node("../ExtractionService")
+@onready var loot_service: Node = get_node_or_null("../LootService")
+
+
+## Local player pressed F.
+func interact_locally(player: CharacterBody3D) -> void:
+	var target := get_aimed_target(player)
+	var peer_id := int(player.get("peer_id"))
+	if target.kind == "loot":
+		if multiplayer.is_server():
+			loot_service.handle_pickup_request(peer_id, int(target.loot_id))
+		else:
+			loot_service.request_pickup.rpc_id(1, int(target.loot_id))
+	elif multiplayer.is_server():
+		interact_for_peer(peer_id)
+	else:
+		request_interaction.rpc_id(1)
+
+
+## What the player is aiming at that F would act on: {"kind": "loot"/"keypad"/"notebook" or "",
+## "loot_id", "action"}. "action" is the text shown next to the crosshair.
+func get_aimed_target(player: CharacterBody3D) -> Dictionary:
+	var none := {"kind": "", "loot_id": 0, "action": ""}
+	if player == null or not player.is_inside_tree():
+		return none
+	var camera := player.get_node_or_null(CAMERA_PATH) as Camera3D
+	if camera == null:
+		return none
+	var hit_node := _cast_interaction_ray(player, camera)
+	if hit_node == null:
+		return none
+	if hit_node is GroundLoot:
+		var loot_node := hit_node as GroundLoot
+		if player.global_position.distance_to(loot_node.global_position) > loot_service.PICKUP_DISTANCE:
+			return none
+		return {"kind": "loot", "loot_id": loot_node.loot_id, "action": "Pick up %s" % loot_node.get_display_name()}
+	var target := _classify(hit_node)
+	if target == keypad:
+		return {"kind": "keypad", "loot_id": 0, "action": "Spawn practice bot"}
+	if target == notebook:
+		return {"kind": "notebook", "loot_id": 0, "action": "Spawn bots"}
+	return none
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -27,7 +73,7 @@ func interact_for_peer(peer_id: int) -> bool:
 	if (player.get_node("State") as PlayerState).status != PlayerState.LifeStatus.ALIVE:
 		return false
 
-	var camera := player.get_node_or_null("Torso/Armature/Skeleton3D/head_bone/CameraHolder/Camera3D") as Camera3D
+	var camera := player.get_node_or_null(CAMERA_PATH) as Camera3D
 	if camera != null:
 		var target := _get_aimed_interactable(player, camera)
 		if target == keypad:
@@ -40,6 +86,10 @@ func interact_for_peer(peer_id: int) -> bool:
 
 
 func _get_aimed_interactable(player: CharacterBody3D, camera: Camera3D) -> Node3D:
+	return _classify(_cast_interaction_ray(player, camera))
+
+
+func _cast_interaction_ray(player: CharacterBody3D, camera: Camera3D) -> Node:
 	var origin := camera.global_position
 	var destination := origin - camera.global_basis.z * INTERACTION_DISTANCE
 	var query := PhysicsRayQueryParameters3D.create(origin, destination)
@@ -48,7 +98,10 @@ func _get_aimed_interactable(player: CharacterBody3D, camera: Camera3D) -> Node3
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return null
-	var hit_node := hit.collider as Node
+	return hit.collider as Node
+
+
+func _classify(hit_node: Node) -> Node3D:
 	if hit_node == null:
 		return null
 	if hit_node == keypad or keypad.is_ancestor_of(hit_node):

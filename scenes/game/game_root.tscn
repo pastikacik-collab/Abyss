@@ -683,6 +683,9 @@ spawn_path = NodePath("..")
 
 [node name="Loot" type="Node3D" parent="World" unique_id=754630406]
 
+[node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="World/Loot" unique_id=1874203551]
+spawn_path = NodePath("..")
+
 [node name="ProjectileService" type="Node3D" parent="World" unique_id=1247707165]
 script = ExtResource("10_projectiles")
 

@@ -226,6 +226,8 @@ func simulate_projectiles(delta: float) -> void:
 		var end_position := start_position + displacement
 		var query := PhysicsRayQueryParameters3D.create(start_position, end_position)
 		query.collide_with_areas = true
+		# Bullets fly through ground loot.
+		query.collision_mask = 0xFFFFFFFF & ~GroundLoot.COLLISION_LAYER
 		var excluded_rids: Array[RID] = projectile.excluded_rids
 		query.exclude = excluded_rids
 		var hit := get_world_3d().direct_space_state.intersect_ray(query)

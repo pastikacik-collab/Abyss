@@ -47,6 +47,14 @@ static func create(tree: SceneTree, with_floor: bool = false) -> RefCounted:
 	fixture.bots.add_child(bot_spawner)
 	fixture.world.add_child(fixture.bots)
 
+	var loot_root := Node3D.new()
+	loot_root.name = "Loot"
+	var loot_spawner := MultiplayerSpawner.new()
+	loot_spawner.name = "MultiplayerSpawner"
+	loot_spawner.spawn_path = NodePath("..")
+	loot_root.add_child(loot_spawner)
+	fixture.world.add_child(loot_root)
+
 	fixture.projectile_service = load("res://scripts/weapons/projectile_service.gd").new()
 	fixture.projectile_service.name = "ProjectileService"
 	fixture.world.add_child(fixture.projectile_service)
