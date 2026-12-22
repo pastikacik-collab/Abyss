@@ -8,7 +8,8 @@ extends GameMode
 ## Economy: players start every round with what they survived the last one with, and buy more
 ## with money during the freeze time (and a little after). Money comes from round results and
 ## kills and carries over between rounds; at the first round and at half time everyone goes back
-## to START_MONEY with empty pockets.
+## to START_MONEY with empty pockets. Everyone without a ROUND_PISTOL_ID gets one free at the start
+## of every round; it is not for sale.
 
 enum RoundPhase { WARMUP, FREEZE, LIVE, ROUND_END, MATCH_END }
 
@@ -17,12 +18,18 @@ const TEAMS: Array[int] = [Team.Id.RED, Team.Id.BLUE]
 
 const START_MONEY := 800
 const MAX_MONEY := 8000
-const ROUND_WIN_MONEY := 2000
-## For the losing team, and for everyone after a draw.
-const ROUND_LOSS_MONEY := 1500
-const KILL_MONEY := 300
+const ROUND_WIN_MONEY := 2300
+## Loss bonus: each player on a team that lost (or drew) gets ROUND_LOSS_MONEY for its first
+## round lost in a row, LOSS_BONUS_STEP more for every further one, up to MAX_LOSS_MONEY. A round
+## win resets the team's streak.
+const ROUND_LOSS_MONEY := 1400
+const LOSS_BONUS_STEP := 200
+const MAX_LOSS_MONEY := 2000
+const KILL_MONEY := 400
 ## Taken for killing a teammate.
-const TEAM_KILL_MONEY := 300
+const TEAM_KILL_MONEY := 1000
+## Handed out free at the start of every round to each player who doesn't carry one.
+const ROUND_PISTOL_ID := "pistol_glock17"
 ## The buy screen stays usable this long into the live round.
 const BUY_SECONDS_AFTER_FREEZE := 15
 
@@ -32,13 +39,17 @@ const MONEY_START := &"start"
 const MONEY_MAX := &"max"
 const MONEY_ROUND_WIN := &"round_win"
 const MONEY_ROUND_LOSS := &"round_loss"
+const MONEY_LOSS_STEP := &"loss_step"
+const MONEY_LOSS_MAX := &"loss_max"
 const MONEY_KILL := &"kill"
 const MONEY_TEAM_KILL := &"team_kill"
 const MONEY_SETTINGS: Array[Dictionary] = [
 	{"key": MONEY_START, "label": "Starting money", "hint": "at the first round and half time", "default": START_MONEY},
 	{"key": MONEY_MAX, "label": "Money cap", "hint": "most a player can hold", "default": MAX_MONEY},
 	{"key": MONEY_ROUND_WIN, "label": "Round win", "hint": "each player on the winning team", "default": ROUND_WIN_MONEY},
-	{"key": MONEY_ROUND_LOSS, "label": "Round loss or draw", "hint": "each player on the other team", "default": ROUND_LOSS_MONEY},
+	{"key": MONEY_ROUND_LOSS, "label": "Round loss or draw", "hint": "first one in a row, each player", "default": ROUND_LOSS_MONEY},
+	{"key": MONEY_LOSS_STEP, "label": "Loss bonus step", "hint": "added per further loss in a row", "default": LOSS_BONUS_STEP},
+	{"key": MONEY_LOSS_MAX, "label": "Loss bonus cap", "hint": "most a lost round pays", "default": MAX_LOSS_MONEY},
 	{"key": MONEY_KILL, "label": "Kill", "hint": "for killing an enemy", "default": KILL_MONEY},
 	{"key": MONEY_TEAM_KILL, "label": "Team kill fine", "hint": "taken for killing a teammate", "default": TEAM_KILL_MONEY},
 ]
@@ -63,6 +74,8 @@ var phase_ends_msec := 0
 var round_end_check_queued := false
 ## peer_id -> money. Kept between rounds; reset at the first round and at half time.
 var money: Dictionary[int, int] = {}
+## Team.Id -> rounds lost (or drawn) in a row, for the loss bonus. Reset along with the money.
+var loss_streaks: Dictionary[int, int] = {Team.Id.RED: 0, Team.Id.BLUE: 0}
 ## When the live part of the round began, in Time.get_ticks_msec().
 var live_started_msec := 0
 
@@ -290,6 +303,7 @@ func start_round() -> void:
 			spawn_player_in_zone(members[index], team_id, positions[index], true)
 			if fresh_start:
 				clear_carried(members[index])
+			give_round_pistol(members[index])
 	if get_settings().freeze_seconds <= 0:
 		begin_live()
 		return
@@ -494,16 +508,28 @@ func reset_money() -> void:
 	money.clear()
 	for peer_id in roster:
 		money[peer_id] = get_start_money()
+	for team_id in TEAMS:
+		loss_streaks[team_id] = 0
 
 
+## What a lost (or drawn) round pays each player when it is the streak-th one in a row.
+func get_loss_money(streak: int) -> int:
+	var first := get_money_rule(MONEY_ROUND_LOSS)
+	var amount := first + get_money_rule(MONEY_LOSS_STEP) * maxi(streak - 1, 0)
+	return mini(amount, maxi(get_money_rule(MONEY_LOSS_MAX), first))
+
+
+## A draw counts as a loss for both teams.
 func pay_round_rewards(winning_team: int) -> void:
 	if not uses_economy():
 		return
+	for team_id in TEAMS:
+		loss_streaks[team_id] = 0 if team_id == winning_team else loss_streaks[team_id] + 1
 	for peer_id in roster:
 		var team_id := roster[peer_id]
 		if not Team.is_playable(team_id):
 			continue
-		add_money(peer_id, get_money_rule(MONEY_ROUND_WIN) if team_id == winning_team else get_money_rule(MONEY_ROUND_LOSS))
+		add_money(peer_id, get_money_rule(MONEY_ROUND_WIN) if team_id == winning_team else get_loss_money(loss_streaks[team_id]))
 
 
 ## Seconds left to buy this round, or -1 when the shop is shut.
@@ -545,6 +571,18 @@ func handle_buy(peer_id: int, item_id: String) -> String:
 	add_money(peer_id, -price)
 	broadcast()
 	return ""
+
+
+## Server: gives the player the round pistol (a full magazine, no spare ammo) unless they carry one.
+func give_round_pistol(peer_id: int) -> void:
+	var item := ItemRegistry.get_item(ROUND_PISTOL_ID)
+	var registry := get_registry()
+	var player: CharacterBody3D = registry.get_player(peer_id) if registry != null else null
+	if item == null or player == null:
+		return
+	var equipment := player.get_node("Equipment") as EquipmentController
+	if equipment.count_carried(ROUND_PISTOL_ID) == 0:
+		equipment.give_bought(item, 1)
 
 
 func clear_carried(peer_id: int) -> void:
