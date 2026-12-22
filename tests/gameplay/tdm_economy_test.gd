@@ -140,6 +140,12 @@ func test_buying() -> void:
 	expect((fixture.players.get_player(11).get_node("Armor") as ArmorComponent).get_armor("torso") > 0.0, "and is worn at once")
 	tdm.add_money(11, 1000)
 	expect_eq(tdm.handle_buy(11, "body_armor"), "You can't carry more", "one at a time")
+	var blue_armor := fixture.players.get_player(11).get_node("Armor") as ArmorComponent
+	blue_armor.absorb("torso", 75.0)
+	expect_eq(tdm.handle_buy(11, "body_armor"), "", "destroyed armor can be replaced")
+	expect_near(blue_armor.get_armor("torso"), 75.0, 0.01, "with a new one")
+	expect_eq(carried(fixture, 11, "body_armor"), 1, "which takes its place")
+	tdm.add_money(11, 1000)
 	var before_helmet := tdm.get_money(11)
 	expect_eq(tdm.handle_buy(11, "helmet"), "", "a helmet can be bought too")
 	expect_eq(tdm.get_money(11), before_helmet - 600, "for $600")

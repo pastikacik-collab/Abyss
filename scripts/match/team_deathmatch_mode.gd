@@ -564,7 +564,7 @@ func handle_buy(peer_id: int, item_id: String) -> String:
 	if get_money(peer_id) < price:
 		return "Not enough money"
 	var equipment := player.get_node("Equipment") as EquipmentController
-	if item.buy_limit > 0 and equipment.count_carried(item.id) + item.buy_amount > item.buy_limit:
+	if item.buy_limit > 0 and equipment.count_towards_limit(item.id) + item.buy_amount > item.buy_limit:
 		return "You can't carry more"
 	if not equipment.give_bought(item, item.buy_amount):
 		return "No room"

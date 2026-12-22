@@ -443,10 +443,10 @@ func paint(color: Color) -> void:
 	arm_visual2.material_override = material
 
 
-## The chest plate and the helmet show while they are worn.
+## The chest plate and the helmet show while they are worn, also once destroyed.
 func show_armor() -> void:
-	armor_plate.visible = armor.get_armor("torso") > 0.0
-	armor_helmet.visible = armor.get_armor("head") > 0.0
+	armor_plate.visible = armor.is_worn("torso")
+	armor_helmet.visible = armor.is_worn("head")
 
 
 ## Server: puts this body on a team and repaints it, on every peer (also on peers that joined

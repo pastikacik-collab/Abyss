@@ -1,6 +1,6 @@
 extends "res://tests/test_case.gd"
 ## Body armor and the helmet: worn in their own slots, they soak up torso and head damage until
-## they are used up.
+## they are destroyed, and stay on after that.
 
 const LIGHT := BleedingComponent.Severity.LIGHT
 const ITEM_ID := "body_armor"
@@ -88,8 +88,17 @@ func test_soaks_torso_damage() -> void:
 	expect_near(armor.get_armor("torso"), 20.0, 0.01, "it only covers the torso")
 	health.apply_body_part_damage("torso", 30.0)
 	expect_near(float(health.body_part_health["torso"]), torso - 10.0, 0.01, "what it can't take goes through")
-	expect_eq((player.get_node("Inventory") as ItemContainer).get_slot_item(ArmorComponent.get_slot("torso")), "", "used-up armor is gone")
-	expect(not is_plate_visible(player), "and so is the plate")
+	expect_eq((player.get_node("Inventory") as ItemContainer).get_slot_item(ArmorComponent.get_slot("torso")), ITEM_ID, "destroyed armor stays on")
+	expect_near(armor.get_armor("torso"), 0.0, 0.01, "with nothing left")
+	expect(is_plate_visible(player), "and still shows")
+	health.apply_body_part_damage("torso", 5.0)
+	expect_near(float(health.body_part_health["torso"]), torso - 15.0, 0.01, "but protects no more")
+	var equipment := player.get_node("Equipment") as EquipmentController
+	expect_eq(equipment.count_towards_limit(ITEM_ID), 0, "it doesn't count towards the buy limit")
+	equip(player)
+	expect_near(armor.get_armor("torso"), 75.0, 0.01, "new armor replaces it")
+	expect_eq(equipment.count_carried(ITEM_ID), 1, "the destroyed one is gone")
+	expect_eq(equipment.count_towards_limit(ITEM_ID), 1, "and the new one counts")
 	expect(not player.get_node("State").get("status") == PlayerState.LifeStatus.ELIMINATED, "the player lives")
 
 
@@ -176,8 +185,8 @@ func test_helmet_soaks_head_damage() -> void:
 	equip(player)
 	health.apply_body_part_damage("head", 15.0)
 	expect_near(float(health.body_part_health["head"]), health.head_max_health - 5.0, 0.01, "what it can't take goes through")
-	expect_eq(inventory.get_slot_item(ArmorComponent.get_slot("head")), "", "a used-up helmet is gone")
-	expect(not is_helmet_visible(player), "from the head too")
+	expect_eq(inventory.get_slot_item(ArmorComponent.get_slot("head")), HELMET_ID, "a destroyed helmet stays on")
+	expect(is_helmet_visible(player), "and still shows")
 	expect_near(armor.get_armor("torso"), 75.0, 0.01, "body armor worn with it is untouched")
 	expect(is_plate_visible(player), "and still shows")
 
@@ -206,6 +215,8 @@ func test_helmet_client_sync() -> void:
 	inventory.sync_slot(ArmorComponent.get_slot("head"), HELMET_ID, 1, {ArmorComponent.STATE_KEY: 12.0}, 9002)
 	expect_near(armor.get_armor("head"), 12.0, 0.01, "clients are told what the helmet has left")
 	expect(is_helmet_visible(player), "and show it")
+	inventory.sync_slot(ArmorComponent.get_slot("head"), HELMET_ID, 1, {ArmorComponent.STATE_KEY: 0.0}, 9002)
+	expect(is_helmet_visible(player) and armor.get_armor("head") <= 0.0, "also once destroyed")
 	inventory.sync_slot(ArmorComponent.get_slot("head"), "", 0, {}, 0)
-	expect(not is_helmet_visible(player), "until the server says it is gone")
+	expect(not is_helmet_visible(player), "until the server says it was taken off")
 	use_server_peer()

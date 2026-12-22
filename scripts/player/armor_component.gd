@@ -1,8 +1,8 @@
 class_name ArmorComponent
 extends Node
 ## The armor a player wears: body armor for the torso and a helmet for the head, whatever is in
-## those equipment slots. Each soaks up damage to its body part until it is used up, then the item
-## is gone. What it has left is kept in the item's own state, so it stays with the item when it is
+## those equipment slots. Each soaks up damage to its body part until it is destroyed; it then stays
+## on but protects no more. What it has left is kept in the item's own state, so it stays with the item when it is
 ## dropped, looted or moved, and the slot's usual sync tells every peer.
 
 signal armor_changed
@@ -15,7 +15,7 @@ const PART_SLOTS: Dictionary[String, ItemDefinition.EquipSlot] = {
 
 ## Item state key; an item without it is undamaged.
 const STATE_KEY := "armor"
-## Armor this close to 0 counts as used up.
+## Armor this close to 0 counts as destroyed.
 const ARMOR_EPSILON := 0.001
 
 @onready var inventory: ItemContainer = get_node("../Inventory")
@@ -43,6 +43,16 @@ static func get_item_armor(item_id: String, state: Dictionary) -> float:
 	return float(state.get(STATE_KEY, get_item_maximum(item_id)))
 
 
+## Whether this is an armor item with nothing left.
+static func is_destroyed(item_id: String, state: Dictionary) -> bool:
+	return get_item_maximum(item_id) > 0.0 and get_item_armor(item_id, state) <= 0.0
+
+
+## Whether armor is worn on a body part, destroyed or not.
+func is_worn(part_name: String) -> bool:
+	return get_maximum(part_name) > 0.0
+
+
 func get_maximum(part_name: String) -> float:
 	var slot := get_slot(part_name)
 	return get_item_maximum(inventory.get_slot_item(slot)) if slot >= 0 else 0.0
@@ -60,10 +70,8 @@ func absorb(part_name: String, amount: float) -> float:
 		return amount
 	var slot := get_slot(part_name)
 	var absorbed := minf(armor, amount)
-	if armor - absorbed > ARMOR_EPSILON:
-		inventory.replace_slot_state(slot, {STATE_KEY: armor - absorbed})
-	else:
-		inventory.clear_slot(slot)
+	var left := armor - absorbed
+	inventory.replace_slot_state(slot, {STATE_KEY: left if left > ARMOR_EPSILON else 0.0})
 	inventory.flush_sync()
 	return amount - absorbed
 

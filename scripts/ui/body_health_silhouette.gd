@@ -2,7 +2,7 @@ extends Control
 ## The local player's health in the corner: a standing figure whose body parts turn from green
 ## through yellow to red as they lose health, and black once destroyed. A bleeding part has a blood
 ## drop on it, three for a heavy bleed. Worn body armor is a box on the thorax and a
-## helmet a dome on the head, with the same colours. The big drop on its left empties with
+## helmet a dome on the head, with the same colours (black once destroyed). The big drop on its left empties with
 ## the blood left. Hidden without a player.
 
 const COLOR_FULL := Color(0.25, 0.75, 0.3)
@@ -161,10 +161,9 @@ static func get_helmet_outline() -> PackedVector2Array:
 
 ## Draws the armor worn on a part, if any, coloured by what it has left.
 func draw_armor(part_name: String, outline: PackedVector2Array) -> void:
-	var armor := armor_component.get_armor(part_name)
-	if armor <= 0.0:
+	if not armor_component.is_worn(part_name):
 		return
-	draw_colored_polygon(outline, get_part_color(armor, armor_component.get_maximum(part_name)))
+	draw_colored_polygon(outline, get_part_color(armor_component.get_armor(part_name), armor_component.get_maximum(part_name)))
 	outline.append(outline[0])
 	draw_polyline(outline, COLOR_EDGE, 4.0, true)
 

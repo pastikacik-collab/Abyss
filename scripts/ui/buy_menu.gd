@@ -183,7 +183,7 @@ func refresh() -> void:
 	time_label.text = "Buy time %s" % MatchHud.format_clock(seconds) if seconds >= 0.0 else "Buy time over"
 	for item_id in buttons:
 		var item := ItemRegistry.get_item(item_id)
-		var carried := equipment.count_carried(item_id) if is_instance_valid(equipment) else 0
+		var carried := equipment.count_towards_limit(item_id) if is_instance_valid(equipment) else 0
 		var price := match_director.get_price_from_state(item_id)
 		buttons[item_id].text = get_button_text(item, price, carried)
 		var at_limit := item.buy_limit > 0 and carried + item.buy_amount > item.buy_limit
