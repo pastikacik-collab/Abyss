@@ -102,6 +102,9 @@ static func create(tree: SceneTree, with_floor: bool = false) -> RefCounted:
 
 	fixture.combat_service = load("res://scripts/combat/combat_service.gd").new()
 	fixture.combat_service.name = "CombatService"
+	# Random bleeds would make other tests flaky; bleeding_test.gd sets its own chances.
+	fixture.combat_service.light_bleed_chance = 0.0
+	fixture.combat_service.heavy_bleed_chance = 0.0
 	fixture.game_root.add_child(fixture.combat_service)
 
 	fixture.loot_service = load("res://scripts/inventory/loot_service.gd").new()

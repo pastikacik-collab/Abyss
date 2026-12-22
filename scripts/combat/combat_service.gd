@@ -2,6 +2,10 @@ class_name CombatService
 extends Node
 ## Applies authoritative projectile hits and blast damage to world actors.
 
+## Chance per hit on a body part to open a bleed there. Later these come from the bullet type.
+@export_range(0.0, 1.0, 0.01) var light_bleed_chance: float = 0.25
+@export_range(0.0, 1.0, 0.01) var heavy_bleed_chance: float = 0.1
+
 @onready var players: PlayerRegistry = get_node("../World/Players")
 @onready var match_director: MatchDirector = get_node("../MatchDirector")
 
@@ -39,11 +43,21 @@ func apply_hitbox_damage(collider: Object, base_damage: float, attacker_peer_id:
 		return false
 	if hitbox.is_in_group("player_hitboxes"):
 		print("%s hit %s for %.1f damage (x%.2f)" % [hitbox.name, target.name, final_damage, multiplier])
+	var bleeding := target.get_node_or_null("Bleeding") as BleedingComponent
+	if bleeding != null:
+		bleeding.roll_bleed(body_part, light_bleed_chance, heavy_bleed_chance, attacker_peer_id)
 	finish_hit(target, attacker_peer_id)
 	return true
 
 
-## Drops one player body part to 0 health (a blast). Returns false if nothing changed.
+## One tick of a bleed. A death counts for whoever caused the bleed.
+func apply_bleed_damage(target: Node3D, body_part: String, amount: float, attacker_peer_id: int) -> void:
+	var health := target.get_node_or_null("Health") as HealthComponent
+	if health != null and health.apply_body_part_damage(body_part, amount):
+		finish_hit(target, attacker_peer_id)
+
+
+## Drops one player body part to 0 health (a blast); lethal for the head and torso. Returns false if nothing changed.
 func destroy_hitbox_body_part(hitbox: Node3D, attacker_peer_id: int = 0) -> bool:
 	if not multiplayer.is_server() or hitbox == null:
 		return false
@@ -51,31 +65,21 @@ func destroy_hitbox_body_part(hitbox: Node3D, attacker_peer_id: int = 0) -> bool
 	var health := target.get_node_or_null("Health") as HealthComponent
 	if health == null or not can_attacker_damage(target, attacker_peer_id):
 		return false
-	var body_part := get_hitbox_body_part(hitbox)
-	if not health.body_part_health.has(body_part):
-		return false
-	var remaining := float(health.body_part_health[body_part])
-	if not health.apply_body_part_damage(body_part, remaining):
+	if not health.destroy_body_part(get_hitbox_body_part(hitbox)):
 		return false
 	finish_hit(target, attacker_peer_id)
 	return true
 
 
-## Takes a bot (or any actor without body parts) straight to elimination.
+## Takes a bot (or any other actor) straight to elimination.
 func kill_actor(target: Node3D, attacker_peer_id: int = 0) -> bool:
 	if not multiplayer.is_server() or target == null:
 		return false
 	var health := target.get_node_or_null("Health") as HealthComponent
-	if health == null or health.is_finished() or not can_attacker_damage(target, attacker_peer_id):
+	if health == null or not can_attacker_damage(target, attacker_peer_id) or not health.kill():
 		return false
-	var damaged := false
-	for _step in range(2):
-		if health.is_finished():
-			break
-		damaged = health.apply_damage(maxf(health.current_health, health.maximum_health)) or damaged
-	if damaged:
-		finish_hit(target, attacker_peer_id)
-	return damaged
+	finish_hit(target, attacker_peer_id)
+	return true
 
 
 ## False when the match mode protects this target from this attacker (a teammate with

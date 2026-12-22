@@ -248,7 +248,7 @@ func test_blast_radius() -> void:
 
 	var near_center := point_at_hitbox_distance(torso, torso_center, 0.8)
 	expect(int(explosion.call("apply_blast", near_center, 1.0, 9)) >= 1, "a blast 0.8 m from the torso hits it")
-	# The first body part destroyed empties the player's health, so they are dead at once.
+	# Destroying the torso is lethal, so they are dead at once.
 	var state: PlayerState = player.get_node("State")
 	expect(float(health.body_part_health["torso"]) == 0.0 or state.status == PlayerState.LifeStatus.ELIMINATED,
 		"the player inside the blast dies")

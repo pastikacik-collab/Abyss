@@ -45,7 +45,7 @@ TEST_GROUPS: dict[str, tuple[str, ...]] = {
     "weapons": ("firearm_test.gd", "projectile_physics_test.gd", "grenade_test.gd"),
     "movement": ("player_jump_test.gd",),
     "inventory": ("item_container_test.gd", "spatial_inventory_test.gd", "inventory_service_test.gd", "hotbar_test.gd", "loot_service_test.gd", "equipment_test.gd"),
-    "player-state": ("health_and_state_test.gd", "elimination_respawn_test.gd", "player_registry_test.gd"),
+    "player-state": ("health_and_state_test.gd", "bleeding_test.gd", "elimination_respawn_test.gd", "player_registry_test.gd"),
     "match-flow": ("match_director_test.gd", "team_deathmatch_test.gd", "tdm_rounds_test.gd", "extraction_service_test.gd", "zone_controller_test.gd"),
     "combat": ("combat_service_test.gd", "bots_test.gd"),
     "systems": ("network_and_ui_test.gd", "particle_effects_test.gd", "match_ui_test.gd"),

@@ -1,0 +1,19 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/medical_item.gd" id="1_medical"]
+
+[sub_resource type="StandardMaterial3D" id="Material_body"]
+albedo_color = Color(0.85, 0.35, 0.08, 1)
+roughness = 0.9
+
+[sub_resource type="TorusMesh" id="Mesh_body"]
+material = SubResource("Material_body")
+inner_radius = 0.035
+outer_radius = 0.055
+
+[node name="TourniquetHeld" type="Node3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.1)
+script = ExtResource("1_medical")
+
+[node name="Body" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh_body")

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_definition.gd" id="1_item"]
+[ext_resource type="PackedScene" path="res://scenes/items/gauze_held.tscn" id="2_scene"]
+[ext_resource type="Resource" path="res://resources/medical/gauze.tres" id="3_data"]
+
+[resource]
+script = ExtResource("1_item")
+id = "gauze"
+display_name = "Gauze"
+kind = 4
+max_stack = 5
+size_cm = Vector2(8, 6)
+equip_scene = ExtResource("2_scene")
+mount = 1
+data = ExtResource("3_data")
+price = 100
+buy_limit = 5
+starting_count = 2
+starting_in_backpack = true
+starting_backpack_position_cm = Vector2(5, 8)

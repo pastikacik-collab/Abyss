@@ -20,3 +20,4 @@ script = ExtResource("2_state")
 
 [node name="Health" type="Node" parent="."]
 script = ExtResource("3_health")
+uses_body_parts = false

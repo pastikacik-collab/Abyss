@@ -47,8 +47,7 @@ func test_single_elimination_and_respawn() -> void:
 
 	# Kill the player through normal damage.
 	health.call("apply_damage", 1000.0)
-	health.call("apply_damage", 1.0)
-	expect_eq(int(state.get("status")), 2, "second hit on an incapacitated player should eliminate them")
+	expect_eq(int(state.get("status")), 2, "lethal damage should eliminate the player")
 	expect(registry.eliminate_player(0, 7), "first elimination should be handled")
 
 	# Further bullets and elimination calls must not count again.

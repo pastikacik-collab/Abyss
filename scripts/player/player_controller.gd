@@ -462,10 +462,8 @@ func reset_for_playtest(spawn_position: Vector3) -> void:
 	state.actions_locked = false
 	var health := get_node_or_null("Health") as HealthComponent
 	if health != null:
-		health.current_health = health.maximum_health
-		health.is_incapacitated = false
-		health.health_changed.emit(health.current_health, health.maximum_health)
-		health.reset_body_part_health()
+		health.reset_health()
+	(get_node("Bleeding") as BleedingComponent).reset()
 	equipment.reset_loadout()
 	set_process_input(true)
 	set_physics_process(true)

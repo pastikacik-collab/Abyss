@@ -1,20 +1,21 @@
 class_name BuyMenu
 extends CanvasLayer
 ## The Team Deathmatch buy screen. Opens by itself when the freeze time starts and with B while
-## buy time lasts. Lists everything with a price, in three columns (weapons, ammo, grenades), with
+## buy time lasts. Lists everything with a price, in four columns (weapons, ammo, grenades, medical), with
 ## the player's money and the buy time left. Every click is one purchase request; the server
 ## checks money, buy time, carry limits and room, and its answer shows at the bottom.
 
 signal buy_requested(item_id: String)
 signal close_requested
 
-const PANEL_SIZE := Vector2(760.0, 300.0)
+const PANEL_SIZE := Vector2(980.0, 300.0)
 const BUTTON_HEIGHT := 46.0
 const RESULT_SECONDS := 2.5
 const COLUMNS: Array[Dictionary] = [
 	{"title": "WEAPONS", "kind": ItemDefinition.Kind.FIREARM},
 	{"title": "AMMO", "kind": ItemDefinition.Kind.AMMO},
 	{"title": "GRENADES", "kind": ItemDefinition.Kind.THROWABLE},
+	{"title": "MEDICAL", "kind": ItemDefinition.Kind.MEDICAL},
 ]
 const COLOR_MONEY := Color(0.45, 0.9, 0.45)
 const COLOR_REFUSED := Color(1.0, 0.45, 0.4)

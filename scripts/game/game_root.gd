@@ -11,7 +11,8 @@ const STARTUP_JOIN_RETRY_DELAY := 1.0
 @onready var connection_screen: CanvasLayer = $ConnectionScreen
 @onready var elimination_screen: CanvasLayer = $EliminationScreen
 @onready var pause_menu: CanvasLayer = $PauseMenu
-@onready var body_part_health_label: Label = $HUD/BodyPartHealth
+@onready var body_part_health_display: Control = $HUD/BodyPartHealth
+@onready var world_environment: WorldEnvironment = get_node_or_null("WorldEnvironment")
 @onready var scoreboard: CanvasLayer = $Scoreboard
 @onready var hotbar_ui: CanvasLayer = $Hotbar
 @onready var throw_charge_ui: CanvasLayer = $ThrowChargeBar
@@ -24,7 +25,7 @@ const STARTUP_JOIN_RETRY_DELAY := 1.0
 @onready var inventory_service: InventoryService = $InventoryService
 
 var pause_menu_open := false
-var displayed_health_component: HealthComponent
+var medical_use_bar: MedicalUseBar
 var player_names: Dictionary[int, String] = {}
 var player_stats: Dictionary[int, Dictionary] = {}
 ## Command-line join target; retried a few times so clients can start before the server.
@@ -47,6 +48,8 @@ var last_round_phase := -1
 ## Server: the sandbox test loot is put down once per session.
 var sandbox_loot_spawned := false
 
+## How fast the screen follows a change in blood, in saturation per second.
+const SATURATION_FADE_SPEED := 0.5
 const TERRAIN_PATH := ^"World/Terrain3D"
 const ADMIN_NAME := "Vamex1"
 ## The shrinking sandbox zone hurts players outside it. It has no visuals yet, so it stays off.
@@ -56,10 +59,11 @@ const SPECTATE_DELAY := 2.0
 ## Sandbox test loot: item id and count, laid out in a row next to the first player spawn.
 const SANDBOX_LOOT: Array[Array] = [
 	["ammo_556", 30], ["ammo_545", 30], ["grenade_frag", 1], ["grenade_smoke", 1], ["rifle_ak74m", 1], ["launcher_rpg7", 4],
+	["gauze", 2], ["tourniquet", 1],
 ]
 const SANDBOX_LOOT_SPACING := 0.8
 ## Sandbox crate contents: item id and count.
-const SANDBOX_CRATE_ITEMS: Array[Array] = [["ammo_556", 60], ["ammo_545", 30], ["grenade_frag", 1], ["grenade_smoke", 1]]
+const SANDBOX_CRATE_ITEMS: Array[Array] = [["ammo_556", 60], ["ammo_545", 30], ["grenade_frag", 1], ["grenade_smoke", 1], ["gauze", 2], ["tourniquet", 1]]
 
 
 ## Before the children enter the tree: give the terrain a level-of-detail target, so it doesn't
@@ -95,6 +99,9 @@ func _ready() -> void:
 		interaction_prompt = InteractionPrompt.new()
 		interaction_prompt.name = "InteractionPrompt"
 		add_child(interaction_prompt)
+		medical_use_bar = MedicalUseBar.new()
+		medical_use_bar.name = "MedicalUseBar"
+		add_child(medical_use_bar)
 		backpack_window = BackpackWindow.new()
 		backpack_window.name = "BackpackWindow"
 		backpack_window.close_requested.connect(close_backpack)
@@ -191,10 +198,11 @@ func get_join_address_from_args() -> String:
 	return ""
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if NetworkSession.is_server():
 		update_status("Host on :%d | %d players" % [NetworkSession.get_port_from_args(), players.get_player_count()])
 	update_body_part_health_display()
+	update_screen_saturation(delta)
 	update_hotbar_display()
 	update_interaction_prompt()
 	if is_backpack_open() and not is_local_player_alive():
@@ -238,12 +246,15 @@ func update_terrain_target() -> void:
 func update_hotbar_display() -> void:
 	var local_player := players.get_player(multiplayer.get_unique_id())
 	var inventory := local_player.get_node_or_null("Inventory") as ItemContainer if local_player != null else null
-	hotbar_ui.call("bind_hotbar", inventory)
+	var backpack := local_player.get_node_or_null("Backpack") as SpatialContainer if local_player != null else null
+	hotbar_ui.call("bind_hotbar", inventory, backpack)
 	var equipment := local_player.get_node_or_null("Equipment") as EquipmentController if local_player != null else null
 	var held := equipment.get_current() if equipment != null else null
 	hotbar_ui.call("set_ammo_text", HotbarUI.get_held_text(held))
 	var thrower := held as GrenadeThrower
 	throw_charge_ui.call("bind_thrower", thrower)
+	if medical_use_bar != null:
+		medical_use_bar.bind_item(held as MedicalItem)
 
 
 func _input(event: InputEvent) -> void:
@@ -1015,35 +1026,21 @@ func receive_match_settings(settings: Dictionary, roster: Array, current_mode: i
 func update_body_part_health_display() -> void:
 	var local_player := players.get_player(multiplayer.get_unique_id())
 	var health := local_player.get_node_or_null("Health") as HealthComponent if local_player != null else null
-	if health != displayed_health_component:
-		if is_instance_valid(displayed_health_component):
-			if displayed_health_component.body_part_health_changed.is_connected(_on_body_part_health_changed):
-				displayed_health_component.body_part_health_changed.disconnect(_on_body_part_health_changed)
-		displayed_health_component = health
-		if is_instance_valid(displayed_health_component):
-			displayed_health_component.body_part_health_changed.connect(_on_body_part_health_changed)
-		refresh_body_part_health_text()
+	var bleeding := local_player.get_node_or_null("Bleeding") as BleedingComponent if local_player != null else null
+	body_part_health_display.call("track", health, bleeding)
 
 
-func _on_body_part_health_changed(_health: Dictionary, _maximums: Dictionary) -> void:
-	refresh_body_part_health_text()
-
-
-func refresh_body_part_health_text() -> void:
-	if not is_instance_valid(displayed_health_component):
-		body_part_health_label.text = "BODY HEALTH"
+## The world loses its colour as the local player loses blood. The HUD keeps its own.
+func update_screen_saturation(delta: float) -> void:
+	if world_environment == null or world_environment.environment == null:
 		return
-	var health := displayed_health_component
-	body_part_health_label.text = "BODY HEALTH\nHEAD  %d / %d\nTORSO  %d / %d\nSTOMACH  %d / %d\nLOWER  %d / %d" % [
-		roundi(float(health.body_part_health.get("head", 0.0))),
-		roundi(float(health.body_part_maximums.get("head", 0.0))),
-		roundi(float(health.body_part_health.get("torso", 0.0))),
-		roundi(float(health.body_part_maximums.get("torso", 0.0))),
-		roundi(float(health.body_part_health.get("stomach", 0.0))),
-		roundi(float(health.body_part_maximums.get("stomach", 0.0))),
-		roundi(float(health.body_part_health.get("lower", 0.0))),
-		roundi(float(health.body_part_maximums.get("lower", 0.0)))
-	]
+	var local_player := get_local_player()
+	var bleeding := local_player.get_node_or_null("Bleeding") as BleedingComponent if local_player != null else null
+	var target := bleeding.get_screen_saturation() if bleeding != null else 1.0
+	var environment := world_environment.environment
+	var saturation := move_toward(environment.adjustment_saturation, target, SATURATION_FADE_SPEED * delta)
+	environment.adjustment_enabled = saturation < 1.0
+	environment.adjustment_saturation = saturation
 
 
 func update_status(message: String) -> void:

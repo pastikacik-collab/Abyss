@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_definition.gd" id="1_item"]
+[ext_resource type="PackedScene" path="res://scenes/items/tourniquet_held.tscn" id="2_scene"]
+[ext_resource type="Resource" path="res://resources/medical/tourniquet.tres" id="3_data"]
+
+[resource]
+script = ExtResource("1_item")
+id = "tourniquet"
+display_name = "Tourniquet"
+kind = 4
+max_stack = 5
+size_cm = Vector2(10, 4)
+equip_scene = ExtResource("2_scene")
+mount = 1
+data = ExtResource("3_data")
+price = 200
+buy_limit = 5
+starting_count = 1
+starting_in_backpack = true
+starting_backpack_position_cm = Vector2(16, 7)

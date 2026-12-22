@@ -17,7 +17,7 @@ func run_tests() -> Variant:
 	expect_near(zone.final_radius, 20.0, 0.001, "final_radius clamps to start_radius")
 
 	expect(zone.start_zone(Vector3.ZERO, 20.0, 10.0, 10.0), "restarting zone with valid radii succeeds")
-	zone.damage_per_tick = 60.0
+	zone.damage_per_tick = 240.0
 
 	fixture.players.spawn_player(1)
 	fixture.players.spawn_player(2)
@@ -34,12 +34,12 @@ func run_tests() -> Variant:
 	# Tick 0.5s first: no damage yet (interval is 1.0s)
 	zone._process(0.5)
 	expect_near(zone.current_radius, 19.5, 0.01, "radius shrinks linearly at 0.5s")
-	expect_near(outside_player.get_node("Health").current_health, 100.0, 0.01, "no damage before DAMAGE_INTERVAL")
+	expect_near(outside_player.get_node("Health").current_health, 400.0, 0.01, "no damage before DAMAGE_INTERVAL")
 
-	# Tick 0.6s -> crosses 1.0s interval: outside player takes 60 damage, inside player untouched
+	# Tick 0.6s -> crosses 1.0s interval: outside player takes 240 damage, inside player untouched
 	zone._process(0.6)
-	expect_near(inside_player.get_node("Health").current_health, 100.0, 0.01, "inside player takes no zone damage")
-	expect_near(outside_player.get_node("Health").current_health, 40.0, 0.01, "outside player takes 60 zone damage")
+	expect_near(inside_player.get_node("Health").current_health, 400.0, 0.01, "inside player takes no zone damage")
+	expect_near(outside_player.get_node("Health").current_health, 160.0, 0.01, "outside player takes 240 zone damage")
 
 	# The next tick that empties the health eliminates outside_player
 	zone._process(1.0)

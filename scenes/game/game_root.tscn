@@ -39,6 +39,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/match_settings_screen.tscn" id="102_match_settings"]
 [ext_resource type="Script" uid="uid://c86d5p8gxsrho" path="res://scripts/inventory/loot_crate.gd" id="103_loot_crate"]
 [ext_resource type="Script" uid="uid://rc27jwo1qx5y" path="res://scripts/inventory/inventory_service.gd" id="104_inventory_service"]
+[ext_resource type="Script" path="res://scripts/ui/body_health_silhouette.gd" id="105_body_health"]
 
 [sub_resource type="StandardMaterial3D" id="Material_exit"]
 albedo_color = Color(0.1, 0.8, 0.6, 1)
@@ -954,30 +955,21 @@ offset_right = 560.0
 offset_bottom = 104.0
 text = "Starting network session…"
 
-[node name="BodyPartHealth" type="Label" parent="HUD" unique_id=1150988943]
+[node name="BodyPartHealth" type="Control" parent="HUD" unique_id=1150988943]
+layout_mode = 3
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -236.0
-offset_top = -132.0
+offset_left = -108.0
+offset_top = -212.0
 offset_right = -20.0
 offset_bottom = -20.0
 grow_horizontal = 0
 grow_vertical = 0
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.8)
-theme_override_constants/shadow_offset_x = 1
-theme_override_constants/shadow_offset_y = 1
-theme_override_font_sizes/font_size = 17
-text = "BODY HEALTH
-HEAD  100 / 100
-TORSO  100 / 100
-STOMACH  100 / 100
-LOWER  100 / 100"
-horizontal_alignment = 2
-vertical_alignment = 2
+mouse_filter = 2
+script = ExtResource("105_body_health")
 
 [node name="ConnectionScreen" parent="." unique_id=1838743462 instance=ExtResource("9_connection")]
 

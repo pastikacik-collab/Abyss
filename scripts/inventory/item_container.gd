@@ -30,7 +30,7 @@ const SLOT_KINDS: Array[ItemDefinition.EquipSlot] = [
 ]
 const SLOT_NAMES: Array[String] = ["Main gun 1", "Main gun 2", "Pistol", "Body armor", "Helmet"]
 ## Items drawn straight from the backpack, on the number keys after the hotbar's (4, 5, ...).
-const QUICK_ITEMS: Array[String] = ["grenade_frag", "grenade_smoke"]
+const QUICK_ITEMS: Array[String] = ["grenade_frag", "grenade_smoke", "gauze", "tourniquet"]
 ## Selection index of the first quick slot; far past any real slot.
 const QUICK_SLOT_BASE := 100
 

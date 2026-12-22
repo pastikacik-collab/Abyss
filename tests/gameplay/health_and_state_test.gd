@@ -11,6 +11,7 @@ func run_tests() -> Variant:
 	state.name = "State"
 	var health: Node = health_script.new()
 	health.name = "Health"
+	health.uses_body_parts = false
 	health.maximum_health = 100.0
 	health.revive_health = 35.0
 	actor.add_child(state)
@@ -53,6 +54,7 @@ func run_tests() -> Variant:
 	quick_state.name = "State"
 	var quick_health: Node = health_script.new()
 	quick_health.name = "Health"
+	quick_health.uses_body_parts = false
 	quick_actor.add_child(quick_state)
 	quick_actor.add_child(quick_health)
 	root.add_child(quick_actor)
@@ -86,6 +88,7 @@ func run_tests() -> Variant:
 	state2.name = "State"
 	var health2: Node = health_script.new()
 	health2.name = "Health"
+	health2.uses_body_parts = false
 	actor2.add_child(state2)
 	actor2.add_child(health2)
 	root.add_child(actor2)
@@ -105,4 +108,139 @@ func run_tests() -> Variant:
 
 	actor.free()
 	actor2.free()
+
+	test_vital_parts()
+	test_destroyed_part_spreads_damage()
+	test_general_damage_and_blast()
+	test_body_part_revive_and_reset()
+	test_silhouette()
 	return true
+
+
+func create_body() -> HealthComponent:
+	var actor := Node3D.new()
+	var state := PlayerState.new()
+	state.name = "State"
+	var health := HealthComponent.new()
+	health.name = "Health"
+	actor.add_child(state)
+	actor.add_child(health)
+	root.add_child(actor)
+	return health
+
+
+func expect_parts(health: HealthComponent, head: float, torso: float, stomach: float, lower: float, message: String) -> void:
+	var expected: Dictionary = {"head": head, "torso": torso, "stomach": stomach, "lower": lower}
+	for part_name: String in expected:
+		expect_near(float(health.body_part_health[part_name]), float(expected[part_name]), 0.01, "%s (%s)" % [message, part_name])
+	expect_near(health.current_health, head + torso + stomach + lower, 0.01, "%s (total is the sum of the parts)" % message)
+
+
+func test_vital_parts() -> void:
+	for part_name in ["head", "torso"]:
+		var health := create_body()
+		expect_near(health.maximum_health, 400.0, 0.01, "maximum health is the sum of the parts")
+		expect(health.apply_body_part_damage(part_name, 100.0), "%s takes damage" % part_name)
+		expect(not health.is_finished(), "%s at exactly 0 is still alive" % part_name)
+		expect_near(health.current_health, 300.0, 0.01, "only the hit part lost health")
+		health.apply_body_part_damage(part_name, 1.0)
+		expect(health.is_finished(), "a hit on the %s at 0 kills" % part_name)
+		health.get_parent().free()
+
+		var overkill := create_body()
+		overkill.apply_body_part_damage(part_name, 101.0)
+		expect(overkill.is_finished(), "damage taking the %s below 0 kills at once" % part_name)
+		expect_near(overkill.current_health, 300.0, 0.01, "the other parts keep their health")
+		overkill.get_parent().free()
+
+
+func test_destroyed_part_spreads_damage() -> void:
+	for part_name in ["stomach", "lower"]:
+		var body := create_body()
+		body.apply_body_part_damage(part_name, 1000.0)
+		expect(not body.is_finished(), "destroying the %s does not kill" % part_name)
+		expect_near(body.current_health, 300.0, 0.01, "the destroying hit does not spill over")
+		body.get_parent().free()
+
+	var health := create_body()
+	health.apply_body_part_damage("stomach", 100.0)
+	health.apply_body_part_damage("stomach", 30.0)
+	expect_parts(health, 90.0, 90.0, 0.0, 90.0, "a hit on the destroyed stomach is split three ways")
+	health.apply_body_part_damage("lower", 85.0)
+	health.apply_body_part_damage("stomach", 45.0)
+	# 15 each, but lower only had 5: its missing 10 goes to the other two.
+	expect_parts(health, 70.0, 70.0, 0.0, 0.0, "what a nearly empty part cannot absorb goes to the rest")
+	health.apply_body_part_damage("head", 70.0)
+	health.apply_body_part_damage("lower", 20.0)
+	expect_parts(health, 0.0, 50.0, 0.0, 0.0, "a head at 0 gets no share of spread damage")
+	expect(not health.is_finished(), "spread damage skipping the empty head does not kill")
+	health.apply_body_part_damage("lower", 50.0)
+	expect(not health.is_finished(), "the thorax at exactly 0 is still alive")
+	health.apply_body_part_damage("lower", 1.0)
+	expect(health.is_finished(), "any damage kills once no part has health")
+	health.get_parent().free()
+
+	var spread_kill := create_body()
+	spread_kill.apply_body_part_damage("head", 95.0)
+	spread_kill.apply_body_part_damage("lower", 100.0)
+	spread_kill.apply_body_part_damage("lower", 30.0)
+	expect(spread_kill.is_finished(), "a spread share taking the head below 0 kills")
+	spread_kill.get_parent().free()
+
+
+func test_general_damage_and_blast() -> void:
+	var health := create_body()
+	health.apply_damage(40.0)
+	expect_parts(health, 90.0, 90.0, 90.0, 90.0, "damage without a hit part is split over all parts")
+	expect(health.destroy_body_part("lower"), "a blast destroys the lower body")
+	expect(not health.destroy_body_part("lower"), "a destroyed part cannot be destroyed again")
+	expect(not health.is_finished(), "losing the lower body does not kill")
+	expect(health.destroy_body_part("torso"), "a blast destroys the torso")
+	expect(health.is_finished(), "a blast destroying the torso kills")
+	health.get_parent().free()
+
+	var killed := create_body()
+	expect(killed.kill(), "kill() eliminates at full health")
+	expect(killed.is_finished() and not killed.kill(), "a dead body cannot be killed again")
+	killed.get_parent().free()
+
+
+func test_body_part_revive_and_reset() -> void:
+	var health := create_body()
+	health.incapacitation_enabled = true
+	health.apply_body_part_damage("head", 150.0)
+	expect(health.is_incapacitated, "with the downed state on a lethal hit downs the player")
+	expect(health.revive(), "a downed player can be revived")
+	expect_parts(health, 35.0, 100.0, 100.0, 100.0, "revive restores only the vital part that was too low")
+	health.reset_health()
+	expect_parts(health, 100.0, 100.0, 100.0, 100.0, "reset refills every part")
+	health.get_parent().free()
+
+
+func test_silhouette() -> void:
+	var script: GDScript = load("res://scripts/ui/body_health_silhouette.gd")
+	expect_eq(script.get_part_color(100.0, 100.0), script.COLOR_FULL, "a full part is green")
+	expect_eq(script.get_part_color(50.0, 100.0), script.COLOR_HALF, "a half-empty part is yellow")
+	expect(script.get_part_color(1.0, 100.0).is_equal_approx(script.COLOR_LOW.lerp(script.COLOR_HALF, 0.02)), "a nearly empty part is red")
+	expect_eq(script.get_part_color(0.0, 100.0), script.COLOR_DESTROYED, "a part at 0 is black")
+	for part_name in HealthComponent.BODY_PART_NAMES:
+		expect(not Geometry2D.triangulate_polygon(script.get_part_outline(part_name)).is_empty(), "the %s outline can be filled" % part_name)
+		var area := Rect2(Vector2(-script.DESIGN_SIZE.x * 0.5, 0.0), script.DESIGN_SIZE)
+		for point: Vector2 in script.get_part_outline(part_name):
+			expect(area.has_point(point), "the %s outline stays inside the figure" % part_name)
+
+	expect(script.get_meter_fill(0.0).is_empty(), "no blood, an empty drop")
+	for fraction: float in [0.01, 0.5, 1.0]:
+		var fill: Array[PackedVector2Array] = script.get_meter_fill(fraction)
+		expect(fill.size() == 1 and not Geometry2D.triangulate_polygon(fill[0]).is_empty(), "the drop can be drawn at %.2f" % fraction)
+
+	var figure: Control = script.new()
+	root.add_child(figure)
+	expect(not figure.visible, "no figure without a player")
+	var health := create_body()
+	figure.track(health)
+	expect(figure.visible, "the figure shows for a player")
+	health.get_parent().free()
+	figure.track(null)
+	expect(not figure.visible, "the figure hides once the player is gone")
+	figure.free()
