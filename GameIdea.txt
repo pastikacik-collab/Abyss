@@ -9,7 +9,7 @@ Players may bring equipment from their stash into a match. If they die, they los
 2. Development context and initial scope
 
 - Developer capacity: Solo developer, currently studying and working part time on the project.
-- Engine: Godot 4.7.
+- Engine: Godot 4.8.
 - Initial match scale: Approximately 30 players per match or raid.
 - Team sizes: Solo through four-player teams.
 - Initial playable scope: One map, an always-available lobby for testing, and matches with players and basic bots.
