@@ -8,10 +8,14 @@ signal connection_failed(message: String)
 
 const DEFAULT_PORT := 2456
 const MAX_REMOTE_PEERS := 30
+const DEFAULT_PLAYER_NAME := "Player"
 
 var peer: ENetMultiplayerPeer
+## Set before reloading the game scene to get the start screen, whatever the launch arguments say.
 var skip_next_startup_connection := false
-var player_name := "Player"
+## Why the last match ended, for that start screen. Empty when the player left by choice.
+var next_menu_message: String = ""
+var player_name := DEFAULT_PLAYER_NAME
 
 
 func _ready() -> void:

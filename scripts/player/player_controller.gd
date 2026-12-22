@@ -46,6 +46,8 @@ const LEAN_CAMERA_ROLL_DEGREES := 15.0
 @onready var camera: Camera3D = $Torso/Armature/Skeleton3D/head_bone/CameraHolder/Camera3D
 @onready var animation_tree: AnimationTree = $Torso/AnimationTree
 @onready var state: PlayerState = $State
+## Looked up by path: tests compile this script before the autoload names exist.
+@onready var game_settings: Node = get_node("/root/GameSettings")
 @onready var interaction_service: InteractionService = get_node("/root/GameRoot/InteractionService")
 @onready var footsteps: AudioStreamPlayer3D = $Footsteps
 @onready var sprint_footsteps: AudioStreamPlayer3D = $SprintFootsteps
@@ -127,9 +129,10 @@ func _input(event: InputEvent) -> void:
 		if event.pressed and camera.current:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		server_aim_yaw -= event.relative.x * MOUSE_SENSITIVITY
+		var sensitivity: float = MOUSE_SENSITIVITY * float(game_settings.call("get_mouse_sensitivity"))
+		server_aim_yaw -= event.relative.x * sensitivity
 		server_aim_pitch = clampf(
-			server_aim_pitch - event.relative.y * MOUSE_SENSITIVITY,
+			server_aim_pitch - event.relative.y * sensitivity,
 			MIN_AIM_PITCH,
 			MAX_AIM_PITCH
 		)

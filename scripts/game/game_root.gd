@@ -1,6 +1,10 @@
 extends Node3D
-## Starts a local host by default. Launch another instance with --join=127.0.0.1.
+## A client shows the start screen (MainMenu). With --join=<address> it skips that and joins.
+## Run with --headless it is a dedicated server and never builds the menu.
 ## Optional: --join-delay=<seconds> waits before joining, --join-retries=<n> retries failed joins.
+
+## What this instance does first; see choose_startup.
+enum Startup { HOST, JOIN, MENU }
 
 const STARTUP_JOIN_RETRIES := 5
 const STARTUP_JOIN_RETRY_DELAY := 1.0
@@ -8,7 +12,6 @@ const STARTUP_JOIN_RETRY_DELAY := 1.0
 @onready var players: PlayerRegistry = $World/Players
 @onready var match_director: MatchDirector = $MatchDirector
 @onready var status_label: Label = $HUD/Status
-@onready var connection_screen: CanvasLayer = $ConnectionScreen
 @onready var elimination_screen: CanvasLayer = $EliminationScreen
 @onready var pause_menu: CanvasLayer = $PauseMenu
 @onready var body_part_health_display: Control = $HUD/BodyPartHealth
@@ -25,6 +28,11 @@ const STARTUP_JOIN_RETRY_DELAY := 1.0
 @onready var inventory_service: InventoryService = $InventoryService
 
 var pause_menu_open := false
+## Client: the start screen. Null until it is first needed: never on a headless server, and not
+## while --join= works.
+var main_menu: MainMenu
+## Client: the transport to a server was up in this scene.
+var joined_server: bool = false
 var medical_use_bar: MedicalUseBar
 var player_names: Dictionary[int, String] = {}
 var player_stats: Dictionary[int, Dictionary] = {}
@@ -76,7 +84,7 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	pause_menu.connect("continue_requested", close_pause_menu)
-	pause_menu.connect("disconnect_requested", disconnect_to_join_screen)
+	pause_menu.connect("disconnect_requested", return_to_main_menu)
 	pause_menu.connect("respawn_all_requested", _on_respawn_all_requested)
 	pause_menu.connect("respawn_self_requested", _on_respawn_self_requested)
 	pause_menu.connect("randomize_spawns_requested", teleport_everybody_to_random_spawns)
@@ -124,11 +132,12 @@ func _ready() -> void:
 		inventory_service.crate_opened.connect(_on_crate_opened)
 		inventory_service.crate_closed.connect(_on_crate_closed)
 		inventory_service.crate_denied.connect(func(_crate_id: String) -> void: interaction_prompt.flash("In use"))
+	NetworkSession.peer_connected.connect(on_peer_connected)
 	NetworkSession.peer_disconnected.connect(on_peer_disconnected)
 	NetworkSession.connected_to_server.connect(on_connected_to_server)
 	NetworkSession.connection_failed.connect(on_connection_failed)
-	if DisplayServer.get_name() == "headless":
-		connection_screen.visible = false
+	var startup := choose_startup(OS.get_cmdline_user_args(), DisplayServer.get_name() == "headless", NetworkSession.skip_next_startup_connection)
+	if startup == Startup.HOST:
 		var error := NetworkSession.host(NetworkSession.get_port_from_args())
 		if error != OK:
 			get_tree().quit(1)
@@ -137,23 +146,43 @@ func _ready() -> void:
 		pause_menu.set_match_controls_visible(true)
 		pause_menu.set_admin_controls_visible(NetworkSession.player_name == ADMIN_NAME)
 		return
-	if NetworkSession.skip_next_startup_connection:
+	if startup == Startup.MENU:
+		var message := NetworkSession.next_menu_message
 		NetworkSession.skip_next_startup_connection = false
-		update_status("Disconnected. Enter a server address to connect.")
+		NetworkSession.next_menu_message = ""
+		update_status("")
+		open_main_menu(message)
 		return
 
-	var join_address := get_join_address_from_args()
-	if not join_address.is_empty():
-		startup_join_address = join_address
-		startup_join_retries_left = get_int_arg("--join-retries=", STARTUP_JOIN_RETRIES)
-		connection_screen.visible = false
-		var join_delay := get_float_arg("--join-delay=", 0.0)
-		if join_delay > 0.0:
-			update_status("Waiting %.1fs for the server to start…" % join_delay)
-			await get_tree().create_timer(join_delay).timeout
-		join_startup_address()
-	else:
-		update_status("Enter a server address to join.")
+	startup_join_address = get_join_address_from_args()
+	startup_join_retries_left = get_int_arg("--join-retries=", STARTUP_JOIN_RETRIES)
+	var join_delay := get_float_arg("--join-delay=", 0.0)
+	if join_delay > 0.0:
+		update_status("Waiting %.1fs for the server to start…" % join_delay)
+		await get_tree().create_timer(join_delay).timeout
+	join_startup_address()
+
+
+## Headless always hosts. A client joins the --join= address, unless it is coming back from a match
+## (the arguments are still there then); everything else gets the start screen.
+static func choose_startup(arguments: PackedStringArray, headless: bool, returning_to_menu: bool) -> Startup:
+	if headless:
+		return Startup.HOST
+	if not returning_to_menu and not find_join_address(arguments).is_empty():
+		return Startup.JOIN
+	return Startup.MENU
+
+
+func open_main_menu(message: String = "") -> void:
+	if main_menu == null:
+		main_menu = MainMenu.new()
+		main_menu.name = "MainMenu"
+		add_child(main_menu)
+	main_menu.open(message)
+
+
+func is_main_menu_open() -> bool:
+	return main_menu != null and main_menu.visible
 
 
 func start_server_game() -> void:
@@ -162,7 +191,6 @@ func start_server_game() -> void:
 	apply_mode_world()
 	match_director.broadcast_match_state()
 	if DisplayServer.get_name() != "headless":
-		connection_screen.visible = false
 		pause_menu.set_match_controls_visible(true)
 		pause_menu.set_admin_controls_visible(NetworkSession.player_name == ADMIN_NAME)
 		add_server_player(multiplayer.get_unique_id())
@@ -192,7 +220,11 @@ func get_int_arg(prefix: String, fallback: int) -> int:
 
 
 func get_join_address_from_args() -> String:
-	for argument in OS.get_cmdline_user_args():
+	return find_join_address(OS.get_cmdline_user_args())
+
+
+static func find_join_address(arguments: PackedStringArray) -> String:
+	for argument in arguments:
 		if argument.begins_with("--join="):
 			return argument.trim_prefix("--join=").strip_edges()
 	return ""
@@ -221,7 +253,7 @@ func update_interaction_prompt() -> void:
 	if (
 		local_player != null
 		and not pause_menu_open
-		and not connection_screen.visible
+		and not is_main_menu_open()
 		and not bool(local_player.get("menu_open"))
 		and (local_player.get_node("State") as PlayerState).status == PlayerState.LifeStatus.ALIVE
 	):
@@ -258,6 +290,8 @@ func update_hotbar_display() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if is_main_menu_open():
+		return
 	# Not while typing: the scoreboard's key is a letter.
 	if event.is_action("scoreboard") and not get_viewport().gui_get_focus_owner() is LineEdit:
 		scoreboard.visible = event.is_pressed()
@@ -286,9 +320,8 @@ func _input(event: InputEvent) -> void:
 			close_backpack()
 			get_viewport().set_input_as_handled()
 			return
-		if not connection_screen.visible:
-			toggle_pause_menu()
-			get_viewport().set_input_as_handled()
+		toggle_pause_menu()
+		get_viewport().set_input_as_handled()
 
 
 ## This machine's player, or null (not connected, not spawned, or a headless server).
@@ -310,7 +343,7 @@ func is_backpack_open() -> bool:
 ## Client: opens the local player's hotbar and backpack (and a crate the server let us open), if
 ## they're alive and no other menu is up.
 func open_backpack(crate: LootCrate = null) -> bool:
-	if backpack_window == null or pause_menu_open or connection_screen.visible:
+	if backpack_window == null or pause_menu_open or is_main_menu_open():
 		return false
 	close_buy_menu()
 	var local_player := get_local_player()
@@ -348,7 +381,7 @@ func is_buy_menu_open() -> bool:
 
 ## Client: opens the buy screen while the local player is alive and buy time lasts.
 func open_buy_menu() -> bool:
-	if buy_menu == null or pause_menu_open or connection_screen.visible or not is_local_player_alive():
+	if buy_menu == null or pause_menu_open or is_main_menu_open() or not is_local_player_alive():
 		return false
 	if match_director.get_buy_seconds_left() < 0.0:
 		return false
@@ -415,7 +448,10 @@ func set_pause_menu_open(open: bool) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
 
 
-func disconnect_to_join_screen() -> void:
+## Leaves the match and reloads the scene, so nothing of it is left behind the start screen.
+## The message says why, if it wasn't the player's choice.
+func return_to_main_menu(message: String = "") -> void:
+	NetworkSession.next_menu_message = message
 	close_backpack()
 	close_buy_menu()
 	NetworkSession.close_session()
@@ -640,6 +676,23 @@ func show_elimination_screen() -> void:
 			start_spectating(death_position)
 
 
+## Server: tells every new peer how many players are on. The server list's ServerProbe reads it;
+## joining clients ignore it.
+func on_peer_connected(peer_id: int) -> void:
+	var api := multiplayer as SceneMultiplayer
+	if api != null and api.is_server():
+		api.send_bytes(ServerProbe.make_status(count_connected_players(), NetworkSession.MAX_REMOTE_PEERS), peer_id)
+
+
+## Named players only, so not the server list's probes.
+func count_connected_players() -> int:
+	var count := 0
+	for peer_id in player_names:
+		if peer_id == 1 or multiplayer.get_peers().has(peer_id):
+			count += 1
+	return count
+
+
 func on_peer_disconnected(peer_id: int) -> void:
 	if multiplayer.is_server():
 		player_names.erase(peer_id)
@@ -657,13 +710,20 @@ func on_connection_failed(message: String) -> void:
 		join_startup_address()
 		return
 	startup_join_address = ""
-	if DisplayServer.get_name() != "headless":
-		connection_screen.visible = true
 	update_status(message)
+	# A join from the start screen shows its own failures there.
+	if DisplayServer.get_name() == "headless" or is_main_menu_open():
+		return
+	if joined_server:
+		# Deferred: the peer is still reporting the failure.
+		return_to_main_menu.call_deferred(message)
+	else:
+		open_main_menu(message)
 
 
 func on_connected_to_server() -> void:
 	startup_join_retries_left = 0
+	joined_server = true
 	submit_player_name.rpc_id(1, NetworkSession.player_name)
 	pause_menu.set_admin_controls_visible(NetworkSession.player_name == ADMIN_NAME)
 	update_status("")
@@ -765,6 +825,8 @@ func open_buy_menu_when_spawned() -> void:
 
 
 func _on_match_state_changed(state: Dictionary) -> void:
+	if main_menu != null:
+		main_menu.finish_join()
 	match_hud.set_state(state)
 	if item_prices_screen != null:
 		item_prices_screen.show_prices(state.get("prices", {}))

@@ -8,7 +8,6 @@
 [ext_resource type="Script" uid="uid://ddyj0g8ucelog" path="res://scripts/world/extraction_service.gd" id="6_extract"]
 [ext_resource type="Script" uid="uid://dtulg54pgurt7" path="res://scripts/world/zone_controller.gd" id="7_zone"]
 [ext_resource type="Script" uid="uid://dnemfj8nsxej6" path="res://scripts/world/bot_director.gd" id="8_bots"]
-[ext_resource type="PackedScene" path="res://scenes/ui/connection_screen.tscn" id="9_connection"]
 [ext_resource type="Script" uid="uid://iwb16uv6qoym" path="res://scripts/weapons/projectile_service.gd" id="10_projectiles"]
 [ext_resource type="Terrain3DAssets" uid="uid://beq070g7ji0mj" path="res://terrain_dd/new_terrain_3d_assets.tres" id="21_ihw70"]
 [ext_resource type="Texture2D" uid="uid://cgfu3bh6fnfrp" path="res://assets/structures/tunnel_entrance_platform_1_metal_mp_6.png" id="32_mpe48"]
@@ -970,8 +969,6 @@ grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 2
 script = ExtResource("105_body_health")
-
-[node name="ConnectionScreen" parent="." unique_id=1838743462 instance=ExtResource("9_connection")]
 
 [node name="EliminationScreen" parent="." unique_id=229491763 instance=ExtResource("36_elimination_screen")]
 

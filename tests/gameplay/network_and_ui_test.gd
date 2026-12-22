@@ -48,30 +48,6 @@ func run_tests() -> Variant:
 	network_session.close_peer()
 	expect(network_session.peer == null, "close_peer clears client peer")
 
-	# ConnectionScreen UI state transitions
-	var screen_scene: PackedScene = load("res://scenes/ui/connection_screen.tscn")
-	var screen: CanvasLayer = screen_scene.instantiate() as CanvasLayer
-	root.add_child(screen)
-	await process_frame
-
-	screen.address_field.text = "   "
-	screen.join_server()
-	expect_eq(screen.status_label.text, "Enter a server IP address or hostname.", "empty address prompts user")
-	expect(not screen.join_button.disabled, "button stays enabled on empty address")
-
-	screen.on_address_submitted("127.0.0.1")
-	expect(screen.join_button.disabled, "join_button disables while connecting")
-	network_session.close_peer()
-
-	screen.on_connected_to_server()
-	expect(not screen.visible, "connected hides ConnectionScreen")
-	expect(not screen.join_button.disabled, "connected re-enables join_button")
-
-	screen.on_connection_failed("Timeout")
-	expect(screen.visible, "connection_failed shows ConnectionScreen")
-	expect_eq(screen.status_label.text, "Timeout", "connection_failed displays message")
-	screen.free()
-
 	# GameRoot helper methods (using isolated fixture node with game_root.gd)
 	var world_fixture_script: GDScript = load("res://tests/world_fixture.gd")
 	var fixture: RefCounted = world_fixture_script.create(self, false)
@@ -82,9 +58,6 @@ func run_tests() -> Variant:
 	var hud_label := Label.new()
 	fixture.game_root.status_label = hud_label
 	fixture.game_root.add_child(hud_label)
-	var mock_screen := CanvasLayer.new()
-	fixture.game_root.connection_screen = mock_screen
-	fixture.game_root.add_child(mock_screen)
 	var scoreboard: CanvasLayer = (load("res://scenes/ui/scoreboard.tscn") as PackedScene).instantiate()
 	fixture.game_root.scoreboard = scoreboard
 	fixture.game_root.add_child(scoreboard)
@@ -118,6 +91,8 @@ func run_tests() -> Variant:
 
 	fixture.game_root.on_connection_failed("Lost host")
 	expect(hud_label.text.begins_with("Lost host"), "on_connection_failed updates HUD")
+
+	expect(fixture.game_root.main_menu == null, "a headless instance never builds the start screen")
 
 	fixture.game_root.on_peer_disconnected(5)
 	expect(fixture.players.get_player(5) == null, "on_peer_disconnected removes player")

@@ -50,7 +50,9 @@ Keep the existing itch.io secret `BUTLER_API_KEY` and variable `ITCHIO_TARGET` f
 
 ## 4. Connect a client and inspect the server
 
-After the Windows build is published, download and extract it, then run `Connect to server.bat` and enter the VM's public IP. The launcher passes `--join=<address> --port=2456` to the client.
+After the Windows build is published, download and extract it, run the game, then choose **Play** and click the server. Its address is in `MainMenu.SERVERS` (`scripts/ui/main_menu.gd`); change it there if the VM gets another IP.
+
+To join another address and skip the start screen, run `Connect to server.bat` and enter the VM's public IP. The launcher passes `--join=<address> --port=2456` to the client.
 
 To inspect the service from PowerShell:
 

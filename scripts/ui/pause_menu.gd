@@ -33,7 +33,7 @@ var item_prices_button: Button
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	volume_slider.value = 50.0
+	refresh_volume()
 	volume_slider.value_changed.connect(_on_volume_changed)
 	$Center/Panel/Margin/Content/ContinueButton.pressed.connect(_on_continue_pressed)
 	$Center/Panel/Margin/Content/DisconnectButton.pressed.connect(_on_disconnect_pressed)
@@ -54,9 +54,10 @@ func _ready() -> void:
 	# Every time the menu opens it starts on the main page.
 	visibility_changed.connect(func() -> void:
 		if visible:
+			refresh_volume()
 			show_main_page())
 	set_match_controls_visible(false)
-	_on_volume_changed(volume_slider.value)
+	GameSettings.apply_master_volume()
 
 
 func set_match_controls_visible(visible_p: bool) -> void:
@@ -114,9 +115,15 @@ func refresh_admin_controls() -> void:
 	random_spawns_button.visible = playtest_visible
 
 
+## Shows the saved volume; the start screen's settings change the same one.
+func refresh_volume() -> void:
+	volume_slider.set_value_no_signal(GameSettings.get_master_volume())
+	volume_label.text = "Master volume: %d%%" % roundi(volume_slider.value)
+
+
 func _on_volume_changed(value: float) -> void:
-	volume_label.text = "Master volume: %d%%" % roundi(value)
-	_apply_master_volume(value)
+	GameSettings.set_master_volume(value)
+	refresh_volume()
 
 
 func _on_continue_pressed() -> void:
@@ -130,9 +137,3 @@ func _on_disconnect_pressed() -> void:
 func _on_quit_pressed() -> void:
 	NetworkSession.close_session()
 	get_tree().quit()
-
-
-func _apply_master_volume(percent: float) -> void:
-	var master_bus := AudioServer.get_bus_index("Master")
-	if master_bus >= 0:
-		AudioServer.set_bus_volume_linear(master_bus, percent / 100.0)
