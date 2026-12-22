@@ -118,9 +118,9 @@ func test_buying() -> void:
 		expect_eq(tdm.handle_buy(11, "grenade_frag"), "", "frag %d" % (index + 1))
 	expect_eq(tdm.handle_buy(11, "grenade_frag"), "You can't carry more", "the frag limit is 6")
 	expect_eq(carried(fixture, 11, "grenade_frag"), 6, "six frags carried")
-	var blue_inventory := fixture.players.get_player(11).get_node("Inventory") as ItemContainer
-	expect_eq(blue_inventory.count_item("grenade_frag"), 6, "grenades go in the hotbar")
-	expect_eq(blue_inventory.slots.count("grenade_frag"), 1, "in one stack")
+	var blue_backpack := fixture.players.get_player(11).get_node("Backpack") as SpatialContainer
+	expect_eq(blue_backpack.count_item("grenade_frag"), 6, "grenades go in the backpack")
+	expect_eq(blue_backpack.items.size(), 1, "in one stack")
 	expect_eq(tdm.handle_buy(11, "grenade_smoke"), "", "a smoke")
 	expect_eq(tdm.get_money(11), TeamDeathmatchMode.START_MONEY - 6 * 400 - 300, "six frags at $400 and a smoke paid for")
 

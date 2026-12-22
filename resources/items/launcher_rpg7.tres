@@ -16,3 +16,4 @@ price = 1500
 buy_limit = 1
 starting_count = 1
 starting_slot = 0
+equip_slot = 1

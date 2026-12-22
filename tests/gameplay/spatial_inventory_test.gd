@@ -176,20 +176,21 @@ func test_player_backpack() -> void:
 	await physics_frame
 	var backpack: SpatialContainer = player.get_node("Backpack")
 	var inventory: ItemContainer = player.get_node("Inventory")
-	expect_eq(inventory.slot_count, 5, "the hotbar is all the slot inventory there is")
-	expect_eq(backpack.items.size(), 3, "players spawn with three ammo boxes in the backpack")
+	expect_eq(inventory.slot_count, 5, "five equipment slots")
+	expect_eq(inventory.hotbar_size, 3, "the first three, the guns, are the hotbar")
+	expect_eq(backpack.items.size(), 5, "players spawn with three ammo boxes and two kinds of grenade in the backpack")
 	expect_eq(backpack.validate_layout(backpack.items), "", "in a valid layout")
 	expect_eq(backpack.count_item("ammo_556"), 60, "60 rounds of 5.56")
 	expect_eq(backpack.count_item("ammo_545"), 60, "60 of 5.45")
 	expect_eq(backpack.count_item("ammo_9mm"), 60, "and 60 of 9mm")
 	for item in backpack.items:
 		expect(item.instance_id > 0, "each box has an instance id")
-		expect_eq(item.position_mm.y, 25, "lying on the bottom")
+		expect_eq(item.position_mm.y, roundi(SpatialItem.size_of(item.item_id).y * 5.0), "lying on the bottom")
 	var equipment: EquipmentController = player.get_node("Equipment")
 	backpack.take_item("ammo_545", 10)
 	equipment.reset_loadout()
 	expect_eq(backpack.count_item("ammo_545"), 60, "a respawn refills the box")
-	expect_eq(backpack.items.size(), 3, "without adding another")
+	expect_eq(backpack.items.size(), 5, "without adding another")
 	fixture.dispose()
 
 
@@ -199,14 +200,21 @@ func test_backpack_window() -> void:
 	expect(container.add_item(box(2, Vector2(54.0, 30.0), 10.0, "rifle_ar15")), "a tilted rifle goes in")
 	var hotbar := ItemContainer.new()
 	root.add_child(hotbar)
-	hotbar.set_slot(1, "grenade_frag", 2, {}, 77)
+	hotbar.set_slot(1, "rifle_ak74m", 1, {}, 77)
 	var window := BackpackWindow.new()
 	root.add_child(window)
 	window.open(hotbar, container, null)
 	await physics_frame
 	expect(window.is_open(), "the window opens")
 	expect_eq(window.bodies.size(), 2, "one body per item")
-	expect_eq(window.preview_hotbar, [0, 77, 0, 0, 0] as Array[int], "the hotbar row shows the hotbar")
+	expect_eq(window.preview_hotbar, [0, 77, 0, 0, 0] as Array[int], "the slots show what's equipped")
+	expect_eq(window.slot_panels.size(), 5, "main guns, pistol, armor and helmet")
+	expect_eq(window.slot_labels[1].text, "AK-74M", "the AK is in the second main slot")
+	window.slot_drag = 1
+	expect(window.can_place_dragged(0), "it can go in the other main slot")
+	for wrong_slot in [1, 2, 3, 4]:
+		expect(not window.can_place_dragged(wrong_slot), "but not in slot %d" % wrong_slot)
+	window.end_slot_drag()
 	var area: Dictionary = window.areas[0]
 	var point := Vector2(12.3, 45.6)
 	var round_trip := window.px_to_cm(area, window.cm_to_px(area, point))
@@ -232,7 +240,7 @@ func test_backpack_window() -> void:
 	window.read_preview()
 	expect_eq(window.status, BackpackWindow.Status.EDITED, "shown as unconfirmed (red)")
 	expect_eq(container.get_item(1).position_mm, Vector2i(50, 25), "the confirmed layout stays put")
-	window.preview_hotbar[3] = 77
+	window.preview_hotbar[0] = 77
 	window.preview_hotbar[1] = 0
 	expect(window.has_edits(), "a hotbar change is an edit too")
 	window.rebuild_from_confirmed()

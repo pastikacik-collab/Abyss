@@ -104,8 +104,9 @@ func show_pickup_failed(loot_id: int) -> void:
 		node.play_jump()
 
 
-## Server: moves the whole item into the player's first empty hotbar slot, unmerged. If there is
-## none it stays on the ground. Returns false if nothing was picked up.
+## Server: moves the whole item, unmerged, into the first empty equipment slot it fits, else into
+## free space in the backpack. If there is neither it stays on the ground. Returns false if nothing
+## was picked up.
 func try_pickup(peer_id: int, loot_id: int) -> bool:
 	if not multiplayer.is_server() or not loot.has(loot_id):
 		return false
@@ -115,13 +116,11 @@ func try_pickup(peer_id: int, loot_id: int) -> bool:
 	var loot_data: Dictionary = loot[loot_id]
 	if player.global_position.distance_to(loot_data.position) > PICKUP_DISTANCE:
 		return false
-	var inventory := player.get_node("Inventory") as ItemContainer
 	var stack := ItemStack.new(
 		loot_data.item_id, int(loot_data.amount), loot_data.get("state", {}), int(loot_data.get("instance_id", 0))
 	)
-	if inventory.add_to_free_hotbar_slot(stack) == -1:
+	if not (player.get_node("Equipment") as EquipmentController).take_in(stack):
 		return false
-	inventory.flush_sync()
 	remove_loot(loot_id)
 	return true
 

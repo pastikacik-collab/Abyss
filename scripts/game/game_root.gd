@@ -241,7 +241,7 @@ func update_hotbar_display() -> void:
 	hotbar_ui.call("bind_hotbar", inventory)
 	var equipment := local_player.get_node_or_null("Equipment") as EquipmentController if local_player != null else null
 	var held := equipment.get_current() if equipment != null else null
-	hotbar_ui.call("set_ammo_text", HotbarUI.get_ammo_text(held as Firearm))
+	hotbar_ui.call("set_ammo_text", HotbarUI.get_held_text(held))
 	var thrower := held as GrenadeThrower
 	throw_charge_ui.call("bind_thrower", thrower)
 

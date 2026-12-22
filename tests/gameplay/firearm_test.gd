@@ -283,8 +283,8 @@ func spawn_with_gun(definition: WeaponDefinition, item_id: String) -> Firearm:
 	ItemRegistry.register(item)
 	var player := await spawn()
 	var inventory: ItemContainer = player.get_node("Inventory")
-	inventory.set_slot(3, item_id)
-	inventory.select_slot(3)
+	inventory.set_slot(1, item_id)
+	inventory.select_slot(1)
 	return (player.get_node("Equipment") as EquipmentController).get_current() as Firearm
 
 
@@ -392,7 +392,7 @@ func test_switching_cancels_reload() -> void:
 
 func test_looted_ammo_reloads() -> void:
 	var player := await spawn()
-	var inventory: ItemContainer = player.get_node("Inventory")
+	var backpack: SpatialContainer = player.get_node("Backpack")
 	var rifle := (player.get_node("Equipment") as EquipmentController).get_current() as Firearm
 	(player.get_node("Equipment") as EquipmentController).take_carried("ammo_556", 60)
 	var now := Time.get_ticks_msec() + 1000
@@ -400,14 +400,12 @@ func test_looted_ammo_reloads() -> void:
 	expect(not rifle.request_reload(now + 100), "no ammo in the inventory, no reload")
 	var loot: Node = fixture.loot_service
 	var loot_id: int = loot.spawn_loot("ammo_556", 20, player.global_position)
-	# The starting loadout fills the hotbar; pickups need a free slot.
-	inventory.clear_slot(4)
 	expect(loot.try_pickup(player.peer_id, loot_id), "the player picks up a box of 5.56")
-	expect_eq(inventory.count_item("ammo_556"), 20, "the ammo is in the hotbar")
+	expect_eq(backpack.count_item("ammo_556"), 20, "the ammo is in the backpack")
 	expect(rifle.request_reload(now + 200), "looted ammo can be reloaded")
 	rifle.advance(now + 2200)
 	expect_eq(rifle.mechanism.get_round_count(), 31, "the rifle is topped up from the looted ammo")
-	expect_eq(inventory.count_item("ammo_556"), 18, "the 2 missing rounds came out of the looted stack")
+	expect_eq(backpack.count_item("ammo_556"), 18, "the 2 missing rounds came out of the looted stack")
 	fixture.projectile_service.active_projectiles.clear()
 
 
@@ -511,8 +509,8 @@ func test_ak74m_item() -> void:
 	expect(ItemRegistry.get_item("ammo_545") != null, "and 5.45 ammo exists")
 	var player := await spawn()
 	var inventory: ItemContainer = player.get_node("Inventory")
-	inventory.set_slot(3, "rifle_ak74m")
-	inventory.select_slot(3)
+	inventory.set_slot(1, "rifle_ak74m")
+	inventory.select_slot(1)
 	await physics_frame
 	var ak := (player.get_node("Equipment") as EquipmentController).get_current() as Firearm
 	expect(ak != null and ak.definition == definition, "a player can hold it")

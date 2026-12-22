@@ -1,7 +1,7 @@
 class_name HotbarUI
 extends CanvasLayer
-## Bottom-of-screen hotbar showing the local player's hotbar slots (the first slots of their
-## inventory), with the selected slot highlighted, and the held gun's ammo.
+## Bottom-of-screen hotbar showing the guns the local player has equipped (empty slots are left
+## out), with the one in hand highlighted, and the held gun's ammo or grenades left.
 
 const SLOT_SIZE := Vector2(96.0, 64.0)
 const BACKGROUND_COLOR := Color(0.08, 0.08, 0.08, 0.75)
@@ -36,6 +36,12 @@ func _ready() -> void:
 func set_ammo_text(text: String) -> void:
 	if ammo_label != null and ammo_label.text != text:
 		ammo_label.text = text
+
+
+static func get_held_text(held: Equippable) -> String:
+	if held is GrenadeThrower:
+		return get_slot_text(held.item.id, (held as GrenadeThrower).get_slot_count())
+	return get_ammo_text(held as Firearm)
 
 
 static func get_ammo_text(firearm: Firearm) -> String:
@@ -91,6 +97,7 @@ func refresh() -> void:
 	if not is_instance_valid(hotbar):
 		return
 	for index in range(slot_panels.size()):
+		slot_panels[index].visible = not hotbar.get_slot_item(index).is_empty()
 		item_labels[index].text = get_slot_text(hotbar.get_slot_item(index), hotbar.get_slot_count(index))
 		slot_panels[index].add_theme_stylebox_override(
 			"panel", create_slot_style(index == hotbar.selected_slot)

@@ -1,13 +1,13 @@
 class_name BackpackWindow
 extends CanvasLayer
-## The inventory window: the backpack (and an open crate beside it) seen from the side, and the
-## hotbar below. Items lie on the containers' bottoms and can be dragged, pushed and turned; the
+## The inventory window: what the player has equipped on the left (main guns, pistol, armor and
+## helmet over a silhouette), then the backpack (and an open crate beside it) seen from the side. Items lie on the containers' bottoms and can be dragged, pushed and turned; the
 ## push preview runs as 2D physics in its own little world, where only the bottom is solid (the
 ## walls at the window edges just keep items on screen).
 ##
 ## Moves:
 ## - Drag an item around, or from one container into the other.
-## - Drag it onto an empty hotbar slot, or from a hotbar slot into a container or another slot.
+## - Drag it onto an empty equipment slot it fits, or from a slot into a container or another slot.
 ## - Let go of it outside the window to drop it on the ground.
 ##
 ## The preview is kept apart from the confirmed state. Once everything stops moving and the
@@ -19,12 +19,12 @@ signal close_requested
 
 enum Status { CLEAN, EDITED, PENDING, ACCEPTED, REJECTED }
 
-const PX_PER_CM := 5.0
+const PX_PER_CM := 4.5
 ## Room around the containers so items can stick out and be seen doing it.
-const MARGIN_SIDE_CM := 12.0
+const MARGIN_SIDE_CM := 8.0
 const MARGIN_TOP_CM := 18.0
 const MARGIN_BOTTOM_CM := 4.0
-const GAP_CM := 20.0
+const GAP_CM := 12.0
 ## Everything counts as settled once it moves slower than this for SETTLE_SECONDS.
 const SETTLE_SPEED_PX := 4.0
 const SETTLE_SPIN := 0.05
@@ -35,7 +35,18 @@ const ROTATE_STEP_DEG := 5.0
 const ITEM_FRICTION := 0.8
 const ACCEPTED_SECONDS := 1.5
 const REJECTED_SECONDS := 1.0
-const SLOT_SIZE := Vector2(96.0, 44.0)
+## Kept free at the bottom of the screen, so the window never covers the hotbar.
+const HOTBAR_HEIGHT := 96.0
+const SILHOUETTE: GDScript = preload("res://scripts/ui/equipment_silhouette.gd")
+const EQUIPMENT_SIZE := Vector2(230.0, 380.0)
+## Where each equipment slot sits over the silhouette, in ItemContainer slot order.
+const SLOT_RECTS: Array[Rect2] = [
+	Rect2(8.0, 206.0, 214.0, 52.0),
+	Rect2(8.0, 264.0, 214.0, 52.0),
+	Rect2(8.0, 322.0, 120.0, 52.0),
+	Rect2(63.0, 96.0, 104.0, 84.0),
+	Rect2(70.0, 6.0, 90.0, 60.0),
+]
 
 const COLOR_CONTAINER := Color(0.12, 0.13, 0.14, 0.95)
 const COLOR_CONTAINER_EDGE := Color(0.75, 0.75, 0.75)
@@ -59,14 +70,16 @@ var floor_y_px: float = 0.0
 var known_items: Dictionary[int, ItemStack] = {}
 ## Instance id -> the body standing for that item in the preview.
 var bodies: Dictionary[int, RigidBody2D] = {}
-## Instance id per hotbar slot in the preview (0 = empty).
+## Instance id per equipment slot in the preview (0 = empty).
 var preview_hotbar: Array[int] = []
 var preview_problem: String = ""
 
 var dragged: RigidBody2D
 var drag_offset: Vector2 = Vector2.ZERO
 var drag_target: Vector2 = Vector2.ZERO
-## A drag that started on a hotbar slot: that slot's index, or -1.
+## Where every body was when the drag started: instance id -> its transform.
+var drag_start_poses: Dictionary[int, Transform2D] = {}
+## A drag that started on an equipment slot: that slot's index, or -1.
 var slot_drag: int = -1
 var settling: bool = false
 var still_seconds: float = 0.0
@@ -108,7 +121,7 @@ func get_crate_id() -> String:
 	return crate.get_crate_id() if crate != null else ""
 
 
-## Opens on the player's hotbar and backpack, plus a crate if one is given.
+## Opens on the player's equipment and backpack, plus a crate if one is given.
 func open(player_hotbar: ItemContainer, player_backpack: SpatialContainer, inventory_service: InventoryService, open_crate: LootCrate = null) -> void:
 	if player_backpack == null or player_hotbar == null:
 		return
@@ -121,7 +134,7 @@ func open(player_hotbar: ItemContainer, player_backpack: SpatialContainer, inven
 	visible = true
 	pending_request = 0
 	set_status(Status.CLEAN)
-	title_label.text = "BACKPACK" if crate == null else "BACKPACK  ·  %s" % crate.display_name.to_upper()
+	title_label.text = "INVENTORY" if crate == null else "INVENTORY  ·  %s" % crate.display_name.to_upper()
 	rebuild_from_confirmed()
 
 
@@ -194,6 +207,7 @@ func layout_areas() -> Vector2:
 func build_window() -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.offset_bottom = -HOTBAR_HEIGHT
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	panel = PanelContainer.new()
@@ -238,7 +252,12 @@ func build_window() -> void:
 	view_container = SubViewportContainer.new()
 	view_container.mouse_filter = Control.MOUSE_FILTER_STOP
 	view_container.gui_input.connect(_on_view_input)
-	column.add_child(view_container)
+	view_container.size_flags_vertical = Control.SIZE_SHRINK_END
+	var body_row := HBoxContainer.new()
+	body_row.add_theme_constant_override("separation", 10)
+	column.add_child(body_row)
+	body_row.add_child(build_equipment())
+	body_row.add_child(view_container)
 	view = SubViewport.new()
 	view.world_2d = World2D.new()
 	view.transparent_bg = true
@@ -248,32 +267,14 @@ func build_window() -> void:
 	world_root.name = "World"
 	view.add_child(world_root)
 
-	var hotbar_row := HBoxContainer.new()
-	hotbar_row.add_theme_constant_override("separation", 6)
-	hotbar_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	column.add_child(hotbar_row)
-	for index in range(5):
-		var slot := PanelContainer.new()
-		slot.custom_minimum_size = SLOT_SIZE
-		slot.mouse_filter = Control.MOUSE_FILTER_STOP
-		slot.gui_input.connect(_on_slot_input.bind(index))
-		var slot_label := Label.new()
-		slot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		slot_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		slot_label.add_theme_font_size_override("font_size", 13)
-		slot_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		slot.add_child(slot_label)
-		hotbar_row.add_child(slot)
-		slot_panels.append(slot)
-		slot_labels.append(slot_label)
-
 	problem_label = Label.new()
 	problem_label.add_theme_font_size_override("font_size", 14)
 	problem_label.add_theme_color_override("font_color", COLOR_PROBLEM)
 	column.add_child(problem_label)
 	var hint := Label.new()
-	hint.text = "Drag to move and push  ·  Wheel while dragging to turn  ·  Drag onto a hotbar slot to equip  ·  Let go outside the window to drop  ·  I / Esc to close"
+	hint.text = "Drag to move and push  ·  Wheel while dragging to turn  ·  Drag onto a slot on the left to equip  ·  Let go outside the window to drop  ·  I / Esc to close"
 	hint.add_theme_font_size_override("font_size", 12)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color", COLOR_HINT)
 	column.add_child(hint)
 
@@ -284,6 +285,46 @@ func build_window() -> void:
 	ghost.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.9))
 	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(ghost)
+
+
+## The silhouette with the equipment slots over it.
+func build_equipment() -> Control:
+	var equipment := Control.new()
+	equipment.name = "Equipment"
+	equipment.custom_minimum_size = EQUIPMENT_SIZE
+	var silhouette: Control = SILHOUETTE.new()
+	silhouette.name = "Silhouette"
+	silhouette.size = EQUIPMENT_SIZE
+	equipment.add_child(silhouette)
+	for index in range(SLOT_RECTS.size()):
+		var slot := PanelContainer.new()
+		slot.position = SLOT_RECTS[index].position
+		slot.size = SLOT_RECTS[index].size
+		slot.custom_minimum_size = SLOT_RECTS[index].size
+		slot.mouse_filter = Control.MOUSE_FILTER_STOP
+		slot.gui_input.connect(_on_slot_input.bind(index))
+		var content := VBoxContainer.new()
+		content.add_theme_constant_override("separation", 0)
+		content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(content)
+		var caption := Label.new()
+		caption.text = ItemContainer.SLOT_NAMES[index]
+		caption.add_theme_font_size_override("font_size", 11)
+		caption.add_theme_color_override("font_color", COLOR_HINT)
+		caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		content.add_child(caption)
+		var slot_label := Label.new()
+		slot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		slot_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		slot_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		slot_label.clip_text = true
+		slot_label.add_theme_font_size_override("font_size", 15)
+		slot_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		content.add_child(slot_label)
+		equipment.add_child(slot)
+		slot_panels.append(slot)
+		slot_labels.append(slot_label)
+	return equipment
 
 
 ## The static parts: container outlines, the solid bottom, and the window-edge walls.
@@ -424,7 +465,7 @@ func rebuild_from_confirmed() -> void:
 			# Screen y points down, so a counter-clockwise turn is a negative rotation here.
 			make_body(item.instance_id, cm_to_px(area, item.get_center_cm()), -item.get_angle())
 	preview_hotbar.clear()
-	for index in range(hotbar.hotbar_size):
+	for index in range(hotbar.slots.size()):
 		var instance_id := hotbar.get_slot_instance_id(index)
 		if not hotbar.get_slot_item(index).is_empty():
 			known_items[instance_id] = hotbar.get_slot_stack(index)
@@ -438,15 +479,43 @@ func update_hotbar_row() -> void:
 	for index in range(slot_panels.size()):
 		var instance_id := preview_hotbar[index] if index < preview_hotbar.size() else 0
 		var style := StyleBoxFlat.new()
-		style.bg_color = Color(0.1, 0.1, 0.11, 0.95)
-		style.border_color = COLOR_ITEM_EDGE if instance_id != 0 else Color(0.35, 0.35, 0.35)
+		# See-through, so the silhouette shows behind.
+		style.bg_color = Color(0.07, 0.07, 0.08, 0.82 if instance_id != 0 else 0.5)
+		style.border_color = COLOR_ITEM_EDGE if instance_id != 0 else Color(0.45, 0.45, 0.45)
 		style.set_border_width_all(1)
+		style.set_content_margin_all(5.0)
+		if can_place_dragged(index):
+			style.border_color = COLOR_GREEN
+			style.set_border_width_all(2)
 		style.set_corner_radius_all(3)
 		slot_panels[index].add_theme_stylebox_override("panel", style)
-		var text := "%d" % (index + 1)
-		if instance_id != 0 and known_items.has(instance_id):
-			text += "  " + get_item_text(known_items[instance_id])
-		slot_labels[index].text = text
+		var filled := instance_id != 0 and known_items.has(instance_id)
+		slot_labels[index].text = get_item_text(known_items[instance_id]) if filled else ""
+
+
+## The item being dragged right now, from a container or a slot (0 = none).
+func get_dragged_instance() -> int:
+	if dragged != null:
+		return int(dragged.get_meta("instance_id"))
+	return preview_hotbar[slot_drag] if slot_drag >= 0 and slot_drag < preview_hotbar.size() else 0
+
+
+func slot_accepts(index: int, instance_id: int) -> bool:
+	return known_items.has(instance_id) and ItemContainer.accepts_item(index, known_items[instance_id].item_id)
+
+
+## Whether letting go over this slot now would put the dragged item in it.
+func can_place_dragged(index: int) -> bool:
+	var instance_id := get_dragged_instance()
+	if instance_id == 0 or index == slot_drag or index >= preview_hotbar.size() or not slot_accepts(index, instance_id):
+		return false
+	return preview_hotbar[index] == 0 or (slot_drag >= 0 and slot_accepts(slot_drag, preview_hotbar[index]))
+
+
+func show_ghost(instance_id: int) -> void:
+	ghost.text = get_item_text(known_items[instance_id])
+	ghost.position = get_mouse() + Vector2(12.0, 8.0)
+	ghost.visible = true
 
 
 # --- Input -------------------------------------------------------------------------------------
@@ -470,6 +539,11 @@ func _on_view_input(event: InputEvent) -> void:
 			view_container.accept_event()
 	elif event is InputEventMouseMotion and dragged != null:
 		drag_target = (event as InputEventMouseMotion).position
+		# The item itself can't leave the view; its name follows the mouse out.
+		if view_container.get_global_rect().has_point(get_mouse()):
+			ghost.visible = false
+		else:
+			show_ghost(get_dragged_instance())
 		view_container.accept_event()
 
 
@@ -483,10 +557,14 @@ func start_drag(point_px: Vector2) -> void:
 		if body != null and body.has_meta("instance_id"):
 			wake_physics()
 			dragged = body
+			drag_start_poses.clear()
+			for instance_id in bodies:
+				drag_start_poses[instance_id] = bodies[instance_id].transform
 			drag_offset = point_px - body.global_position
 			drag_target = point_px
 			body.gravity_scale = 0.0
 			body.lock_rotation = true
+			update_hotbar_row()
 			return
 
 
@@ -498,13 +576,17 @@ func end_drag() -> void:
 	var instance_id := int(body.get_meta("instance_id"))
 	var mouse := get_mouse()
 	var slot := get_slot_at(mouse)
-	if slot >= 0 and preview_hotbar[slot] == 0:
-		# Into the hotbar: the body leaves the preview world.
-		bodies.erase(instance_id)
-		body.get_parent().remove_child(body)
-		body.queue_free()
-		preview_hotbar[slot] = instance_id
-		update_hotbar_row()
+	ghost.visible = false
+	update_hotbar_row()
+	if slot >= 0:
+		# Equipping (or missing the right slot) isn't rearranging: whatever got pushed on the way out
+		# goes back to where it was.
+		restore_drag_start()
+		if preview_hotbar[slot] == 0 and slot_accepts(slot, instance_id):
+			# Equipped: the body leaves the preview world.
+			remove_body(instance_id)
+			preview_hotbar[slot] = instance_id
+			update_hotbar_row()
 		start_settling()
 		return
 	if not panel.get_global_rect().has_point(mouse):
@@ -517,14 +599,30 @@ func end_drag() -> void:
 	start_settling()
 
 
+## Puts every body back where it was when the drag started, at rest.
+func restore_drag_start() -> void:
+	for instance_id in drag_start_poses:
+		if not bodies.has(instance_id):
+			continue
+		var pose := drag_start_poses[instance_id]
+		remove_body(instance_id)
+		make_body(instance_id, pose.origin, pose.get_rotation())
+
+
+func remove_body(instance_id: int) -> void:
+	var body := bodies[instance_id]
+	bodies.erase(instance_id)
+	body.get_parent().remove_child(body)
+	body.queue_free()
+
+
 func _on_slot_input(event: InputEvent, index: int) -> void:
 	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			if not is_busy() and index < preview_hotbar.size() and preview_hotbar[index] != 0:
 				slot_drag = index
-				ghost.text = get_item_text(known_items[preview_hotbar[index]])
-				ghost.visible = true
-				ghost.position = get_mouse() + Vector2(12.0, 8.0)
+				show_ghost(preview_hotbar[index])
+				update_hotbar_row()
 		elif slot_drag >= 0:
 			finish_slot_drag()
 		slot_panels[index].accept_event()
@@ -534,12 +632,14 @@ func _on_slot_input(event: InputEvent, index: int) -> void:
 
 func finish_slot_drag() -> void:
 	var from := slot_drag
-	end_slot_drag()
 	var instance_id := preview_hotbar[from]
 	var mouse := get_mouse()
 	var target := get_slot_at(mouse)
+	var fits := target >= 0 and can_place_dragged(target)
+	end_slot_drag()
+	update_hotbar_row()
 	if target >= 0:
-		if target == from:
+		if not fits:
 			return
 		# Swap the two slots.
 		preview_hotbar[from] = preview_hotbar[target]

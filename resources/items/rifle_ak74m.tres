@@ -15,4 +15,5 @@ data = ExtResource("3_data")
 price = 2700
 buy_limit = 1
 starting_count = 1
-starting_slot = 3
+starting_slot = 1
+equip_slot = 1

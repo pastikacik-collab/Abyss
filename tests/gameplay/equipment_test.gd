@@ -12,6 +12,7 @@ func run_tests() -> Variant:
 	await test_new_item_from_data_only()
 	await test_slot_changes_and_names()
 	await test_input_routing()
+	await test_respawn_keeps_moved_guns_single()
 	fixture.dispose()
 	return true
 
@@ -50,7 +51,7 @@ func test_starting_loadout_and_equip() -> void:
 	var player := await spawn(31)
 	var hotbar: ItemContainer = player.get_node("Inventory")
 	var equipment: EquipmentController = player.get_node("Equipment")
-	expect_eq(hotbar.get_hotbar_snapshot(), ["rifle_ar15", "grenade_frag", "grenade_smoke", "rifle_ak74m", "smg_mp5sd"] as Array[String],
+	expect_eq(hotbar.get_hotbar_snapshot(), ["rifle_ar15", "rifle_ak74m", ""] as Array[String],
 		"the starting loadout comes from the items' starting slots")
 	var rifle := equipment.get_current()
 	expect(rifle is Firearm, "the rifle is in hand at spawn")
@@ -59,9 +60,10 @@ func test_starting_loadout_and_equip() -> void:
 	expect(rifle.get_parent().name == "Weapon", "guns hang from the weapon grip")
 	expect(equipment.get_equippable(1) == null, "items are only built once their slot is selected")
 
-	hotbar.select_slot(1)
+	var frag_slot := ItemContainer.QUICK_SLOT_BASE
+	hotbar.select_slot(frag_slot)
 	var frag := equipment.get_current()
-	expect(frag is GrenadeThrower and frag.visible, "selecting slot 2 puts a frag in hand")
+	expect(frag is GrenadeThrower and frag.visible, "selecting the frag quick slot puts a frag in hand")
 	expect(frag.get_parent().name == "left_hand_bone", "grenades hang from the hand itself")
 	expect(not rifle.visible and is_instance_valid(rifle), "the rifle is hidden but kept")
 	expect(player.get_equipped_weapon() == null, "no gun is equipped while holding a frag")
@@ -95,10 +97,10 @@ func test_new_item_from_data_only() -> void:
 	var player := await spawn(32)
 	var hotbar: ItemContainer = player.get_node("Inventory")
 	var equipment: EquipmentController = player.get_node("Equipment")
-	hotbar.set_slot(3, "test_pistol")
-	hotbar.select_slot(3)
+	hotbar.set_slot(2, "test_pistol")
+	hotbar.select_slot(2)
 	var held := equipment.get_current()
-	expect(held is Firearm and held.name == "Slot3_test_pistol", "a data-only item is held without code changes")
+	expect(held is Firearm and held.name == "Slot2_test_pistol", "a data-only item is held without code changes")
 	expect(player.get_equipped_weapon() == held, "the player treats it as the equipped gun")
 	expect(player.weapon_equipped, "weapon_equipped follows any gun, not just the AR-15")
 	ItemRegistry.unregister("test_pistol")
@@ -108,23 +110,38 @@ func test_slot_changes_and_names() -> void:
 	var player := await spawn(33)
 	var hotbar: ItemContainer = player.get_node("Inventory")
 	var equipment: EquipmentController = player.get_node("Equipment")
-	hotbar.select_slot(2)
-	var smoke := equipment.get_current()
-	expect(smoke is GrenadeThrower, "slot 3 holds a smoke")
+	hotbar.select_slot(1)
+	var ak := equipment.get_current()
+	expect(ak is Firearm, "slot 2 holds the AK")
 	# The slot's item changes: the old held item goes, a new one takes the same slot.
-	hotbar.set_slot(2, "grenade_frag", 1)
+	hotbar.set_slot(1, "smg_mp5sd", 1)
 	var replacement := equipment.get_current()
-	expect(not is_instance_valid(smoke) or not smoke.is_inside_tree(), "the old held item leaves when its slot changes")
-	expect(replacement is GrenadeThrower and replacement.item.id == "grenade_frag", "the new item is held instead")
-	expect_eq(replacement.name, "Slot2_grenade_frag", "the replacement is named after its slot and item")
+	expect(not is_instance_valid(ak) or not ak.is_inside_tree(), "the old held item leaves when its slot changes")
+	expect(replacement is Firearm and replacement.item.id == "smg_mp5sd", "the new item is held instead")
+	expect_eq(replacement.name, "Slot1_smg_mp5sd", "the replacement is named after its slot and item")
 	# Emptying the slot leaves the hand empty.
-	hotbar.clear_slot(2)
+	hotbar.clear_slot(1)
 	expect(equipment.get_current() == null, "an empty slot holds nothing")
-	expect(equipment.get_equippable(2) == null, "the emptied slot's held item is removed")
+	expect(equipment.get_equippable(1) == null, "the emptied slot's held item is removed")
 	# Items that can't be held select fine but put nothing in hand.
-	hotbar.set_slot(4, "medkit")
-	hotbar.select_slot(4)
+	hotbar.set_slot(2, "medkit")
+	hotbar.select_slot(2)
 	expect(equipment.get_current() == null, "unknown or non-equippable items put nothing in hand")
+
+
+## A starting gun the player moved between a slot and the backpack is refilled there, not doubled.
+func test_respawn_keeps_moved_guns_single() -> void:
+	var player := await spawn(35)
+	var hotbar: ItemContainer = player.get_node("Inventory")
+	var backpack: SpatialContainer = player.get_node("Backpack")
+	var equipment: EquipmentController = player.get_node("Equipment")
+	var stack := hotbar.take_stack(1)
+	stack.state = {"chamber": "", "magazine": []}
+	expect(equipment.lay_in_backpack(stack), "the AK goes in the backpack")
+	equipment.reset_loadout()
+	expect_eq(equipment.count_carried("rifle_ak74m"), 1, "after a respawn there is still one AK")
+	expect_eq(hotbar.get_slot_item(1), "", "where the player put it")
+	expect_eq(backpack.get_item(stack.instance_id).state, {}, "loaded again")
 
 
 func test_input_routing() -> void:
@@ -140,11 +157,11 @@ func test_input_routing() -> void:
 	expect_eq(weapon.mechanism.get_round_count(), before - 1, "left click fires the held gun")
 	expect(weapon.supports_ads(), "guns aim down sights")
 	expect(equipment.current_supports_ads(), "the equipment reports ADS for a held gun")
-	player.get_node("Inventory").select_slot(1)
+	player.get_node("Inventory").select_slot(ItemContainer.QUICK_SLOT_BASE)
 	expect(not equipment.current_supports_ads(), "grenades don't aim down sights")
 	player.set_ads_active(true)
 	player.get_node("Inventory").select_slot(0)
-	player.get_node("Inventory").select_slot(1)
+	player.get_node("Inventory").select_slot(ItemContainer.QUICK_SLOT_BASE)
 	expect(not player.ads_active, "switching to a grenade drops out of ADS")
 
 	# The shot sound plays at the volume set in the rifle scene, with only a little variation.

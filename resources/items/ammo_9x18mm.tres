@@ -15,4 +15,4 @@ buy_amount = 30
 buy_limit = 30
 starting_count = 30
 starting_in_backpack = true
-starting_backpack_position_cm = Vector2(20, 30)
+starting_backpack_position_cm = Vector2(38, 5)

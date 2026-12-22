@@ -1,11 +1,11 @@
 class_name InventoryService
 extends Node
 ## Server side of every inventory edit made in the inventory window: moving items within and
-## between the hotbar, the backpack and an open crate, dropping them, and who may edit which crate.
+## between the equipment slots, the backpack and an open crate, dropping them, and who may edit which crate.
 ##
 ## A move request carries the complete proposed contents of every container it shows: the
-## backpack and a crate as layouts (with the revision they were made against), the hotbar as one
-## instance id per slot. The server takes each item's data from its own records, never from the
+## backpack and a crate as layouts (with the revision they were made against), the equipment slots
+## ("hotbar") as one instance id per slot. The server takes each item's data from its own records, never from the
 ## request, and accepts only if every item it had is placed exactly once, every layout is valid,
 ## and the revisions match. Then it commits everything at once; otherwise nothing changes.
 ## Request ids make retries safe: the same id gets the same answer and is applied at most once.
@@ -171,9 +171,9 @@ func apply_move(peer_id: int, proposals: Array) -> Dictionary:
 				touched_crates.append(crate_id)
 			"hotbar":
 				var slots: Variant = proposal.get("slots", [])
-				if not slots is Array or (slots as Array).size() != hotbar.hotbar_size:
+				if not slots is Array or (slots as Array).size() != hotbar.slots.size():
 					return refuse("bad hotbar")
-				for index in range(hotbar.hotbar_size):
+				for index in range(hotbar.slots.size()):
 					if hotbar.get_slot_item(index).is_empty():
 						continue
 					var instance_id := hotbar.get_slot_instance_id(index)
@@ -212,12 +212,14 @@ func apply_move(peer_id: int, proposals: Array) -> Dictionary:
 			if not pool.has(instance_id) or placed.has(instance_id):
 				return refuse("an item would be lost or copied")
 			placed[instance_id] = true
-	for value: Variant in hotbar_slots:
-		var instance_id := int(value)
+	for index in range(hotbar_slots.size()):
+		var instance_id := int(hotbar_slots[index])
 		if instance_id == 0:
 			continue
 		if not pool.has(instance_id) or placed.has(instance_id):
 			return refuse("an item would be lost or copied")
+		if not ItemContainer.accepts_item(index, pool[instance_id].item_id):
+			return refuse("that doesn't go in that slot")
 		placed[instance_id] = true
 	if placed.size() != pool.size():
 		return refuse("an item would be lost or copied")
@@ -247,7 +249,7 @@ func apply_move(peer_id: int, proposals: Array) -> Dictionary:
 		if not same_contents(container.items, new_items):
 			container.replace_items(new_items)
 	if hotbar_touched:
-		for index in range(hotbar.hotbar_size):
+		for index in range(hotbar.slots.size()):
 			var instance_id := int(hotbar_slots[index])
 			if instance_id == 0:
 				hotbar.clear_slot(index)

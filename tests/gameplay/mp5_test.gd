@@ -10,7 +10,7 @@ func get_player_name(_peer_id: int) -> String:
 	return "Tester"
 """
 const ITEM_ID := "smg_mp5sd"
-const SLOT := 4
+const SLOT := 1
 
 var fixture: RefCounted
 
@@ -63,7 +63,8 @@ func test_loadout_fire_and_reload() -> void:
 	equipment.switch_seconds = 0.0
 	await physics_frame
 	var inventory := player.get_node("Inventory") as ItemContainer
-	expect_eq(inventory.get_slot_item(SLOT), ITEM_ID, "the MP5SD is in the starting loadout")
+	expect(ItemContainer.accepts_item(SLOT, ITEM_ID), "the MP5SD goes in a main slot")
+	inventory.set_slot(SLOT, ITEM_ID)
 	expect_eq(equipment.count_carried("ammo_9mm"), 60, "with 60 rounds of 9mm")
 	inventory.select_slot(SLOT)
 	var smg := equipment.get_current() as Firearm

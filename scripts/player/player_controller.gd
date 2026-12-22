@@ -49,7 +49,7 @@ const LEAN_CAMERA_ROLL_DEGREES := 15.0
 @onready var interaction_service: InteractionService = get_node("/root/GameRoot/InteractionService")
 @onready var footsteps: AudioStreamPlayer3D = $Footsteps
 @onready var sprint_footsteps: AudioStreamPlayer3D = $SprintFootsteps
-## The whole inventory; its first slots are the hotbar.
+## What the player has equipped; its first slots are the hotbar.
 @onready var hotbar: ItemContainer = $Inventory
 @onready var equipment: EquipmentController = $Equipment
 
@@ -222,16 +222,17 @@ static func set_footsteps_playing(player: AudioStreamPlayer3D, should_play: bool
 
 
 func read_hotbar_selection() -> void:
-	for index in range(hotbar.hotbar_size):
-		var action := "hotbar_%d" % (index + 1)
+	for number in range(hotbar.hotbar_size + ItemContainer.QUICK_ITEMS.size()):
+		var action := "hotbar_%d" % (number + 1)
 		if InputMap.has_action(action) and Input.is_action_just_pressed(action):
-			select_hotbar_slot(index)
+			var quick := number - hotbar.hotbar_size
+			select_hotbar_slot(number if quick < 0 else ItemContainer.QUICK_SLOT_BASE + quick)
 			return
 
 
 ## Local player selection: applied immediately, then confirmed by the server.
 func select_hotbar_slot(index: int) -> void:
-	if not hotbar.select_slot(index):
+	if not equipment.can_select(index) or not hotbar.select_slot(index):
 		return
 	if not multiplayer.is_server():
 		request_hotbar_slot.rpc_id(1, index)
@@ -241,6 +242,15 @@ func select_hotbar_slot(index: int) -> void:
 func request_hotbar_slot(index: int) -> void:
 	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != peer_id:
 		return
+	if equipment.can_select(index):
+		hotbar.select_slot(index)
+	elif peer_id in multiplayer.get_peers():
+		correct_hotbar_slot.rpc_id(peer_id, hotbar.selected_slot)
+
+
+## Owner: the server refused our selection (that grenade was already gone); this is the real one.
+@rpc("authority", "call_remote", "reliable")
+func correct_hotbar_slot(index: int) -> void:
 	hotbar.select_slot(index)
 
 

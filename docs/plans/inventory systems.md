@@ -101,3 +101,11 @@ Use typed GDScript.
 ## Deferred
 
 Stacking/merging and splitting, spatial auto-sort pickup, concurrent container editing, real definition-driven sizes, equipment-slot redesign, persistence, irregular shapes, dropping inventory on death.
+
+## Equipment slots (as built, after stage 3)
+
+- The five hotbar slots became typed equipment slots: main gun 1, main gun 2, pistol, body armor, helmet (`ItemContainer.SLOT_KINDS`). An item's `equip_slot` says where it fits; the server refuses anything else. No item uses armor or helmet yet.
+- The hotbar is the first three slots and shows only the filled ones (keys 1-3).
+- Grenades stay in the backpack. Keys 4 and 5 draw a frag or a smoke (`ItemContainer.QUICK_ITEMS`); after the last one the previous gun comes back out.
+- Pickups and purchases go to the first free slot they fit, else the backpack.
+- Letting go of an item over an equipment slot puts anything it pushed on the way back in place.

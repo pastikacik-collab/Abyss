@@ -42,8 +42,8 @@ func run_tests() -> Variant:
 	shooter.state.status = player_state_script.LifeStatus.INCAPACITATED
 	expect(not weapon.fire_authoritatively(), "incapacitated player cannot fire")
 	shooter.state.status = player_state_script.LifeStatus.ALIVE
-	shooter.hotbar.clear_slot(4)
-	shooter.hotbar.select_slot(4)
+	shooter.hotbar.clear_slot(2)
+	shooter.hotbar.select_slot(2)
 	expect(not weapon.fire_authoritatively(), "holstered weapon cannot fire")
 	shooter.hotbar.select_slot(0)
 	expect(not weapon.fire_authoritatively(1, Vector3(NAN, 0.0, 0.0), 0.0, 0.0), "NaN client muzzle rejected")

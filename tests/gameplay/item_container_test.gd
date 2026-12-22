@@ -1,6 +1,6 @@
 extends "res://tests/test_case.gd"
-## Slot containers: the player's hotbar, and the generic slot storage it's built on (here with
-## extra slots past the hotbar, which only the owner hears about). Stacks, item state, and which
+## Slot containers: the player's equipment slots, and the generic slot storage it's built on (here with
+## extra slots past them, which only the owner hears about). Stacks, item state, and which
 ## changes are sent to whom.
 
 
@@ -11,35 +11,41 @@ func run_tests() -> Variant:
 	test_item_state()
 	test_sync_bookkeeping()
 	test_client_applies_server_slots()
-	test_hotbar_pickup_slot()
+	test_equipping()
 	return true
 
 
-func test_hotbar_pickup_slot() -> void:
+func test_equipping() -> void:
 	var inventory := make_container()
+	for index in range(5):
+		expect_eq(ItemContainer.accepts_item(index, "rifle_ar15"), index < 2, "a rifle fits the main slots only (slot %d)" % index)
+		expect_eq(ItemContainer.accepts_item(index, "pistol_glock17"), index == 2, "a pistol fits the pistol slot only (slot %d)" % index)
+		expect(not ItemContainer.accepts_item(index, "ammo_556"), "ammo fits none (slot %d)" % index)
+		expect(not ItemContainer.accepts_item(index, "unknown_item"), "nor do unknown items (slot %d)" % index)
+	expect(not ItemContainer.accepts_item(-1, "rifle_ar15") and not ItemContainer.accepts_item(5, "rifle_ar15"), "nothing fits outside the equipment slots")
+
 	inventory.set_slot(0, "rifle_ar15")
-	inventory.set_slot(1, "ammo_556", 10)
-	var stack := ItemStack.new("ammo_556", 30, {"note": "x"}, 77)
-	expect_eq(inventory.add_to_free_hotbar_slot(stack), 2, "goes in the first empty hotbar slot")
-	expect_eq(inventory.get_slot_count(1), 10, "it doesn't merge into the matching stack")
-	expect_eq(inventory.get_slot_count(2), 30, "it keeps its count")
-	expect_eq(inventory.get_slot_state(2), {"note": "x"}, "and its state")
-	expect_eq(inventory.get_slot_instance_id(2), 77, "and its instance id")
-	expect_eq(inventory.take_stack(2).instance_id, 77, "taking it out keeps the instance id")
-	expect_eq(inventory.get_slot_instance_id(2), 0, "an emptied slot has no instance id")
+	expect_eq(inventory.equip_in_free_slot(ItemStack.new("rifle_ak74m", 1, {"note": "x"}, 77)), 1, "a second rifle goes in the second main slot")
+	expect_eq(inventory.get_slot_state(1), {"note": "x"}, "with its state")
+	expect_eq(inventory.get_slot_instance_id(1), 77, "and its instance id")
+	expect_eq(inventory.equip_in_free_slot(ItemStack.new("smg_mp5sd", 1)), -1, "a third main gun has no slot")
+	expect_eq(inventory.equip_in_free_slot(ItemStack.new("pistol_glock17", 1)), 2, "a pistol still does")
+	expect_eq(inventory.equip_in_free_slot(ItemStack.new("grenade_frag", 1)), -1, "grenades aren't equipped")
+	expect_eq(inventory.equip_in_free_slot(null), -1, "no stack, no slot")
+	expect_eq(inventory.take_stack(1).instance_id, 77, "taking it out keeps the instance id")
+	expect_eq(inventory.get_slot_instance_id(1), 0, "an emptied slot has no instance id")
 	inventory.set_slot(0, "rifle_ar15", 1, {}, 5)
 	inventory.set_slot(0, "rifle_ar15", 1, {"rounds": 3})
 	expect_eq(inventory.get_slot_instance_id(0), 5, "refilling the same item keeps its instance id")
-	for index in range(inventory.hotbar_size):
-		if inventory.get_slot_item(index).is_empty():
-			inventory.set_slot(index, "filler")
-	expect_eq(inventory.add_to_free_hotbar_slot(ItemStack.new("grenade_frag", 1)), -1, "a full hotbar takes nothing")
-	expect_eq(inventory.count_item("grenade_frag"), 0, "not even into a free slot past the hotbar")
-	expect_eq(inventory.add_to_free_hotbar_slot(null), -1, "no stack, no slot")
+
+	expect(inventory.select_slot(ItemContainer.QUICK_SLOT_BASE), "a quick slot can be selected")
+	expect(not inventory.select_slot(3), "armor can't be")
+	expect_eq(ItemContainer.get_quick_item(ItemContainer.QUICK_SLOT_BASE), "grenade_frag", "the first quick slot is the frag")
+	expect_eq(ItemContainer.get_quick_item(0), "", "a gun slot is no quick slot")
 	inventory.queue_free()
 
 
-## 17 slots: the 5 hotbar slots plus 12 owner-only ones, to test both kinds.
+## 17 slots: the 5 equipment slots plus 12 owner-only ones, to test both kinds.
 func make_container() -> ItemContainer:
 	var container := ItemContainer.new()
 	container.slot_count = 17
@@ -49,9 +55,8 @@ func make_container() -> ItemContainer:
 
 func test_stacking() -> void:
 	var inventory := make_container()
-	expect_eq(inventory.hotbar_size, 5, "five hotbar slots")
-	expect_eq(ItemContainer.new().slot_count, 5, "by default a container is just the hotbar")
-	expect(inventory.is_hotbar_slot(4) and not inventory.is_hotbar_slot(5), "slots 0-4 are the hotbar")
+	expect(inventory.is_hotbar_slot(2) and not inventory.is_hotbar_slot(3), "slots 0-2 are the hotbar")
+	expect(ItemContainer.is_equipment_slot(4) and not ItemContainer.is_equipment_slot(5), "slots 0-4 are equipment")
 
 	expect_eq(inventory.add_item("ammo_556", 100), 100, "ammo goes in")
 	expect_eq(inventory.add_item("ammo_556", 50), 50, "more ammo goes in")

@@ -12,9 +12,9 @@ func get_player_name(_peer_id: int) -> String:
 """
 const ALIVE := 0
 const GRENADE_ITEM := "grenade_frag"
-const GRENADE_SLOT := 1
+const GRENADE_SLOT := ItemContainer.QUICK_SLOT_BASE
 const SMOKE_ITEM := "grenade_smoke"
-const SMOKE_SLOT := 2
+const SMOKE_SLOT := ItemContainer.QUICK_SLOT_BASE + 1
 
 var fixture: RefCounted
 
@@ -103,6 +103,10 @@ func thrower_of(player: Node, slot: int = GRENADE_SLOT) -> GrenadeThrower:
 	return equipment.get_equippable(slot) as GrenadeThrower
 
 
+func grenades_left(player: Node, slot: int) -> int:
+	return (player.get_node("Backpack") as SpatialContainer).count_item(ItemContainer.get_quick_item(slot))
+
+
 func live_grenades() -> int:
 	return int(fixture.grenades.call("get_live_grenade_count"))
 
@@ -110,8 +114,8 @@ func live_grenades() -> int:
 func test_starting_grenades() -> void:
 	var player := fresh_player(1, Vector3(0.0, 0.0, 0.0))
 	var hotbar: Node = player.get_node("Inventory")
-	expect_eq(hotbar.call("get_slot_item", GRENADE_SLOT), GRENADE_ITEM, "players spawn with frags in slot 2")
-	expect_eq(hotbar.call("get_slot_count", GRENADE_SLOT), 2, "players spawn with 2 frags")
+	expect_eq(ItemContainer.get_quick_item(GRENADE_SLOT), GRENADE_ITEM, "the first quick slot draws frags")
+	expect_eq(grenades_left(player, GRENADE_SLOT), 2, "players spawn with 2 frags")
 	hotbar.call("select_slot", GRENADE_SLOT)
 	expect(not bool(player.get("weapon_equipped")), "selecting the grenade slot holsters the rifle")
 
@@ -131,7 +135,7 @@ func test_pin_throw_and_cancel() -> void:
 	for _frame in range(5):
 		await physics_frame
 	expect_eq(int(player.get_node("State").get("status")), ALIVE, "a held grenade never goes off")
-	expect_eq(hotbar.call("get_slot_count", GRENADE_SLOT), 2, "equipping doesn't use a grenade")
+	expect_eq(grenades_left(player, GRENADE_SLOT), 2, "equipping doesn't use a grenade")
 
 	# Winding up pulls the pin; switching away mid wind-up puts it back.
 	expect(thrower.call("server_wind_up"), "right click winds up the throw")
@@ -155,7 +159,7 @@ func test_pin_throw_and_cancel() -> void:
 	# Releasing throws one live grenade with the full fuse (the lever flies off on release).
 	expect(thrower.call("server_throw", 0.0, 0.3), "releasing right click throws")
 	expect_eq(live_grenades(), 1, "a throw spawns one live grenade")
-	expect_eq(hotbar.call("get_slot_count", GRENADE_SLOT), 1, "a throw uses one grenade")
+	expect_eq(grenades_left(player, GRENADE_SLOT), 1, "a throw uses one grenade")
 	var thrown: Array = fixture.grenades.get_children().filter(func(n: Node) -> bool: return n is Grenade)
 	if thrown.size() == 1:
 		var definition: GrenadeDefinition = load("res://resources/weapons/frag_grenade.tres")
@@ -173,7 +177,12 @@ func test_pin_throw_and_cancel() -> void:
 	# Throw the last grenade: the slot empties and nothing is left in hand.
 	thrower.call("server_wind_up")
 	thrower.call("server_throw", 0.0, 0.3)
-	expect_eq(hotbar.call("get_slot_item", GRENADE_SLOT), "", "the last throw empties the slot")
+	expect_eq(grenades_left(player, GRENADE_SLOT), 0, "the last throw uses the last grenade")
+	expect_eq(int(hotbar.get("selected_slot")), 0, "and the gun comes back out")
+	expect(bool(player.get("weapon_equipped")), "in hand")
+	expect(not (player.get_node("Equipment") as EquipmentController).can_select(GRENADE_SLOT), "with no frags left they can't be drawn")
+	player.call("request_hotbar_slot", GRENADE_SLOT)
+	expect_eq(int(hotbar.get("selected_slot")), 0, "and the server refuses to")
 	expect_eq(live_grenades(), 2, "the last grenade is still thrown even though its slot empties")
 	expect(thrower.pulled_definition == null, "with no grenades left, nothing is in hand")
 	thrower.set("last_throw_msec", -100000)
@@ -337,8 +346,8 @@ func test_smoke_throw() -> void:
 	clear_grenades()
 	var player := fresh_player(11, Vector3(60.0, 0.0, 0.0))
 	var hotbar: Node = player.get_node("Inventory")
-	expect_eq(hotbar.call("get_slot_item", SMOKE_SLOT), SMOKE_ITEM, "players spawn with smoke in slot 3")
-	expect_eq(hotbar.call("get_slot_count", SMOKE_SLOT), 2, "players spawn with 2 smokes")
+	expect_eq(ItemContainer.get_quick_item(SMOKE_SLOT), SMOKE_ITEM, "the second quick slot draws smokes")
+	expect_eq(grenades_left(player, SMOKE_SLOT), 2, "players spawn with 2 smokes")
 	hotbar.call("select_slot", SMOKE_SLOT)
 	var thrower := thrower_of(player, SMOKE_SLOT)
 	expect(thrower.item.id == SMOKE_ITEM, "the smoke slot holds a smoke grenade")
@@ -349,8 +358,8 @@ func test_smoke_throw() -> void:
 	expect(thrower.call("server_release_lever"), "the smoke's lever can be let go")
 	expect_near(float(thrower.get("fuse_remaining")), float(pulled.get("fuse_time")), 0.001, "smoke uses its own fuse")
 	expect(thrower.call("server_throw", 0.0, 0.3), "the smoke grenade can be thrown")
-	expect_eq(hotbar.call("get_slot_count", SMOKE_SLOT), 1, "a smoke throw uses one smoke")
-	expect_eq(hotbar.call("get_slot_count", GRENADE_SLOT), 2, "throwing smoke leaves the frags alone")
+	expect_eq(grenades_left(player, SMOKE_SLOT), 1, "a smoke throw uses one smoke")
+	expect_eq(grenades_left(player, GRENADE_SLOT), 2, "throwing smoke leaves the frags alone")
 	var thrown: Array = fixture.grenades.get_children().filter(func(n: Node) -> bool: return n is Grenade)
 	expect_eq(thrown.size(), 1, "one smoke grenade is in the world")
 	if thrown.size() == 1:
@@ -409,7 +418,7 @@ func test_switching_away_while_cooking_drops_it() -> void:
 	thrower.call("server_release_lever")
 	hotbar.call("select_slot", 0)
 	expect_eq(live_grenades(), 1, "switching away with the lever gone drops the live grenade")
-	expect_eq(hotbar.call("get_slot_count", GRENADE_SLOT), 1, "the dropped grenade is used up")
+	expect_eq(grenades_left(player, GRENADE_SLOT), 1, "the dropped grenade is used up")
 	expect(not bool(thrower.get("lever_released")), "nothing is cooking in hand any more")
 
 	# Switching away mid wind-up with the lever held just puts the pin back.
@@ -418,7 +427,7 @@ func test_switching_away_while_cooking_drops_it() -> void:
 	thrower.call("server_wind_up")
 	hotbar.call("select_slot", 0)
 	expect_eq(live_grenades(), 1, "switching away with the lever held drops nothing")
-	expect_eq(hotbar.call("get_slot_count", GRENADE_SLOT), 1, "and keeps the grenade")
+	expect_eq(grenades_left(player, GRENADE_SLOT), 1, "and keeps the grenade")
 	expect(not bool(thrower.get("winding")), "the wind-up is cancelled")
 	clear_grenades()
 

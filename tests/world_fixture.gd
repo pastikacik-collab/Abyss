@@ -18,14 +18,13 @@ var inventory_service: InventoryService
 var loot_crates: Node3D
 
 ## The loadout every test player spawns with, whatever the item files say, so tuning the game's
-## loadout doesn't break tests. item id -> [count, hotbar slot] or [count, backpack position cm].
+## loadout doesn't break tests. item id -> [count, equipment slot] or [count, backpack position cm].
 ## Items not listed start with nothing.
 const TEST_LOADOUT := {
 	"rifle_ar15": [1, 0],
-	"grenade_frag": [2, 1],
-	"grenade_smoke": [2, 2],
-	"rifle_ak74m": [1, 3],
-	"smg_mp5sd": [1, 4],
+	"rifle_ak74m": [1, 1],
+	"grenade_frag": [2, Vector2(90.0, 5.0)],
+	"grenade_smoke": [2, Vector2(97.0, 5.0)],
 	"ammo_556": [60, Vector2(5.0, 2.5)],
 	"ammo_545": [60, Vector2(16.0, 2.5)],
 	"ammo_9mm": [60, Vector2(27.0, 2.5)],

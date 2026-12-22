@@ -1,7 +1,7 @@
 class_name GrenadeThrower
 extends Equippable
 ## A grenade in hand (frag, smoke, ...): the item's equip scene. The EquipmentController keeps one
-## per grenade slot. The server owns the fuse, the throw and the count; the owning client predicts
+## per kind, on a quick slot: the grenades themselves lie in the backpack. The server owns the fuse, the throw and the count; the owning client predicts
 ## its own state and sends requests.
 ##
 ## Flow (while this slot is selected):
@@ -55,9 +55,7 @@ func get_definition() -> GrenadeDefinition:
 
 
 func get_slot_count() -> int:
-	if equipment == null or equipment.inventory == null:
-		return 0
-	return equipment.inventory.get_slot_count(slot_index)
+	return equipment.get_count_in(slot_index) if equipment != null and equipment.inventory != null else 0
 
 
 func on_equipped() -> void:
@@ -240,7 +238,7 @@ func drop_live_grenade() -> void:
 	spawn_live_grenade(feet, Vector3.ZERO, remaining, held)
 
 
-## Takes the grenade in hand out of this slot and clears the wind-up and fuse. If more are left,
+## Takes the grenade in hand out of the backpack and clears the wind-up and fuse. If more are left,
 ## the next one comes up with its pin in.
 func use_held_grenade() -> void:
 	set_hold_state(false, false)

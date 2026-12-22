@@ -1,6 +1,7 @@
 class_name EquipmentController
 extends Node
-## Turns the hotbar (the first slots of the player's inventory) into held items. For each slot whose item has an equip_scene it keeps
+## Turns the hotbar (the equipped guns) and the quick slots (grenades drawn from the backpack) into
+## held items. For each slot whose item has an equip_scene it keeps
 ## one Equippable instance (named by slot and item, so every peer gets the same node path for its
 ## RPCs), shows the selected one, and routes the owning player's input to it. Also owns the
 ## starting loadout.
@@ -27,6 +28,8 @@ var hand_mount: Node3D
 ## Slot index -> live instance for that slot's item.
 var equippables: Dictionary[int, Equippable] = {}
 var current: Equippable
+## The gun slot to go back to when a quick slot runs out.
+var last_hotbar_slot: int = 0
 var right_button_was_down: bool = false
 var initialized: bool = false
 ## Seconds to bring out another item before it can be used. Spawning with it in hand is instant.
@@ -58,6 +61,8 @@ func initialize() -> void:
 	inventory.slots_changed.connect(_on_slots_changed)
 	inventory.selected_slot_changed.connect(_on_selected_slot_changed)
 	inventory.slot_state_replaced.connect(_on_slot_state_replaced)
+	if backpack != null:
+		backpack.layout_changed.connect(_on_backpack_changed)
 	refresh()
 	finish_switch()
 
@@ -97,14 +102,40 @@ func refresh() -> void:
 		return
 	for slot in equippables.keys():
 		var instance: Equippable = equippables[slot]
-		if instance.item == null or inventory.get_slot_item(slot) != instance.item.id:
+		if instance.item == null or get_item_in(slot) != instance.item.id:
 			remove_equippable(slot)
 	var selected := inventory.selected_slot
 	if not equippables.has(selected):
-		var item := ItemRegistry.get_item(inventory.get_slot_item(selected))
+		var item := ItemRegistry.get_item(get_item_in(selected))
 		if item != null and item.is_equippable():
 			create_equippable(selected, item)
 	set_current(equippables.get(selected) as Equippable)
+
+
+## The item a hotbar or quick slot puts in hand.
+func get_item_in(slot: int) -> String:
+	if ItemContainer.is_quick_slot(slot):
+		return ItemContainer.get_quick_item(slot)
+	return inventory.get_slot_item(slot)
+
+
+## How many of that item are left. Only the server and the owner know a backpack; other peers trust
+## the server not to select an empty quick slot.
+func get_count_in(slot: int) -> int:
+	if not ItemContainer.is_quick_slot(slot):
+		return inventory.get_slot_count(slot)
+	if not knows_backpack():
+		return 1
+	return backpack.count_item(ItemContainer.get_quick_item(slot)) if backpack != null else 0
+
+
+func knows_backpack() -> bool:
+	return multiplayer.is_server() or int(player.get("peer_id")) == multiplayer.get_unique_id()
+
+
+## A gun slot can always be selected (empty = bare hands), a quick slot only with something to draw.
+func can_select(slot: int) -> bool:
+	return not ItemContainer.is_quick_slot(slot) or get_count_in(slot) > 0
 
 
 func create_equippable(slot: int, item: ItemDefinition) -> Equippable:
@@ -178,17 +209,17 @@ func handle_local_input() -> void:
 
 # --- Loadout and slot sync ---------------------------------------------------------------------
 
-## Puts every item's starting stack in the hotbar: its starting_slot if free (or already
-## holding it), else the first free slot. A stack that's already there is refilled and its item
-## state (a gun's rounds) reset. Deterministic, so every peer builds the same hotbar. Items that
-## start in the backpack go there instead, on the server only. Returns the hotbar slots filled.
+## Equips every starting item: in its starting_slot if free, else the first free slot it fits. An
+## item the player still has is refilled where it is and its state (a gun's rounds) reset.
+## Deterministic, so every peer builds the same slots. Items that start in the backpack go there
+## instead, on the server only. Returns the slots filled.
 func give_starting_loadout() -> Array[int]:
 	var filled: Array[int] = []
 	var starting_items: Array[ItemDefinition] = []
 	for item in ItemRegistry.get_all():
 		if item.starting_count <= 0:
 			continue
-		if item.starting_in_backpack:
+		if item.starting_in_backpack and not inventory.slots.has(item.id):
 			give_starting_backpack_item(item)
 		else:
 			starting_items.append(item)
@@ -200,9 +231,18 @@ func give_starting_loadout() -> Array[int]:
 	)
 	for item in starting_items:
 		var slot := inventory.slots.find(item.id)
+		if slot == -1 and refill_in_backpack(item):
+			continue
 		if slot == -1:
 			var wanted := item.starting_slot
-			slot = wanted if wanted >= 0 and inventory.get_slot_item(wanted).is_empty() else inventory.slots.find("")
+			if (
+				ItemContainer.accepts_item(wanted, item.id)
+				and inventory.is_valid_slot(wanted)
+				and inventory.get_slot_item(wanted).is_empty()
+			):
+				slot = wanted
+			else:
+				slot = inventory.find_free_slot_for(item.id)
 		if slot == -1:
 			continue
 		var saved_state := inventory.get_slot_state(slot)
@@ -218,19 +258,29 @@ func give_starting_loadout() -> Array[int]:
 ## Server: refills a starting backpack item (the first one of its kind), or puts it back at its
 ## starting position if it's gone and the spot is free.
 func give_starting_backpack_item(item: ItemDefinition) -> void:
-	if backpack == null or not multiplayer.is_server():
+	if backpack == null or not multiplayer.is_server() or refill_in_backpack(item):
 		return
-	var count := mini(item.starting_count, item.max_stack)
-	for existing in backpack.items:
-		if existing.item_id == item.id:
-			backpack.set_item_count(existing.instance_id, count)
-			return
-	var placed := SpatialItem.new(ItemInstanceIds.allocate(), item.id, count)
+	var placed := SpatialItem.new(ItemInstanceIds.allocate(), item.id, mini(item.starting_count, item.max_stack))
 	placed.set_transform_cm(item.starting_backpack_position_cm, 0.0)
 	backpack.add_item(placed)
 
 
-## Matching items carried: hotbar plus backpack.
+## Server: resets the first backpack item of this kind to its starting count and a fresh state.
+## False if the backpack has none.
+func refill_in_backpack(item: ItemDefinition) -> bool:
+	if backpack == null or not multiplayer.is_server():
+		return false
+	for existing in backpack.items:
+		if existing.item_id == item.id:
+			var had_state := not existing.state.is_empty()
+			existing.state = {}
+			if not backpack.set_item_count(existing.instance_id, mini(item.starting_count, item.max_stack)) and had_state:
+				backpack.mark_changed()
+			return true
+	return false
+
+
+## Matching items carried: equipped plus backpack.
 func count_carried(item_id: String) -> int:
 	var total := inventory.count_item(item_id) if inventory != null else 0
 	if backpack != null:
@@ -279,56 +329,34 @@ func gets_starting_loadout() -> bool:
 	return player == null or not "gets_starting_loadout" in player or bool(player.get("gets_starting_loadout"))
 
 
-## Server: puts a bought item where it belongs (ammo in the backpack first, everything else in the
-## hotbar first) and tells the peers. All or nothing: false, with nothing changed, if it fits
-## neither place.
+## Server: equips a bought item if a slot it fits is free, else puts it in the backpack, and tells
+## the peers. All or nothing: false, with nothing changed, if there's no room.
 func give_bought(item: ItemDefinition, count: int) -> bool:
 	if item == null or count <= 0 or count > item.max_stack:
 		return false
-	var placed := false
-	if item.kind == ItemDefinition.Kind.AMMO:
-		placed = add_to_backpack(item, count) or add_to_hotbar(item, count)
-	else:
-		placed = add_to_hotbar(item, count) or add_to_backpack(item, count)
+	var slot := inventory.find_free_slot_for(item.id)
+	var placed := (
+		inventory.set_slot(slot, item.id, count, {}, ItemInstanceIds.allocate()) if slot >= 0
+		else add_to_backpack(item, count)
+	)
 	if placed:
 		flush_carried()
 		refresh()
 	return placed
 
 
-## Tops up matching hotbar stacks, then uses empty hotbar slots; only if all of it fits.
-func add_to_hotbar(item: ItemDefinition, count: int) -> bool:
-	var hotbar_slots := mini(inventory.hotbar_size, inventory.slots.size())
-	var room := 0
-	for slot in range(hotbar_slots):
-		var slot_item := inventory.get_slot_item(slot)
-		if slot_item.is_empty():
-			room += item.max_stack
-		elif item.is_stackable() and slot_item == item.id and inventory.get_slot_state(slot).is_empty():
-			room += item.max_stack - inventory.get_slot_count(slot)
-	if room < count:
+## Server: takes in a whole item (picked up from the ground), keeping its count, state and instance
+## id: into the first empty equipment slot it fits, else the backpack. False if neither has room.
+func take_in(stack: ItemStack) -> bool:
+	if stack == null or stack.is_empty():
 		return false
-	var remaining := count
-	if item.is_stackable():
-		for slot in range(hotbar_slots):
-			if remaining <= 0:
-				break
-			if inventory.get_slot_item(slot) == item.id and inventory.get_slot_state(slot).is_empty():
-				var moved := mini(item.max_stack - inventory.get_slot_count(slot), remaining)
-				inventory.set_slot_count(slot, inventory.get_slot_count(slot) + moved)
-				remaining -= moved
-	for slot in range(hotbar_slots):
-		if remaining <= 0:
-			break
-		if inventory.get_slot_item(slot).is_empty():
-			var placed := mini(item.max_stack, remaining)
-			inventory.set_slot(slot, item.id, placed, {}, ItemInstanceIds.allocate())
-			remaining -= placed
+	if inventory.equip_in_free_slot(stack) == -1 and not lay_in_backpack(stack):
+		return false
+	flush_carried()
 	return true
 
 
-## Tops up a matching backpack stack that can take all of it, else lays a new stack down at the
-## lowest free spot (upright or turned a quarter).
+## Tops up a matching backpack stack that can take all of it, else lays a new stack down.
 func add_to_backpack(item: ItemDefinition, count: int) -> bool:
 	if backpack == null:
 		return false
@@ -336,11 +364,18 @@ func add_to_backpack(item: ItemDefinition, count: int) -> bool:
 		for existing in backpack.items:
 			if existing.item_id == item.id and existing.state.is_empty() and existing.count + count <= item.max_stack:
 				return backpack.set_item_count(existing.instance_id, existing.count + count)
-	var placed := SpatialItem.new(ItemInstanceIds.allocate(), item.id, count)
+	return lay_in_backpack(ItemStack.new(item.id, count, {}, ItemInstanceIds.allocate()))
+
+
+## Lays an item in the backpack at the lowest free spot (upright or turned a quarter).
+func lay_in_backpack(stack: ItemStack) -> bool:
+	if backpack == null:
+		return false
+	var placed := SpatialItem.new(stack.instance_id, stack.item_id, stack.count, stack.state)
+	var size_cm := SpatialItem.size_of(stack.item_id)
 	var step := BACKPACK_SEARCH_STEP_CM
 	for angle: float in [0.0, PI / 2.0]:
-		var turned := angle > 0.0
-		var half := (Vector2(item.size_cm.y, item.size_cm.x) if turned else item.size_cm) / 2.0
+		var half := (Vector2(size_cm.y, size_cm.x) if angle > 0.0 else size_cm) / 2.0
 		var y := half.y
 		while y <= backpack.size_cm.y - half.y + 0.01:
 			var x := half.x
@@ -353,7 +388,7 @@ func add_to_backpack(item: ItemDefinition, count: int) -> bool:
 	return false
 
 
-## Server: empties the hotbar and the backpack (a new match or half time in Team Deathmatch).
+## Server: empties the equipment slots and the backpack (a new match or half time in Team Deathmatch).
 func clear_carried() -> void:
 	for slot in range(inventory.slots.size()):
 		if not inventory.get_slot_item(slot).is_empty():
@@ -364,8 +399,13 @@ func clear_carried() -> void:
 	refresh()
 
 
-## Server: takes one item from a slot and tells the peers.
+## Server: takes one item from a slot (from the backpack for a quick slot) and tells the peers.
 func consume_from_slot(slot: int) -> bool:
+	if ItemContainer.is_quick_slot(slot):
+		if backpack == null or backpack.take_item(ItemContainer.get_quick_item(slot), 1) == 0:
+			return false
+		backpack.flush_sync()
+		return true
 	if not inventory.consume_from_slot(slot):
 		return false
 	inventory.flush_sync()
@@ -376,8 +416,16 @@ func _on_slots_changed(_slots: Array[String]) -> void:
 	refresh()
 
 
-func _on_selected_slot_changed(_index: int) -> void:
+func _on_selected_slot_changed(index: int) -> void:
+	if inventory.is_hotbar_slot(index):
+		last_hotbar_slot = index
 	refresh()
+
+
+## Server and owner: the last grenade is gone, so the gun comes back out.
+func _on_backpack_changed() -> void:
+	if knows_backpack() and not can_select(inventory.selected_slot):
+		inventory.select_slot(last_hotbar_slot)
 
 
 func _on_slot_state_replaced(slot: int) -> void:

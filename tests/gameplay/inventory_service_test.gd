@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## Server-checked inventory moves: within and between the hotbar, backpack and a crate; drops;
+## Server-checked inventory moves: within and between the equipment slots, backpack and a crate; drops;
 ## who may edit a crate; and requests that must change nothing.
 
 var fixture: RefCounted
@@ -18,8 +18,8 @@ func run_tests() -> Variant:
 	hotbar = player.get_node("Inventory")
 	backpack = player.get_node("Backpack")
 	await physics_frame
-	# These tests move things into the last hotbar slot and around two ammo boxes: start from that.
-	hotbar.clear_slot(4)
+	# These tests move things around two ammo boxes and a pistol: start from that.
+	hotbar.set_slot(2, "pistol_glock17", 1, {}, ItemInstanceIds.allocate())
 	backpack.take_item("ammo_9mm", backpack.count_item("ammo_9mm"))
 
 	test_instance_ids()
@@ -52,7 +52,7 @@ func backpack_proposal(items: Array[SpatialItem], revision: int = -1) -> Diction
 
 func hotbar_slots() -> Array:
 	var slots: Array = []
-	for index in range(hotbar.hotbar_size):
+	for index in range(hotbar.slots.size()):
 		slots.append(hotbar.get_slot_instance_id(index) if not hotbar.get_slot_item(index).is_empty() else 0)
 	return slots
 
@@ -103,7 +103,7 @@ func test_refused_moves_change_nothing() -> void:
 
 	var copied := backpack.get_layout_copy()
 	var slots := hotbar_slots()
-	slots[4] = copied[0].instance_id
+	slots[3] = copied[0].instance_id
 	expect(not bool(move([backpack_proposal(copied), {"container": "hotbar", "slots": slots}]).accepted), "an item in two places is refused")
 
 	var unknown := backpack.get_layout_copy()
@@ -161,22 +161,37 @@ func test_hotbar_and_backpack() -> void:
 			back.remove_at(index)
 			break
 	slots = hotbar_slots()
-	slots[4] = rifle_id
+	slots[0] = rifle_id
 	result = move([backpack_proposal(back), {"container": "hotbar", "slots": slots}])
 	expect(bool(result.accepted), "backpack -> hotbar is accepted: %s" % result.reason)
-	expect_eq(hotbar.get_slot_item(4), "rifle_ar15", "the rifle is in slot 5")
-	expect_eq(hotbar.get_slot_instance_id(4), rifle_id, "the same rifle")
-	expect_eq(Array(hotbar.get_slot_state(4).get("magazine", [])).size(), 2, "still loaded the same")
+	expect_eq(hotbar.get_slot_item(0), "rifle_ar15", "the rifle is in slot 1")
+	expect_eq(hotbar.get_slot_instance_id(0), rifle_id, "the same rifle")
+	expect_eq(Array(hotbar.get_slot_state(0).get("magazine", [])).size(), 2, "still loaded the same")
 	expect(backpack.get_item(rifle_id) == null, "and gone from the backpack")
 
 	slots = hotbar_slots()
-	var swapped: Variant = slots[4]
-	slots[4] = slots[1]
+	var swapped: Variant = slots[0]
+	slots[0] = slots[1]
 	slots[1] = swapped
-	expect(bool(move([{"container": "hotbar", "slots": slots}]).accepted), "swapping hotbar slots is accepted")
+	expect(bool(move([{"container": "hotbar", "slots": slots}]).accepted), "swapping the main guns is accepted")
 	expect_eq(hotbar.get_slot_item(1), "rifle_ar15", "the rifle moved to slot 2")
-	expect_eq(hotbar.get_slot_item(4), "grenade_frag", "and the frags to slot 5")
-	expect_eq(hotbar.get_slot_count(4), 2, "both of them")
+	expect_eq(hotbar.get_slot_item(0), "rifle_ak74m", "and the AK to slot 1")
+
+	# Items only go in slots they fit.
+	for wrong_slot in [2, 3, 4]:
+		slots = hotbar_slots()
+		swapped = slots[1]
+		slots[1] = slots[wrong_slot]
+		slots[wrong_slot] = swapped
+		result = move([{"container": "hotbar", "slots": slots}])
+		expect(not bool(result.accepted) and str(result.reason).contains("slot"), "a rifle is refused in slot %d" % (wrong_slot + 1))
+	expect_eq(hotbar.get_slot_item(1), "rifle_ar15", "and stays where it was")
+	layout = backpack.get_layout_copy()
+	slots = hotbar_slots()
+	slots[4] = layout[0].instance_id
+	layout.remove_at(0)
+	expect(not bool(move([backpack_proposal(layout), {"container": "hotbar", "slots": slots}]).accepted), "ammo is refused in the helmet slot")
+	expect_eq(hotbar.get_slot_item(4), "", "which stays empty")
 
 
 func test_crate() -> void:

@@ -1,11 +1,17 @@
 class_name ItemContainer
 extends Node
-## Slot-based item storage. On a player it is the hotbar: `hotbar_size` slots that can be
-## selected and held, visible to every peer. The backpack is a separate SpatialContainer.
-## Slots past `hotbar_size` still work (sent to the owner only), but players have none.
+## Slot-based item storage. On a player it holds what is equipped: main gun 1, main gun 2, pistol,
+## body armor, helmet (SLOT_KINDS). The first `hotbar_size` slots (the guns) are the hotbar: they
+## can be selected and held. The backpack is a separate SpatialContainer.
 ##
-## The server changes it and calls `flush_sync()` to send the changed slots out: hotbar slots to
-## every peer, other slots to the owner only. The starting loadout is built the same way on
+## `accepts_item` says what may go in a slot. Everything that places items for a player checks it;
+## `set_slot` itself doesn't.
+##
+## Besides the hotbar slots, a quick slot can be selected: it holds nothing itself, but stands for
+## one kind of item (QUICK_ITEMS) drawn from the backpack.
+##
+## The server changes it and calls `flush_sync()` to send the changed slots out: equipment slots to
+## every peer, any slots past them to the owner only. The starting loadout is built the same way on
 ## every peer, so it needs no sync.
 
 signal slots_changed(slots: Array[String])
@@ -14,7 +20,21 @@ signal selected_slot_changed(index: int)
 ## saves its own state.
 signal slot_state_replaced(index: int)
 
-@export_range(1, 10) var hotbar_size: int = 5
+## What each equipment slot takes, and its name on screen.
+const SLOT_KINDS: Array[ItemDefinition.EquipSlot] = [
+	ItemDefinition.EquipSlot.MAIN,
+	ItemDefinition.EquipSlot.MAIN,
+	ItemDefinition.EquipSlot.PISTOL,
+	ItemDefinition.EquipSlot.ARMOR,
+	ItemDefinition.EquipSlot.HELMET,
+]
+const SLOT_NAMES: Array[String] = ["Main gun 1", "Main gun 2", "Pistol", "Body armor", "Helmet"]
+## Items drawn straight from the backpack, on the number keys after the hotbar's (4, 5, ...).
+const QUICK_ITEMS: Array[String] = ["grenade_frag", "grenade_smoke"]
+## Selection index of the first quick slot; far past any real slot.
+const QUICK_SLOT_BASE := 100
+
+@export_range(1, 10) var hotbar_size: int = 3
 @export_range(1, 60) var slot_count: int = 5
 
 ## Item id per slot ("" = empty), its stack size, its per-item state, and the instance id of the
@@ -48,7 +68,8 @@ func resize_slots() -> void:
 		slot_counts[index] = 0
 		slot_states[index] = {}
 		slot_instance_ids[index] = 0
-	selected_slot = clampi(selected_slot, 0, hotbar_size - 1)
+	if not is_quick_slot(selected_slot):
+		selected_slot = clampi(selected_slot, 0, hotbar_size - 1)
 
 
 func is_valid_slot(index: int) -> bool:
@@ -57,6 +78,33 @@ func is_valid_slot(index: int) -> bool:
 
 func is_hotbar_slot(index: int) -> bool:
 	return index >= 0 and index < mini(hotbar_size, slots.size())
+
+
+static func is_equipment_slot(index: int) -> bool:
+	return index >= 0 and index < SLOT_KINDS.size()
+
+
+## Whether this kind of item may be equipped in this slot.
+static func accepts_item(index: int, item_id: String) -> bool:
+	var item := ItemRegistry.get_item(item_id)
+	return item != null and is_equipment_slot(index) and item.equip_slot == SLOT_KINDS[index]
+
+
+static func is_quick_slot(index: int) -> bool:
+	return index >= QUICK_SLOT_BASE and index < QUICK_SLOT_BASE + QUICK_ITEMS.size()
+
+
+## The item a quick slot draws, or "".
+static func get_quick_item(index: int) -> String:
+	return QUICK_ITEMS[index - QUICK_SLOT_BASE] if is_quick_slot(index) else ""
+
+
+## The first empty equipment slot this item fits, or -1.
+func find_free_slot_for(item_id: String) -> int:
+	for index in range(slots.size()):
+		if slots[index].is_empty() and accepts_item(index, item_id):
+			return index
+	return -1
 
 
 static func get_max_stack(item_id: String) -> int:
@@ -209,16 +257,15 @@ func add_item(item_id: String, count: int = 1, state: Dictionary = {}) -> int:
 	return count - remaining
 
 
-## Puts a whole item, unmerged (count, state and instance id kept), in the first empty hotbar
-## slot. Returns the slot, or -1 if the hotbar is full.
-func add_to_free_hotbar_slot(stack: ItemStack) -> int:
+## Equips a whole item, unmerged (count, state and instance id kept), in the first empty slot it
+## fits. Returns the slot, or -1 if there is none.
+func equip_in_free_slot(stack: ItemStack) -> int:
 	if stack == null or stack.is_empty():
 		return -1
-	for index in range(mini(hotbar_size, slots.size())):
-		if slots[index].is_empty():
-			set_slot(index, stack.item_id, stack.count, stack.state, stack.instance_id)
-			return index
-	return -1
+	var index := find_free_slot_for(stack.item_id)
+	if index >= 0:
+		set_slot(index, stack.item_id, stack.count, stack.state, stack.instance_id)
+	return index
 
 
 ## Adds a whole stack. Returns how many fitted.
@@ -268,7 +315,7 @@ func remove_item(item_id: String, amount: int = 1) -> bool:
 # --- Selection ---------------------------------------------------------------------------------
 
 func select_slot(index: int) -> bool:
-	if not is_hotbar_slot(index) or index == selected_slot:
+	if not (is_hotbar_slot(index) or is_quick_slot(index)) or index == selected_slot:
 		return false
 	selected_slot = index
 	selected_slot_changed.emit(selected_slot)
@@ -304,8 +351,8 @@ func clear_dirty() -> void:
 	dirty_slots.clear()
 
 
-## Server: sends every changed slot. Hotbar slots go to every peer (they see what you hold),
-## backpack slots to the owner only.
+## Server: sends every changed slot. Equipment slots go to every peer (they see what you carry),
+## others to the owner only.
 func flush_sync() -> void:
 	var changed := dirty_slots.keys()
 	dirty_slots.clear()
@@ -314,7 +361,7 @@ func flush_sync() -> void:
 	var owner_peer := get_owner_peer_id()
 	var owner_connected := owner_peer in multiplayer.get_peers()
 	for index: int in changed:
-		if is_hotbar_slot(index):
+		if is_equipment_slot(index):
 			sync_slot.rpc(index, slots[index], slot_counts[index], slot_states[index], slot_instance_ids[index])
 		elif owner_connected:
 			sync_slot.rpc_id(

@@ -11,8 +11,8 @@ func run_tests() -> Variant:
 
 func test_hotbar_component() -> void:
 	var hotbar := ItemContainer.new()
-	expect_eq(hotbar.hotbar_size, 5, "the hotbar has 5 slots")
-	expect_eq(hotbar.slots.size(), 5, "and nothing else: the backpack is a separate container")
+	expect_eq(hotbar.hotbar_size, 3, "the hotbar has 3 slots")
+	expect_eq(hotbar.slots.size(), 5, "with armor and helmet that makes 5: the backpack is a separate container")
 	expect_eq(hotbar.selected_slot, 0, "first slot should be selected by default")
 	expect_eq(hotbar.get_selected_item(), "", "slots should start empty")
 
@@ -38,7 +38,7 @@ func test_hotbar_component() -> void:
 	expect(hotbar.select_slot(1), "select_slot should accept a valid slot")
 	expect(not hotbar.select_slot(1), "select_slot should ignore reselecting the same slot")
 	expect(not hotbar.select_slot(9), "select_slot should reject an invalid slot")
-	expect(not hotbar.select_slot(5), "there is no sixth slot to select")
+	expect(not hotbar.select_slot(3), "armor and helmet can't be selected")
 	expect_eq(hotbar.get_selected_item(), "medkit", "selected item should follow selection")
 
 	expect(hotbar.clear_slot(1), "clear_slot should empty a filled slot")
@@ -53,9 +53,9 @@ func test_hotbar_component() -> void:
 	expect_eq(slot_emissions.size(), hotbar.slot_count + 1, "slots_changed should emit only for real changes")
 	expect_eq(selection_emissions, [1] as Array[int], "selected_slot_changed should emit once")
 
-	hotbar.slot_count = 3
+	hotbar.slot_count = 2
 	hotbar.resize_slots()
-	expect_eq(hotbar.slots.size(), 5, "the inventory never shrinks below the hotbar")
+	expect_eq(hotbar.slots.size(), 3, "the inventory never shrinks below the hotbar")
 	hotbar.free()
 
 
@@ -77,20 +77,24 @@ func test_hotbar_ui() -> void:
 	ui.call("bind_hotbar", hotbar)
 	var item_labels: Array[Label] = ui.get("item_labels")
 	expect(ui.visible, "hotbar UI should show once bound")
-	expect_eq(item_labels.size(), 5, "hotbar UI should build one panel per slot")
+	expect_eq(item_labels.size(), 3, "hotbar UI should build one panel per gun slot")
 	expect_eq(item_labels[0].text, "M4A4", "first slot should show the rifle name")
-	expect_eq(item_labels[1].text, "", "empty slots should show no text")
+	var panels: Array[PanelContainer] = ui.get("slot_panels")
+	expect(panels[0].visible and not panels[1].visible and not panels[2].visible, "only equipped slots show")
 	expect(is_slot_highlighted(ui, 0), "selected slot should be highlighted")
 
 	hotbar.select_slot(2)
 	expect(is_slot_highlighted(ui, 2), "highlight should follow the selected slot")
 	expect(not is_slot_highlighted(ui, 0), "previous slot should lose the highlight")
-	hotbar.set_slot(1, "medkit")
-	expect_eq(item_labels[1].text, "medkit", "UI should refresh when slots change")
+	hotbar.set_slot(1, "rifle_ak74m")
+	expect_eq(item_labels[1].text, "AK-74M", "UI should refresh when slots change")
+	expect(panels[1].visible, "a newly equipped gun shows")
+	hotbar.set_slot(3, "vest")
+	expect_eq(item_labels.size(), 3, "armor doesn't show in the hotbar")
 
 	ui.call("bind_hotbar", null)
 	expect(not ui.visible, "unbinding should hide the hotbar UI")
-	hotbar.select_slot(3)
+	hotbar.select_slot(1)
 	ui.free()
 	hotbar.free()
 
@@ -124,8 +128,8 @@ func test_equip_and_holster(player: CharacterBody3D, hotbar: ItemContainer) -> v
 	expect(player.call("get_equipped_weapon") == weapon, "get_equipped_weapon should return the rifle")
 
 	player.call("set_ads_active", true)
-	hotbar.clear_slot(4)
-	player.call("select_hotbar_slot", 4)
+	hotbar.clear_slot(2)
+	player.call("select_hotbar_slot", 2)
 	expect(not player.get("weapon_equipped"), "selecting an empty slot should holster the rifle")
 	expect(not weapon.visible, "holstered rifle should be hidden")
 	expect(is_instance_valid(weapon) and weapon.is_inside_tree(), "the holstered rifle is kept (with its ammo)")
@@ -148,6 +152,6 @@ func test_equip_and_holster(player: CharacterBody3D, hotbar: ItemContainer) -> v
 	expect(weapon.call("fire_authoritatively"), "server should fire once the rifle is equipped again")
 
 	player.set("peer_id", 7)
-	player.call("request_hotbar_slot", 2)
+	player.call("request_hotbar_slot", 1)
 	expect_eq(hotbar.selected_slot, 0, "server should ignore slot requests from another peer")
 	player.set("peer_id", 0)

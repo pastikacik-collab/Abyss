@@ -14,4 +14,6 @@ data = ExtResource("1_hu1sm")
 price = 500
 buy_limit = 1
 starting_count = 1
-starting_slot = 2
+equip_slot = 2
+starting_in_backpack = true
+starting_backpack_position_cm = Vector2(49, 5)

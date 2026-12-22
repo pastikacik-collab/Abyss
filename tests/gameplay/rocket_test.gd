@@ -13,7 +13,7 @@ func get_player_name(_peer_id: int) -> String:
 """
 const ALIVE := PlayerState.LifeStatus.ALIVE
 const ITEM_ID := "launcher_rpg7"
-const SLOT := 4
+const SLOT := 1
 
 var fixture: RefCounted
 
@@ -50,7 +50,7 @@ func fresh_player(peer_id: int, spot: Vector3) -> CharacterBody3D:
 	return player
 
 
-## Puts a launcher in the player's last hotbar slot and selects it.
+## Puts a launcher in the player's second main slot and selects it.
 func arm(player: CharacterBody3D) -> RocketLauncher:
 	var inventory := player.get_node("Inventory") as ItemContainer
 	inventory.set_slot(SLOT, ITEM_ID, 1, {}, ItemInstanceIds.allocate())
@@ -118,7 +118,7 @@ func test_fire_uses_it_up() -> void:
 	expect_eq(inventory.get_slot_item(SLOT), ITEM_ID, "halfway through, the launcher is still there")
 	# Moved to another hotbar slot meanwhile: it is still found and removed.
 	var stack := inventory.take_stack(SLOT)
-	inventory.set_slot(3, stack.item_id, stack.count, stack.state, stack.instance_id)
+	inventory.set_slot(0, stack.item_id, stack.count, stack.state, stack.instance_id)
 	await create_timer(RocketLauncher.SPENT_SECONDS * 0.5 + 0.2).timeout
 	expect_eq(inventory.find_instance(instance_id), -1, "the empty launcher is gone after the delay")
 	expect_eq(inventory.count_item(ITEM_ID), 0, "nothing of it is left in the hotbar")

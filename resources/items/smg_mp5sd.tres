@@ -16,4 +16,6 @@ price = 1500
 buy_amount = 1
 buy_limit = 1
 starting_count = 1
-starting_slot = 4
+equip_slot = 1
+starting_in_backpack = true
+starting_backpack_position_cm = Vector2(45, 22.5)

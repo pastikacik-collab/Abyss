@@ -14,3 +14,4 @@ equip_scene = ExtResource("2_scene")
 data = ExtResource("3_data")
 price = 3100
 buy_limit = 1
+equip_slot = 1
