@@ -17,6 +17,7 @@ func run_tests() -> Variant:
 	await test_buying()
 	await test_rewards_and_carry_over()
 	await test_half_time_reset()
+	test_loss_bonus()
 	await test_admin_prices()
 	await test_admin_money()
 	test_timed_deathmatch_has_no_shop()
@@ -192,6 +193,37 @@ func test_half_time_reset() -> void:
 	for peer_id in [10, 11]:
 		expect_eq(tdm.get_money(peer_id), TeamDeathmatchMode.START_MONEY, "money resets at half time (%d)" % peer_id)
 		expect_eq(carried(fixture, peer_id, "pistol_makarov"), 0, "and so do the items (%d)" % peer_id)
+	fixture.dispose()
+
+
+## Pays one round's rewards from empty pockets and returns what the player got.
+func paid_for_round(tdm: TeamDeathmatchMode, peer_id: int, winning_team: int) -> int:
+	for id in tdm.money.keys():
+		tdm.money[id] = 0
+	tdm.pay_round_rewards(winning_team)
+	return tdm.get_money(peer_id)
+
+
+func test_loss_bonus() -> void:
+	var fixture := create_fixture()
+	var tdm := start_tdm(fixture, [10, 11])
+	expect_eq(tdm.get_team_for_player(10), Team.Id.RED, "10 plays Red")
+	expect_eq(tdm.get_team_for_player(11), Team.Id.BLUE, "11 plays Blue")
+	var expected_losses: Array[int] = [1400, 1600, 1800, 2000, 2000]
+	for index in range(expected_losses.size()):
+		expect_eq(paid_for_round(tdm, 11, Team.Id.RED), expected_losses[index], "loss %d in a row pays %d" % [index + 1, expected_losses[index]])
+	expect_eq(tdm.get_money(10), TeamDeathmatchMode.ROUND_WIN_MONEY, "the winners get the win money")
+	expect_eq(tdm.loss_streaks[Team.Id.BLUE], 5, "Blue lost five in a row")
+
+	expect_eq(paid_for_round(tdm, 11, Team.Id.BLUE), TeamDeathmatchMode.ROUND_WIN_MONEY, "Blue wins one")
+	expect_eq(tdm.loss_streaks[Team.Id.BLUE], 0, "a win resets the streak")
+	expect_eq(tdm.get_money(10), 1400, "Red's first loss pays the base")
+	expect_eq(paid_for_round(tdm, 10, Team.Id.NONE), 1600, "a draw counts as a further loss for Red")
+	expect_eq(tdm.get_money(11), 1400, "and as a first loss for Blue")
+
+	tdm.reset_money()
+	expect_eq(tdm.loss_streaks[Team.Id.RED], 0, "a money reset (first round, half time) clears the streaks")
+	expect_eq(tdm.loss_streaks[Team.Id.BLUE], 0, "for both teams")
 	fixture.dispose()
 
 
