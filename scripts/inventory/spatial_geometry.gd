@@ -5,8 +5,10 @@ extends RefCounted
 
 ## At least this much of an item's area must lie inside its container.
 const MIN_INSIDE_FRACTION := 0.9
-## Overlap up to this depth counts as two items touching, not overlapping.
-const TOUCH_TOLERANCE_CM := 0.1
+## Overlap up to this depth counts as two items touching, not overlapping. Resting
+## items sink 1-2 mm into each other in the preview's physics, so this must stay well above that or
+## stacks are refused.
+const TOUCH_TOLERANCE_CM := 0.5
 
 
 ## The four corners of a w×h rectangle centred on `center`, turned `angle` radians

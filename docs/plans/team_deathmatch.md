@@ -56,7 +56,7 @@ and draw what the server tells them.
 - It's a setting ("Swap sides at half time", on by default). With an even round limit, the swap
   happens after round limit ÷ 2.
 
-### Scoreboard (Tab)
+### Scoreboard (I)
 
 - Header: `RED 5 : 3 BLUE`, `Round 9 / 15`, round time left.
 - Two columns, Red and Blue. Each row shows name, kills, deaths, and a dead marker for players who

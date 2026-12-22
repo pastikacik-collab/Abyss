@@ -272,7 +272,7 @@ func build_window() -> void:
 	problem_label.add_theme_color_override("font_color", COLOR_PROBLEM)
 	column.add_child(problem_label)
 	var hint := Label.new()
-	hint.text = "Drag to move and push  ·  Wheel while dragging to turn  ·  Drag onto a slot on the left to equip  ·  Let go outside the window to drop  ·  I / Esc to close"
+	hint.text = "Drag to move and push  ·  Wheel while dragging to turn  ·  Drag onto a slot on the left to equip  ·  Let go outside the window to drop  ·  Tab / Esc to close"
 	hint.add_theme_font_size_override("font_size", 12)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color", COLOR_HINT)

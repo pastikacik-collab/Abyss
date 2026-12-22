@@ -36,7 +36,7 @@ var spectator: SpectatorCamera
 var elimination_serial := 0
 ## Client: the crosshair dot and "F  <action>" text. Null on a headless server.
 var interaction_prompt: InteractionPrompt
-## Client: the backpack window (I). Null on a headless server.
+## Client: the backpack window (Tab). Null on a headless server.
 var backpack_window: BackpackWindow
 ## Client: the Team Deathmatch buy screen (B). Null on a headless server.
 var buy_menu: BuyMenu
@@ -247,8 +247,9 @@ func update_hotbar_display() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.keycode == KEY_TAB:
-		scoreboard.visible = event.pressed
+	# Not while typing: the scoreboard's key is a letter.
+	if event.is_action("scoreboard") and not get_viewport().gui_get_focus_owner() is LineEdit:
+		scoreboard.visible = event.is_pressed()
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("buy_menu") and not event.is_echo():

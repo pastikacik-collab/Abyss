@@ -9,6 +9,7 @@ script = ExtResource("3_yqek4")
 id = "pistol_glock17"
 display_name = "Glock 17"
 kind = 1
+size_cm = Vector2(14, 9)
 equip_scene = ExtResource("2_o20rx")
 data = ExtResource("1_uxl37")
 price = 800

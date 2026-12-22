@@ -11,6 +11,7 @@ func run_tests() -> Variant:
 	test_inside_fraction()
 	test_overlap()
 	test_validate_layout()
+	await test_stacking_settles_valid()
 	test_quantizing()
 	test_container_items()
 	test_apply_layout()
@@ -66,6 +67,31 @@ func test_overlap() -> void:
 	expect(SpatialGeometry.overlaps(a, tilted), "a tilted item reaching in overlaps")
 
 
+## Stacks dropped in the window's own physics must come out as valid layouts.
+func test_stacking_settles_valid() -> void:
+	for stack: Array in [["ammo_556", "ammo_545", "ammo_9mm"], ["rifle_ak74m", "ammo_556", "ammo_545"], ["rifle_ak74m", "rifle_ar15", "smg_mp5sd"]]:
+		var container := make_container()
+		var hotbar := ItemContainer.new()
+		root.add_child(hotbar)
+		var window := BackpackWindow.new()
+		root.add_child(window)
+		window.open(hotbar, container, null)
+		window.wake_physics()
+		var bottom := 0.0
+		for index in range(stack.size()):
+			var height := SpatialItem.size_of(stack[index]).y
+			window.known_items[index + 1] = ItemStack.new(stack[index], 1, {}, index + 1)
+			window.make_body(index + 1, window.cm_to_px(window.areas[0], Vector2(50.0, bottom + height * 0.5)), 0.0)
+			bottom += height + 0.5
+		for _frame in range(90):
+			await physics_frame
+		window.build_proposals()
+		expect_eq(window.preview_problem, "", "a settled stack of %s is valid" % [stack])
+		window.free()
+		hotbar.free()
+		container.free()
+
+
 func test_validate_layout() -> void:
 	var good: Array[SpatialItem] = [box(1, Vector2(5.0, 2.5)), box(2, Vector2(16.0, 2.5))]
 	expect_eq(SpatialGeometry.validate(good, CONTAINER), "", "two boxes side by side are valid")
@@ -94,7 +120,7 @@ func test_quantizing() -> void:
 	expect_eq(SpatialItem.normalize_rotation(3600 + 15), 15, "a full turn wraps around")
 	var copy := SpatialItem.from_dictionary(item.to_dictionary())
 	expect(copy.same_placement(item) and copy.instance_id == 1 and copy.item_id == "ammo_556", "an item survives being sent as a Dictionary")
-	expect_eq(SpatialItem.size_of("rifle_ar15"), Vector2(90.0, 25.0), "sizes come from the item definition")
+	expect_eq(SpatialItem.size_of("rifle_ar15"), Vector2(58.0, 14.0), "sizes come from the item definition")
 	expect_eq(SpatialItem.size_of("unknown_thing"), SpatialItem.DEFAULT_SIZE_CM, "unknown items get the placeholder size")
 
 
