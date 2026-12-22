@@ -3,11 +3,12 @@
 [ext_resource type="Script" uid="uid://cbstvkgiw8ipc" path="res://scripts/player/player_controller.gd" id="1_player"]
 [ext_resource type="Script" uid="uid://cswcjo1fo3n6t" path="res://scripts/player/player_state.gd" id="2_state"]
 [ext_resource type="Script" uid="uid://lrqry13gsuk1" path="res://scripts/player/health_component.gd" id="3_health"]
-[ext_resource type="Script" path="res://scripts/player/bleeding_component.gd" id="8_bleeding"]
 [ext_resource type="Script" uid="uid://brd6ghu8eckmo" path="res://scripts/inventory/item_container.gd" id="4_inventory"]
 [ext_resource type="Script" uid="uid://brnwp4dcjwmwn" path="res://scripts/player/equipment_controller.gd" id="6_equipment"]
-[ext_resource type="Script" path="res://scripts/inventory/spatial_container.gd" id="7_backpack"]
 [ext_resource type="AudioStream" uid="uid://b48m4p1gfktrp" path="res://audio/player/sprint.mp3" id="7_0owmy"]
+[ext_resource type="Script" uid="uid://d0w8uctw8xctv" path="res://scripts/inventory/spatial_container.gd" id="7_backpack"]
+[ext_resource type="Script" uid="uid://bsvtwgnvjkeuh" path="res://scripts/player/bleeding_component.gd" id="8_bleeding"]
+[ext_resource type="Script" uid="uid://3abbqxfjisqv" path="res://scripts/player/armor_component.gd" id="9_armor"]
 [ext_resource type="AudioStream" uid="uid://qyjgals7eabh" path="res://audio/player/walk.mp3" id="10_h17s1"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_r3lrk"]
@@ -73,8 +74,25 @@ albedo_color = Color(0, 0, 0, 1)
 [sub_resource type="SphereShape3D" id="SphereShape3D_head_hitbox"]
 radius = 0.42
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_je7p5"]
+albedo_color = Color(0.16078432, 0.1882353, 0.14901961, 1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_tbsbj"]
+material = SubResource("StandardMaterial3D_je7p5")
+top_radius = 0.6201172
+bottom_radius = 0.6201172
+height = 1.3588867
+
 [sub_resource type="BoxShape3D" id="BoxShape3D_ifeun"]
 size = Vector3(2.2473917, 1.8989258, 1.1971436)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_armor"]
+albedo_color = Color(0.16078432, 0.1882353, 0.14901961, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_armor"]
+material = SubResource("StandardMaterial3D_armor")
+size = Vector3(1.9489228, 1.7666626, 1.2465637)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_1x3kl"]
 size = Vector3(1.8168945, 1.2578125, 1.1070557)
@@ -787,11 +805,14 @@ script = ExtResource("2_state")
 [node name="Health" type="Node" parent="." unique_id=1598544249]
 script = ExtResource("3_health")
 
-[node name="Bleeding" type="Node" parent="."]
+[node name="Bleeding" type="Node" parent="." unique_id=455179227]
 script = ExtResource("8_bleeding")
 
 [node name="Inventory" type="Node" parent="." unique_id=1367861167]
 script = ExtResource("4_inventory")
+
+[node name="Armor" type="Node" parent="." unique_id=197990448]
+script = ExtResource("9_armor")
 
 [node name="Backpack" type="Node" parent="." unique_id=1311840527]
 script = ExtResource("7_backpack")
@@ -813,6 +834,7 @@ bones/0/enabled = true
 bones/0/position = Vector3(0, 0, 0)
 bones/0/rotation = Quaternion(0, 0, 0, 1)
 bones/0/scale = Vector3(1.0000001, 1.0000005, 1.0000005)
+bones/0/skin_scale = Vector3(1, 1, 1)
 bones/1/name = "Lower"
 bones/1/parent = 0
 bones/1/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
@@ -820,6 +842,7 @@ bones/1/enabled = true
 bones/1/position = Vector3(0, 1, 0)
 bones/1/rotation = Quaternion(0, 0, 0, 1)
 bones/1/scale = Vector3(1.0000004, 1.0000006, 1.0000006)
+bones/1/skin_scale = Vector3(1, 1, 1)
 bones/2/name = "Stomach"
 bones/2/parent = 1
 bones/2/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0774877, 0)
@@ -827,6 +850,7 @@ bones/2/enabled = true
 bones/2/position = Vector3(0, 1.0774877, 0)
 bones/2/rotation = Quaternion(0, 0, 0, 1)
 bones/2/scale = Vector3(1.0000019, 1.0000017, 1.0000007)
+bones/2/skin_scale = Vector3(1, 1, 1)
 bones/3/name = "Torso"
 bones/3/parent = 2
 bones/3/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.253248, 0)
@@ -834,6 +858,7 @@ bones/3/enabled = true
 bones/3/position = Vector3(0, 1.253248, 0)
 bones/3/rotation = Quaternion(0, 0, 0, 1)
 bones/3/scale = Vector3(1.0000012, 1.0000008, 1)
+bones/3/skin_scale = Vector3(1, 1, 1)
 bones/4/name = "Torso.001"
 bones/4/parent = 3
 bones/4/rest = Transform3D(0.9975314, -0.070213474, 0.0010474981, 0.069863, 0.9938366, 0.08607132, -0.0070844074, -0.08578567, 0.9962884, 0, 1.3220239, 0)
@@ -841,6 +866,7 @@ bones/4/enabled = true
 bones/4/position = Vector3(0, 1.3220239, 0)
 bones/4/rotation = Quaternion(-0.043030694, 0.002036121, 0.035073288, 0.99845594)
 bones/4/scale = Vector3(1, 1.0000007, 1.0000001)
+bones/4/skin_scale = Vector3(1, 1, 1)
 bones/5/name = "Head"
 bones/5/parent = 3
 bones/5/rest = Transform3D(1.4337876, 0, 0, 0, 1.4337876, 0, 0, 0, 1.4337876, 0, 2.0177941, 0)
@@ -848,6 +874,7 @@ bones/5/enabled = true
 bones/5/position = Vector3(0, 2.4198813, 0)
 bones/5/rotation = Quaternion(0, 0, 0, 1)
 bones/5/scale = Vector3(1.4337894, 1.4337894, 1.4337891)
+bones/5/skin_scale = Vector3(1, 1, 1)
 bones/6/name = "Bone"
 bones/6/parent = 5
 bones/6/rest = Transform3D(0.99999994, 0, 0, 0, 0.99999994, 0, 0, 0, 0.99999994, 0, 0, 0)
@@ -855,6 +882,7 @@ bones/6/enabled = true
 bones/6/position = Vector3(0, 0, 0)
 bones/6/rotation = Quaternion(0, 0, 0, 1)
 bones/6/scale = Vector3(1, 1, 1)
+bones/6/skin_scale = Vector3(1, 1, 1)
 bones/7/name = "LeftHand"
 bones/7/parent = 3
 bones/7/rest = Transform3D(-0.03194537, 0.8711451, -0.034267426, -0.83329225, -0.020429075, 0.25747892, 0.25630495, 0.04215941, 0.83283794, 4.205704, 0.2868321, -0.1792613)
@@ -862,6 +890,7 @@ bones/7/enabled = true
 bones/7/position = Vector3(1.1773658, 1.0370378, -1.6256546)
 bones/7/rotation = Quaternion(0, 0, 0, 1)
 bones/7/scale = Vector3(0.87240696, 0.8724071, 0.87240756)
+bones/7/skin_scale = Vector3(1, 1, 1)
 bones/8/name = "Bone_2"
 bones/8/parent = 7
 bones/8/rest = Transform3D(1.0000001, -5.1222737e-09, 4.48199e-08, 5.122274e-09, 0.99999994, 8.149073e-09, -4.48199e-08, -8.149072e-09, 1.0000001, -1.1920929e-06, -9.685755e-08, 2.0861626e-07)
@@ -869,6 +898,7 @@ bones/8/enabled = true
 bones/8/position = Vector3(-1.1920929e-06, -9.685755e-08, 2.0861626e-07)
 bones/8/rotation = Quaternion(-4.0745363e-09, 2.2409946e-08, 2.561137e-09, 1)
 bones/8/scale = Vector3(1.0000001, 0.99999994, 1.0000001)
+bones/8/skin_scale = Vector3(1, 1, 1)
 bones/9/name = "RightHand"
 bones/9/parent = 3
 bones/9/rest = Transform3D(-0.05971285, -0.7475533, 0.23423815, 0.7829378, -0.04894745, 0.043377303, -0.026679937, 0.23672195, 0.74867886, -3.9096856, 0.2434628, 0.12940744)
@@ -876,6 +906,7 @@ bones/9/enabled = true
 bones/9/position = Vector3(1.110672, 1.3774829, -3.3715823)
 bones/9/rotation = Quaternion(0.091342315, 0.12326622, 0.7230539, 0.6735392)
 bones/9/scale = Vector3(0.7856679, 0.78566587, 0.7856667)
+bones/9/skin_scale = Vector3(1, 1, 1)
 bones/10/name = "Bone_3"
 bones/10/parent = 9
 bones/10/rest = Transform3D(1, -1.5832484e-08, 4.6566133e-09, 1.5832484e-08, 1, -2.9685907e-08, -4.6566124e-09, 2.9685907e-08, 1, -7.147901e-07, 9.834766e-07, 2.9802322e-08)
@@ -883,6 +914,7 @@ bones/10/enabled = true
 bones/10/position = Vector3(-7.147901e-07, 9.834766e-07, 2.9802322e-08)
 bones/10/rotation = Quaternion(1.48429535e-08, 2.3283064e-09, 7.916242e-09, 1)
 bones/10/scale = Vector3(1, 1, 1)
+bones/10/skin_scale = Vector3(1, 1, 1)
 
 [node name="Torso" type="MeshInstance3D" parent="Torso/Armature/Skeleton3D" unique_id=1197592047]
 mesh = SubResource("ArrayMesh_kl0ht")
@@ -890,7 +922,6 @@ skin = SubResource("Skin_owoq0")
 skeleton = NodePath("..")
 
 [node name="left_hand_bone" type="BoneAttachment3D" parent="Torso/Armature/Skeleton3D" unique_id=1003561023]
-transform = Transform3D(0.87241006, 0, 0, 0, 0.8724102, 0, 0, 0, 0.8724091, 1.17737, 4.3677826, -1.6256574)
 bone_name = "LeftHand"
 bone_idx = 7
 
@@ -902,7 +933,6 @@ mesh = SubResource("SphereMesh_1x3kl")
 transform = Transform3D(-1.461651e-07, 0, -3.3438668, 0, 3.3438668, 0, 3.343868, 0, -1.4616506e-07, -0.055752277, -0.26041794, 0)
 
 [node name="right_hand_bone" type="BoneAttachment3D" parent="Torso/Armature/Skeleton3D" unique_id=932030933]
-transform = Transform3D(-0.0597132, -0.74755704, 0.2342396, 0.7829437, -0.048947603, 0.04337757, -0.026680112, 0.23672271, 0.74868196, 1.1106759, 4.7082286, -3.3715882)
 bone_name = "RightHand"
 bone_idx = 9
 
@@ -911,7 +941,6 @@ transform = Transform3D(0.5834409, 0, 0, 0, 0.5834409, 0, 0, 0, 0.5834409, 0, 0,
 mesh = SubResource("SphereMesh_1x3kl")
 
 [node name="head_bone" type="BoneAttachment3D" parent="Torso/Armature/Skeleton3D" unique_id=61484041]
-transform = Transform3D(1.4337945, 0, 0, 0, 1.4337945, 0, 0, 0, 1.4337918, 0, 5.750631, 0)
 bone_name = "Head"
 bone_idx = 5
 
@@ -947,8 +976,12 @@ transform = Transform3D(2.917204, 0, 0, 0, 2.9172044, 0, 0, 0, 2.9172034, 0.3240
 transform = Transform3D(0.6974502, 0, 0, 0, 0.69745016, 0, 0, 0, 0.69745135, 0, 0, 4.0233135e-07)
 fov = 80.0
 
+[node name="ArmorHelmet" type="MeshInstance3D" parent="Torso/Armature/Skeleton3D/head_bone" unique_id=304325278]
+transform = Transform3D(0.99993116, 0, 0, 0, 0.99993116, 0, 0, 0, 1, 0, 0.016829967, 0.022639066)
+visible = false
+mesh = SubResource("CylinderMesh_tbsbj")
+
 [node name="torso_bone" type="BoneAttachment3D" parent="Torso/Armature/Skeleton3D" unique_id=740047513]
-transform = Transform3D(1.0000036, 0, 0, 0, 1.0000036, 0, 0, 0, 1.0000018, 0, 3.330741, 0)
 bone_name = "Torso"
 bone_idx = 3
 
@@ -961,8 +994,12 @@ metadata/body_part = "torso"
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.9999999, -0.0016335029, 0.4494629, 0.009332371)
 shape = SubResource("BoxShape3D_ifeun")
 
+[node name="ArmorPlate" type="MeshInstance3D" parent="Torso/Armature/Skeleton3D/torso_bone" unique_id=1328404065]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.9999999, -0.027018826, 0.50261116, -0.0063263536)
+visible = false
+mesh = SubResource("BoxMesh_armor")
+
 [node name="stomach_bone" type="BoneAttachment3D" parent="Torso/Armature/Skeleton3D" unique_id=639795499]
-transform = Transform3D(1.0000024, 0, 0, 0, 1.0000027, 0, 0, 0, 1.0000018, 0, 2.0774894, 0)
 bone_name = "Stomach"
 bone_idx = 2
 
@@ -976,7 +1013,6 @@ transform = Transform3D(1.0000001, 0, 0, 0, 1, 0, 0, 0, 1.0000391, -0.009033228,
 shape = SubResource("BoxShape3D_1x3kl")
 
 [node name="lower_bone" type="BoneAttachment3D" parent="Torso/Armature/Skeleton3D" unique_id=1157903336]
-transform = Transform3D(1.0000001, 0, 0, 0, 1.0000005, 0, 0, 0, 1.0000005, 0, 0, 0)
 bone_name = "Root"
 bone_idx = 0
 
@@ -993,17 +1029,21 @@ shape = SubResource("BoxShape3D_h17s1")
 tree_root = SubResource("AnimationNodeBlendTree_h17s1")
 anim_player = NodePath("../AnimationPlayer")
 parameters/BlendAimPitch/blend_position = 0.0
+parameters/BlendAimPitch/observer = null
 parameters/Add2/add_amount = 1.0
 parameters/ads_blend/blend_amount = 0.0
 parameters/BlendLean/blend_position = 0.0
+parameters/BlendLean/observer = null
 "parameters/Add2 2/add_amount" = 1.0
 parameters/crouch_add/add_amount = 0.0
 parameters/rifle_reload/active = false
 parameters/rifle_reload/internal_active = false
 parameters/rifle_reload/request = 0
+parameters/rifle_reload/observer = null
 parameters/recoil/active = false
 parameters/recoil/internal_active = false
 parameters/recoil/request = 0
+parameters/recoil/observer = null
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="Torso" unique_id=1632684046]
 libraries/ = SubResource("AnimationLibrary_je7p5")

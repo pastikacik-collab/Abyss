@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_script")
+damage = 18.0
 muzzle_velocity = 400.0
 gravity_scale = 1.0
 ricochet_chance = 0.9

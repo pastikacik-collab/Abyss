@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_definition.gd" id="1_item"]
+[ext_resource type="Resource" path="res://resources/armor/helmet.tres" id="2_data"]
+
+[resource]
+script = ExtResource("1_item")
+id = "helmet"
+display_name = "Helmet"
+kind = 5
+size_cm = Vector2(25, 25)
+equip_slot = 4
+data = ExtResource("2_data")
+price = 600
+buy_limit = 1

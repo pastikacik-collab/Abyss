@@ -33,6 +33,7 @@ func apply_hitbox_damage(collider: Object, base_damage: float, attacker_peer_id:
 	if hitbox is Area3D and hitbox.is_in_group("player_hitboxes"):
 		multiplier = float(hitbox.get_meta("damage_multiplier", 1.0))
 	var final_damage := base_damage * multiplier
+	var health_before := health.current_health
 	var damage_applied := false
 	var body_part := get_hitbox_body_part(hitbox)
 	if health.body_part_health.has(body_part):
@@ -44,7 +45,8 @@ func apply_hitbox_damage(collider: Object, base_damage: float, attacker_peer_id:
 	if hitbox.is_in_group("player_hitboxes"):
 		print("%s hit %s for %.1f damage (x%.2f)" % [hitbox.name, target.name, final_damage, multiplier])
 	var bleeding := target.get_node_or_null("Bleeding") as BleedingComponent
-	if bleeding != null:
+	# A hit the armor soaked up completely opens no wound.
+	if bleeding != null and health.current_health < health_before:
 		bleeding.roll_bleed(body_part, light_bleed_chance, heavy_bleed_chance, attacker_peer_id)
 	finish_hit(target, attacker_peer_id)
 	return true

@@ -69,7 +69,7 @@ func run_tests() -> Variant:
 	var hit_id: int = ps.spawn_projectile(1, bullet, Vector3(0.0, 1.0, -5.0), Vector3.FORWARD, empty_rids)
 	expect(hit_id > 0, "projectile aimed at dummy should spawn")
 	ps.simulate_projectiles(0.1)
-	expect_near(dummy.get_node("Health").current_health, 360.0, 0.01, "dummy should take 40 damage")
+	expect_near(dummy.get_node("Health").current_health, dummy.get_node("Health").maximum_health - 40.0, 0.01, "dummy should take 40 damage")
 	expect_eq(impacts.size(), 1, "projectile_impact should emit on target hit")
 	expect(not ps.active_projectiles.has(hit_id), "impacted projectile should be removed")
 

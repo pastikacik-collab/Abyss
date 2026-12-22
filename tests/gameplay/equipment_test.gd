@@ -92,7 +92,7 @@ func test_new_item_from_data_only() -> void:
 	pistol.display_name = "Test Pistol"
 	pistol.kind = ItemDefinition.Kind.FIREARM
 	pistol.equip_scene = load("res://scenes/weapons/rifle_ar15.tscn")
-	pistol.data = load("res://resources/weapons/test_weapon.tres")
+	pistol.data = load("res://resources/weapons/rifle_m4a4.tres")
 	expect(ItemRegistry.register(pistol), "a new item can be registered")
 	var player := await spawn(32)
 	var hotbar: ItemContainer = player.get_node("Inventory")

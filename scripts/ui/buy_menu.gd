@@ -1,7 +1,7 @@
 class_name BuyMenu
 extends CanvasLayer
 ## The Team Deathmatch buy screen. Opens by itself when the freeze time starts and with B while
-## buy time lasts. Lists everything with a price, in four columns (weapons, ammo, grenades, medical), with
+## buy time lasts. Lists everything with a price, in four columns (weapons, ammo, grenades, medical and armor), with
 ## the player's money and the buy time left. Every click is one purchase request; the server
 ## checks money, buy time, carry limits and room, and its answer shows at the bottom.
 
@@ -15,6 +15,7 @@ const COLUMNS: Array[Dictionary] = [
 	{"title": "AMMO", "kind": ItemDefinition.Kind.AMMO},
 	{"title": "GRENADES", "kind": ItemDefinition.Kind.THROWABLE},
 	{"title": "MEDICAL", "kind": ItemDefinition.Kind.MEDICAL},
+	{"title": "ARMOR", "kind": ItemDefinition.Kind.ARMOR, "below_previous": true},
 ]
 const COLOR_MONEY := Color(0.45, 0.9, 0.45)
 const COLOR_REFUSED := Color(1.0, 0.45, 0.4)
@@ -82,8 +83,14 @@ func _ready() -> void:
 	columns.add_theme_constant_override("separation", 16)
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	content.add_child(columns)
+	var previous: VBoxContainer = null
 	for column in COLUMNS:
-		columns.add_child(build_column(str(column.title), int(column.kind)))
+		var section := build_column(str(column.title), int(column.kind))
+		if column.get("below_previous", false):
+			previous.add_child(section)
+		else:
+			columns.add_child(section)
+			previous = section
 
 	var footer := HBoxContainer.new()
 	content.add_child(footer)
