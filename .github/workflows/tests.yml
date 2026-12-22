@@ -34,7 +34,7 @@ jobs:
       - name: Install Godot
         uses: chickensoft-games/setup-godot@v2.4.3
         with:
-          version: 4.7.0
+          version: 4.8.0
           use-dotnet: false
           include-templates: false
 
