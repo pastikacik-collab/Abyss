@@ -17,12 +17,12 @@ const TEAMS: Array[int] = [Team.Id.RED, Team.Id.BLUE]
 
 const START_MONEY := 800
 const MAX_MONEY := 8000
-const ROUND_WIN_MONEY := 2000
+const ROUND_WIN_MONEY := 2400
 ## For the losing team, and for everyone after a draw.
 const ROUND_LOSS_MONEY := 1500
-const KILL_MONEY := 300
+const KILL_MONEY := 500
 ## Taken for killing a teammate.
-const TEAM_KILL_MONEY := 300
+const TEAM_KILL_MONEY := 1000
 ## The buy screen stays usable this long into the live round.
 const BUY_SECONDS_AFTER_FREEZE := 15
 
