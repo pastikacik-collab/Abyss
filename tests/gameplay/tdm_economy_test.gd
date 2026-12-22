@@ -143,7 +143,7 @@ func test_buying() -> void:
 	var before_helmet := tdm.get_money(11)
 	expect_eq(tdm.handle_buy(11, "helmet"), "", "a helmet can be bought too")
 	expect_eq(tdm.get_money(11), before_helmet - 600, "for $600")
-	expect_near((fixture.players.get_player(11).get_node("Armor") as ArmorComponent).get_armor("head"), 25.0, 0.01, "and is worn at once")
+	expect_near((fixture.players.get_player(11).get_node("Armor") as ArmorComponent).get_armor("head"), 50.0, 0.01, "and is worn at once")
 
 	tdm.tick(tdm.phase_ends_msec)
 	expect_eq(tdm.round_phase, TeamDeathmatchMode.RoundPhase.LIVE, "live")

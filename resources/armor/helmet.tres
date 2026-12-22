@@ -4,4 +4,4 @@
 
 [resource]
 script = ExtResource("1_script")
-maximum_armor = 25.0
+maximum_armor = 50.0

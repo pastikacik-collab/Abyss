@@ -55,7 +55,7 @@ func test_item() -> void:
 	expect(ItemPricesScreen.get_items_for_sale().has(item), "and admins can change its price")
 	for index in range(ItemContainer.SLOT_KINDS.size()):
 		expect_eq(ItemContainer.accepts_item(index, ITEM_ID), index == ArmorComponent.get_slot("torso"), "it only fits the armor slot (%d)" % index)
-	expect_near(ArmorComponent.get_item_maximum(ITEM_ID), 50.0, 0.01, "it soaks up 50 damage")
+	expect_near(ArmorComponent.get_item_maximum(ITEM_ID), 75.0, 0.01, "it soaks up 75 damage")
 	expect_near(ArmorComponent.get_item_maximum("gauze"), 0.0, 0.01, "other items are no armor")
 	var menu := BuyMenu.new()
 	root.add_child(menu)
@@ -75,11 +75,11 @@ func test_soaks_torso_damage() -> void:
 
 	equip(player)
 	expect_eq((player.get_node("Inventory") as ItemContainer).get_slot_item(ArmorComponent.get_slot("torso")), ITEM_ID, "bought armor is put on")
-	expect_near(armor.get_armor("torso"), 50.0, 0.01, "undamaged")
+	expect_near(armor.get_armor("torso"), 75.0, 0.01, "undamaged")
 	expect(is_plate_visible(player), "the plate shows")
 	var reported: Array[float] = []
 	armor.armor_changed.connect(func() -> void: reported.append(armor.get_armor("torso")))
-	expect(health.apply_body_part_damage("torso", 30.0), "a hit on the armor counts as a hit")
+	expect(health.apply_body_part_damage("torso", 55.0), "a hit on the armor counts as a hit")
 	expect_near(armor.get_armor("torso"), 20.0, 0.01, "the armor takes it")
 	expect_near(reported.back(), 20.0, 0.01, "and reports what is left")
 	expect_near(float(health.body_part_health["torso"]), torso, 0.01, "the torso behind it is unhurt")
@@ -98,7 +98,7 @@ func test_spread_damage_and_blast() -> void:
 	var health := player.get_node("Health") as HealthComponent
 	var armor := equip(player)
 	health.apply_damage(40.0)
-	expect_near(armor.get_armor("torso"), 40.0, 0.01, "the torso's share of spread damage hits the armor")
+	expect_near(armor.get_armor("torso"), 65.0, 0.01, "the torso's share of spread damage hits the armor")
 	expect_near(health.current_health, health.maximum_health - 30.0, 0.01, "the other parts take only their own share")
 	expect(health.destroy_body_part("torso") and health.is_finished(), "a blast kills through armor")
 	expect_near(armor.get_armor("torso"), 0.0, 0.01, "and destroys it")
@@ -112,7 +112,7 @@ func test_bleeding() -> void:
 	var combat: CombatService = fixture.combat_service
 	var torso: Area3D = player.find_child("TorsoHitbox", true, false)
 	combat.light_bleed_chance = 1.0
-	expect(combat.apply_hitbox_damage(torso, 45.0, 9), "a hit on armor is a hit")
+	expect(combat.apply_hitbox_damage(torso, 70.0, 9), "a hit on armor is a hit")
 	expect(bleeding.bleeds.is_empty(), "armor that soaks up a hit prevents the bleed")
 	combat.apply_hitbox_damage(torso, 10.0, 9)
 	expect_eq(bleeding.get_severity("torso"), LIGHT, "a hit going through can bleed")
@@ -123,11 +123,11 @@ func test_condition_stays_with_the_item() -> void:
 	var player := await spawn()
 	var armor := equip(player)
 	var inventory := player.get_node("Inventory") as ItemContainer
-	armor.absorb("torso", 30.0)
+	armor.absorb("torso", 55.0)
 	var stack := inventory.take_stack(ArmorComponent.get_slot("torso"))
 	expect_near(armor.get_armor("torso"), 0.0, 0.01, "taking it off leaves no armor")
 	expect(not is_plate_visible(player), "nor a plate")
-	expect_eq(BackpackWindow.get_item_text(stack), "Body armor\n20/50", "the backpack shows its condition")
+	expect_eq(BackpackWindow.get_item_text(stack), "Body armor\n20/75", "the backpack shows its condition")
 	expect((player.get_node("Equipment") as EquipmentController).take_in(stack), "it can be picked up again")
 	expect_near(armor.get_armor("torso"), 20.0, 0.01, "as damaged as before")
 
@@ -154,7 +154,7 @@ func test_helmet_item() -> void:
 	expect(BuyMenu.get_items_for_sale(ItemDefinition.Kind.ARMOR).has(item), "the buy screen sells it")
 	for index in range(ItemContainer.SLOT_KINDS.size()):
 		expect_eq(ItemContainer.accepts_item(index, HELMET_ID), index == ArmorComponent.get_slot("head"), "it only fits the helmet slot (%d)" % index)
-	expect_near(ArmorComponent.get_item_maximum(HELMET_ID), 25.0, 0.01, "it soaks up 25 damage")
+	expect_near(ArmorComponent.get_item_maximum(HELMET_ID), 50.0, 0.01, "it soaks up 50 damage")
 	expect_eq(ArmorComponent.get_slot("stomach"), -1, "nothing protects the stomach")
 
 
@@ -167,7 +167,7 @@ func test_helmet_soaks_head_damage() -> void:
 	expect_eq(inventory.get_slot_item(ArmorComponent.get_slot("head")), HELMET_ID, "a bought helmet is put on")
 	expect(is_helmet_visible(player), "the helmet shows")
 	expect(not is_plate_visible(player), "but no chest plate")
-	health.apply_body_part_damage("head", 15.0)
+	health.apply_body_part_damage("head", 40.0)
 	expect_near(armor.get_armor("head"), 10.0, 0.01, "it takes a hit to the head")
 	expect_near(float(health.body_part_health["head"]), health.head_max_health, 0.01, "the head is unhurt")
 	health.apply_body_part_damage("torso", 5.0)
@@ -178,7 +178,7 @@ func test_helmet_soaks_head_damage() -> void:
 	expect_near(float(health.body_part_health["head"]), health.head_max_health - 5.0, 0.01, "what it can't take goes through")
 	expect_eq(inventory.get_slot_item(ArmorComponent.get_slot("head")), "", "a used-up helmet is gone")
 	expect(not is_helmet_visible(player), "from the head too")
-	expect_near(armor.get_armor("torso"), 50.0, 0.01, "body armor worn with it is untouched")
+	expect_near(armor.get_armor("torso"), 75.0, 0.01, "body armor worn with it is untouched")
 	expect(is_plate_visible(player), "and still shows")
 
 
@@ -192,7 +192,7 @@ func test_helmet_headshot_and_blast() -> void:
 	combat.light_bleed_chance = 1.0
 	expect(combat.apply_hitbox_damage(player.find_child("HeadHitbox", true, false) as Area3D, 10.0, 9), "a headshot hits")
 	combat.light_bleed_chance = 0.0
-	expect_near(armor.get_armor("head"), 5.0, 0.01, "the helmet takes the doubled headshot damage")
+	expect_near(armor.get_armor("head"), 30.0, 0.01, "the helmet takes the doubled headshot damage")
 	expect(bleeding.bleeds.is_empty(), "and prevents the bleed")
 	expect(health.destroy_body_part("head") and health.is_finished(), "a blast kills through a helmet")
 	expect_near(armor.get_armor("head"), 0.0, 0.01, "and destroys it")
