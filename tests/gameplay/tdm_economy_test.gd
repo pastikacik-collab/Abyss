@@ -87,6 +87,10 @@ func test_warmup_loadout_and_start_money() -> void:
 	for peer_id in [10, 11]:
 		expect_eq(carried(fixture, peer_id, "rifle_ak74m"), 0, "round 1 starts with empty pockets (%d)" % peer_id)
 		expect_eq(carried(fixture, peer_id, "ammo_545"), 0, "and no ammo (%d)" % peer_id)
+		expect_eq(carried(fixture, peer_id, TeamDeathmatchMode.ROUND_PISTOL_ID), 1, "but the free round pistol (%d)" % peer_id)
+		var inventory := fixture.players.get_player(peer_id).get_node("Inventory") as ItemContainer
+		expect_eq(inventory.get_slot_item(2), TeamDeathmatchMode.ROUND_PISTOL_ID, "in the pistol slot (%d)" % peer_id)
+		expect(inventory.get_slot_instance_id(2) > 0, "with an instance id (%d)" % peer_id)
 		expect_eq(tdm.get_money(peer_id), TeamDeathmatchMode.START_MONEY, "everyone starts with the start money")
 	var state := tdm.get_match_state()
 	expect(bool(state.economy), "the state says rounds have a shop")
@@ -101,16 +105,19 @@ func test_buying() -> void:
 	expect_eq(tdm.handle_buy(10, "pistol_makarov"), "", "a pistol can be bought in the freeze time")
 	expect_eq(carried(fixture, 10, "pistol_makarov"), 1, "the pistol is carried")
 	expect_eq(tdm.get_money(10), TeamDeathmatchMode.START_MONEY - 500, "and paid for")
-	var inventory := fixture.players.get_player(10).get_node("Inventory") as ItemContainer
-	expect(inventory.find_instance(inventory.get_slot_instance_id(inventory.slots.find("pistol_makarov"))) >= 0, "the bought pistol has an instance id")
-	expect(inventory.get_slot_instance_id(inventory.slots.find("pistol_makarov")) > 0, "a real one")
+	var backpack := fixture.players.get_player(10).get_node("Backpack") as SpatialContainer
+	expect_eq(backpack.count_item("pistol_makarov"), 1, "the round pistol holds the pistol slot, so the bought one goes in the backpack")
+	var bought_pistols := backpack.items.filter(func(placed: SpatialItem) -> bool: return placed.item_id == "pistol_makarov")
+	expect_eq(bought_pistols.size(), 1, "one bought pistol")
+	expect((bought_pistols[0] as SpatialItem).instance_id > 0, "the bought pistol has a real instance id")
 	expect_eq(tdm.handle_buy(10, "pistol_makarov"), "Not enough money", "too poor for a second")
+	expect_eq(tdm.handle_buy(10, TeamDeathmatchMode.ROUND_PISTOL_ID), "Not for sale", "the round pistol is not for sale")
 	expect_eq(tdm.handle_buy(10, "ammo_545"), "", "ammo can be bought")
 	expect_eq(carried(fixture, 10, "ammo_545"), 30, "a box of 30")
-	var backpack := fixture.players.get_player(10).get_node("Backpack") as SpatialContainer
 	expect_eq(backpack.count_item("ammo_545"), 30, "ammo goes in the backpack")
 	expect_eq(tdm.handle_buy(10, "ammo_545"), "", "a second box")
-	expect_eq(backpack.items.size(), 1, "tops up the same stack")
+	var ammo_stacks := backpack.items.filter(func(placed: SpatialItem) -> bool: return placed.item_id == "ammo_545")
+	expect_eq(ammo_stacks.size(), 1, "tops up the same stack")
 	expect_eq(tdm.get_money(10), TeamDeathmatchMode.START_MONEY - 500 - 200, "two boxes paid for")
 	expect_eq(tdm.handle_buy(10, "unknown_item"), "Not for sale", "unknown items are refused")
 
@@ -161,6 +168,8 @@ func test_rewards_and_carry_over() -> void:
 	expect_eq(carried(fixture, 10, "pistol_makarov"), 1, "the survivor keeps the pistol")
 	expect_eq(carried(fixture, 10, "ammo_9x18mm"), 30, "and the ammo")
 	expect_eq(carried(fixture, 11, "pistol_makarov"), 0, "the dead player lost theirs")
+	expect_eq(carried(fixture, 10, TeamDeathmatchMode.ROUND_PISTOL_ID), 1, "the survivor gets no second round pistol")
+	expect_eq(carried(fixture, 11, TeamDeathmatchMode.ROUND_PISTOL_ID), 1, "the dead player gets a new one")
 
 	tdm.add_money(10, 100000)
 	expect_eq(tdm.get_money(10), TeamDeathmatchMode.MAX_MONEY, "money is capped")

@@ -12,7 +12,6 @@ kind = 1
 size_cm = Vector2(14, 9)
 equip_scene = ExtResource("2_o20rx")
 data = ExtResource("1_uxl37")
-price = 800
 buy_limit = 1
 starting_count = 1
 starting_slot = 2

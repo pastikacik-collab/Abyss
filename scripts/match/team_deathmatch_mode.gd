@@ -8,7 +8,8 @@ extends GameMode
 ## Economy: players start every round with what they survived the last one with, and buy more
 ## with money during the freeze time (and a little after). Money comes from round results and
 ## kills and carries over between rounds; at the first round and at half time everyone goes back
-## to START_MONEY with empty pockets.
+## to START_MONEY with empty pockets. Everyone without a ROUND_PISTOL_ID gets one free at the start
+## of every round; it is not for sale.
 
 enum RoundPhase { WARMUP, FREEZE, LIVE, ROUND_END, MATCH_END }
 
@@ -17,12 +18,14 @@ const TEAMS: Array[int] = [Team.Id.RED, Team.Id.BLUE]
 
 const START_MONEY := 800
 const MAX_MONEY := 8000
-const ROUND_WIN_MONEY := 2400
+const ROUND_WIN_MONEY := 2300
 ## For the losing team, and for everyone after a draw.
 const ROUND_LOSS_MONEY := 1500
-const KILL_MONEY := 500
+const KILL_MONEY := 400
 ## Taken for killing a teammate.
 const TEAM_KILL_MONEY := 1000
+## Handed out free at the start of every round to each player who doesn't carry one.
+const ROUND_PISTOL_ID := "pistol_glock17"
 ## The buy screen stays usable this long into the live round.
 const BUY_SECONDS_AFTER_FREEZE := 15
 
@@ -290,6 +293,7 @@ func start_round() -> void:
 			spawn_player_in_zone(members[index], team_id, positions[index], true)
 			if fresh_start:
 				clear_carried(members[index])
+			give_round_pistol(members[index])
 	if get_settings().freeze_seconds <= 0:
 		begin_live()
 		return
@@ -545,6 +549,18 @@ func handle_buy(peer_id: int, item_id: String) -> String:
 	add_money(peer_id, -price)
 	broadcast()
 	return ""
+
+
+## Server: gives the player the round pistol (a full magazine, no spare ammo) unless they carry one.
+func give_round_pistol(peer_id: int) -> void:
+	var item := ItemRegistry.get_item(ROUND_PISTOL_ID)
+	var registry := get_registry()
+	var player: CharacterBody3D = registry.get_player(peer_id) if registry != null else null
+	if item == null or player == null:
+		return
+	var equipment := player.get_node("Equipment") as EquipmentController
+	if equipment.count_carried(ROUND_PISTOL_ID) == 0:
+		equipment.give_bought(item, 1)
 
 
 func clear_carried(peer_id: int) -> void:
