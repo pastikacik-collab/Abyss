@@ -6,7 +6,6 @@ extends CanvasLayer
 ## checks money, buy time, carry limits and room, and its answer shows at the bottom.
 
 signal buy_requested(item_id: String)
-signal close_requested
 
 const PANEL_SIZE := Vector2(980.0, 300.0)
 const BUTTON_HEIGHT := 46.0
@@ -185,12 +184,12 @@ func refresh() -> void:
 
 
 static func get_button_text(item: ItemDefinition, price: int, carried: int) -> String:
-	var name := item.display_name if not item.display_name.is_empty() else item.id
+	var label := item.display_name if not item.display_name.is_empty() else item.id
 	if item.buy_amount > 1:
-		name += " ×%d" % item.buy_amount
+		label += " ×%d" % item.buy_amount
 	var have := ""
 	if item.buy_limit > 0:
 		have = "   (%d/%d)" % [carried, item.buy_limit]
 	elif carried > 0:
 		have = "   (%d)" % carried
-	return "%s   $%d%s" % [name, price, have]
+	return "%s   $%d%s" % [label, price, have]

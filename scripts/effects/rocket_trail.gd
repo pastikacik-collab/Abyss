@@ -29,8 +29,8 @@ func _process(_delta: float) -> void:
 func snap_to_target() -> void:
 	if not is_instance_valid(target) or not target.is_inside_tree():
 		return
-	var basis := target.global_basis.orthonormalized()
-	global_transform = Transform3D(basis, target.global_position + basis.z * behind_distance)
+	var facing := target.global_basis.orthonormalized()
+	global_transform = Transform3D(facing, target.global_position + facing.z * behind_distance)
 
 
 ## The rocket is gone: no new smoke; this node goes once the last puff has faded.

@@ -59,10 +59,10 @@ static func create_body() -> Node3D:
 		for node in torso.find_children("*", type, true, false):
 			node.free()
 	var skeleton := torso.get_node(SKELETON_PATH) as Skeleton3D
-	var material := StandardMaterial3D.new()
-	material.albedo_color = PlayerRegistry.PLAYER_COLORS[0]
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = PlayerRegistry.PLAYER_COLORS[0]
 	for path in PAINTED_MESHES:
-		(skeleton.get_node(path) as MeshInstance3D).material_override = material
+		(skeleton.get_node(path) as MeshInstance3D).material_override = paint
 	add_rifle(skeleton.get_node(^"left_hand_bone/Weapon") as Node3D)
 	return torso
 
