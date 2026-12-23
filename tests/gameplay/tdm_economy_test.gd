@@ -15,6 +15,7 @@ func get_player_name(peer_id: int) -> String:
 func run_tests() -> Variant:
 	await test_warmup_loadout_and_start_money()
 	await test_buying()
+	test_bought_guns_go_to_hand()
 	await test_rewards_and_carry_over()
 	await test_half_time_reset()
 	test_loss_bonus()
@@ -107,10 +108,13 @@ func test_buying() -> void:
 	expect_eq(carried(fixture, 10, "pistol_glock17"), 1, "the pistol is carried")
 	expect_eq(tdm.get_money(10), TeamDeathmatchMode.START_MONEY - 700, "and paid for")
 	var backpack := fixture.players.get_player(10).get_node("Backpack") as SpatialContainer
-	expect_eq(backpack.count_item("pistol_glock17"), 1, "the round pistol holds the pistol slot, so the bought one goes in the backpack")
-	var bought_pistols := backpack.items.filter(func(placed: SpatialItem) -> bool: return placed.item_id == "pistol_glock17")
-	expect_eq(bought_pistols.size(), 1, "one bought pistol")
-	expect((bought_pistols[0] as SpatialItem).instance_id > 0, "the bought pistol has a real instance id")
+	var inventory := fixture.players.get_player(10).get_node("Inventory") as ItemContainer
+	var equipment := fixture.players.get_player(10).get_node("Equipment") as EquipmentController
+	expect_eq(inventory.get_slot_item(2), "pistol_glock17", "the bought pistol takes the pistol slot")
+	expect(inventory.get_slot_instance_id(2) > 0, "with a real instance id")
+	expect_eq(inventory.selected_slot, 2, "and is selected")
+	expect_eq(equipment.get_current().item.id, "pistol_glock17", "it's in hand")
+	expect_eq(backpack.count_item(TeamDeathmatchMode.ROUND_PISTOL_ID), 1, "the round pistol moves to the backpack")
 	expect_eq(tdm.handle_buy(10, "pistol_glock17"), "Not enough money", "too poor for a second")
 	expect_eq(tdm.handle_buy(10, TeamDeathmatchMode.ROUND_PISTOL_ID), "Not for sale", "the round pistol is not for sale")
 	tdm.add_money(10, 100)
@@ -162,6 +166,33 @@ func test_buying() -> void:
 	kill(fixture, 10)
 	await process_frame
 	expect_eq(tdm.handle_buy(10, "ammo_545"), "Buy time is over", "dead players can't buy either")
+	fixture.dispose()
+
+
+func test_bought_guns_go_to_hand() -> void:
+	var fixture := create_fixture()
+	var tdm := start_tdm(fixture, [10, 11])
+	var player: CharacterBody3D = fixture.players.get_player(10)
+	var inventory := player.get_node("Inventory") as ItemContainer
+	var equipment := player.get_node("Equipment") as EquipmentController
+	var backpack := player.get_node("Backpack") as SpatialContainer
+	tdm.add_money(10, 8000)
+	inventory.select_slot(2)
+	expect_eq(tdm.handle_buy(10, "rifle_ak74m"), "", "a rifle is bought")
+	expect_eq(inventory.get_slot_item(0), "rifle_ak74m", "into the first free main slot")
+	expect_eq(inventory.selected_slot, 0, "and selected, though the pistol was in hand")
+	expect_eq(equipment.get_current().item.id, "rifle_ak74m", "the rifle is in hand")
+	expect_eq(tdm.handle_buy(10, "rifle_ar15"), "", "a second rifle")
+	expect_eq(inventory.get_slot_item(1), "rifle_ar15", "takes the other free main slot")
+	expect_eq(inventory.get_slot_item(0), "rifle_ak74m", "the first one stays")
+	expect_eq(equipment.get_current().item.id, "rifle_ar15", "the new one is in hand")
+	expect_eq(tdm.handle_buy(10, "smg_mp5sd"), "", "a third main gun")
+	expect_eq(inventory.get_slot_item(1), "smg_mp5sd", "replaces the main gun in hand")
+	expect_eq(inventory.get_slot_item(0), "rifle_ak74m", "and leaves the other alone")
+	expect_eq(backpack.count_item("rifle_ar15"), 1, "the replaced gun goes to the backpack")
+	expect_eq(equipment.get_current().item.id, "smg_mp5sd", "the new gun is in hand")
+	expect_eq(tdm.handle_buy(10, "grenade_frag"), "", "a grenade")
+	expect_eq(inventory.selected_slot, 1, "doesn't change what's in hand")
 	fixture.dispose()
 
 
