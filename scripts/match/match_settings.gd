@@ -8,8 +8,12 @@ enum Mode { SANDBOX, TEAM_DEATHMATCH, TIMED_DEATHMATCH }
 ## Server command-line argument that picks the mode at startup: --mode=sandbox, --mode=tdm or
 ## --mode=timed.
 const MODE_ARG_PREFIX := "--mode="
+## Server command-line argument that picks the map at startup: --map=zakopy or --map=mapa2.
+const MAP_ARG_PREFIX := "--map="
 
 @export var mode: Mode = Mode.SANDBOX
+## The map the match is played on (an id from MapCatalog).
+@export var map: String = MapCatalog.DEFAULT
 @export_range(2, 100) var maximum_players: int = 30
 ## Sandbox only: players per team, filled in join order.
 @export_range(1, 4) var team_size: int = 4
@@ -38,6 +42,7 @@ const MODE_ARG_PREFIX := "--mode="
 
 func clamp_values() -> void:
 	mode = clampi(mode, Mode.SANDBOX, Mode.TIMED_DEATHMATCH) as Mode
+	map = MapCatalog.sanitize(map)
 	maximum_players = clampi(maximum_players, 2, 100)
 	team_size = clampi(team_size, 1, 4)
 	rounds_to_win = clampi(rounds_to_win, 1, 30)
@@ -51,6 +56,7 @@ func clamp_values() -> void:
 func to_dict() -> Dictionary:
 	return {
 		"mode": int(mode),
+		"map": map,
 		"maximum_players": maximum_players,
 		"team_size": team_size,
 		"rounds_to_win": rounds_to_win,
@@ -71,6 +77,8 @@ func to_dict() -> Dictionary:
 static func from_dict(data: Dictionary) -> MatchSettings:
 	var settings := MatchSettings.new()
 	settings.mode = _read_int(data, "mode", settings.mode) as Mode
+	var map_value: Variant = data.get("map")
+	settings.map = MapCatalog.sanitize(map_value if map_value is String else settings.map)
 	settings.maximum_players = _read_int(data, "maximum_players", settings.maximum_players)
 	settings.team_size = _read_int(data, "team_size", settings.team_size)
 	settings.rounds_to_win = _read_int(data, "rounds_to_win", settings.rounds_to_win)
@@ -102,6 +110,18 @@ static func mode_from_args(args: PackedStringArray, fallback: Mode) -> Mode:
 				return Mode.TIMED_DEATHMATCH
 			_:
 				push_warning("Unknown match mode in %s; keeping the default." % argument)
+	return fallback
+
+
+## The map named by --map= in args, or fallback when there is none or it is unknown.
+static func map_from_args(args: PackedStringArray, fallback: String) -> String:
+	for argument in args:
+		if not argument.begins_with(MAP_ARG_PREFIX):
+			continue
+		var map_id := argument.trim_prefix(MAP_ARG_PREFIX).strip_edges().to_lower()
+		if MapCatalog.has_map(map_id):
+			return map_id
+		push_warning("Unknown map in %s; keeping the default." % argument)
 	return fallback
 
 

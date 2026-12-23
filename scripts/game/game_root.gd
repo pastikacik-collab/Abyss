@@ -15,7 +15,6 @@ const STARTUP_JOIN_RETRY_DELAY := 1.0
 @onready var elimination_screen: CanvasLayer = $EliminationScreen
 @onready var pause_menu: CanvasLayer = $PauseMenu
 @onready var body_part_health_display: Control = $HUD/BodyPartHealth
-@onready var world_environment: WorldEnvironment = get_node_or_null("WorldEnvironment")
 @onready var scoreboard: CanvasLayer = $Scoreboard
 @onready var hotbar_ui: CanvasLayer = $Hotbar
 @onready var throw_charge_ui: CanvasLayer = $ThrowChargeBar
@@ -55,10 +54,12 @@ var item_prices_screen: ItemPricesScreen
 var last_round_phase := -1
 ## Server: the sandbox test loot is put down once per session.
 var sandbox_loot_spawned := false
+## The loaded map (a MapCatalog id), and its WorldEnvironment (null if it has none).
+var current_map_id := MapCatalog.DEFAULT
+var world_environment: WorldEnvironment
 
 ## How fast the screen follows a change in blood, in saturation per second.
 const SATURATION_FADE_SPEED := 0.5
-const TERRAIN_PATH := ^"World/Terrain3D"
 const ADMIN_NAME := "Vamex1"
 ## The shrinking sandbox zone hurts players outside it. It has no visuals yet, so it stays off.
 const ZONE_ENABLED := false
@@ -77,12 +78,13 @@ const SANDBOX_CRATE_ITEMS: Array[Array] = [["ammo_556", 60], ["ammo_545", 30], [
 ## Before the children enter the tree: give the terrain a level-of-detail target, so it doesn't
 ## look for a camera at startup (there is none until a player spawns, and never on a server).
 func _enter_tree() -> void:
-	var terrain := get_node_or_null(TERRAIN_PATH) as Node3D
+	var terrain := get_map_node("Terrain3D")
 	if terrain != null:
 		terrain.set("clipmap_target", self)
 
 
 func _ready() -> void:
+	world_environment = get_map_node("WorldEnvironment") as WorldEnvironment
 	pause_menu.connect("continue_requested", close_pause_menu)
 	pause_menu.connect("disconnect_requested", return_to_main_menu)
 	pause_menu.connect("respawn_all_requested", _on_respawn_all_requested)
@@ -187,6 +189,8 @@ func is_main_menu_open() -> bool:
 
 func start_server_game() -> void:
 	match_director.set_mode(MatchSettings.mode_from_args(OS.get_cmdline_user_args(), match_director.settings.mode))
+	match_director.settings.map = MatchSettings.map_from_args(OS.get_cmdline_user_args(), match_director.settings.map)
+	load_map(match_director.settings.map)
 	match_director.start_match()
 	apply_mode_world()
 	match_director.broadcast_match_state()
@@ -264,7 +268,7 @@ func update_interaction_prompt() -> void:
 ## The terrain's detail follows the camera in use (the player's or the spectator's), or this node
 ## while there is none.
 func update_terrain_target() -> void:
-	var terrain := get_node_or_null(TERRAIN_PATH) as Node3D
+	var terrain := get_map_node("Terrain3D")
 	if terrain == null:
 		return
 	var camera := get_viewport().get_camera_3d()
@@ -732,6 +736,65 @@ func on_connected_to_server() -> void:
 # --- Game modes -----------------------------------------------------------------------------------
 
 ## Server: turns the sandbox's zone, test extraction point and bots on or off for the active mode.
+## The loaded map's root (the scene under World/Map), or null.
+func get_map_root() -> Node:
+	var holder := get_node_or_null("World/Map")
+	if holder == null:
+		return null
+	for child in holder.get_children():
+		if not child.is_queued_for_deletion():
+			return child
+	return null
+
+
+## A node of the loaded map, by its path in the map scene (e.g. "Terrain3D"), or null.
+func get_map_node(path: NodePath) -> Node:
+	var map := get_map_root()
+	return map.get_node_or_null(path) if map != null else null
+
+
+## Every peer: puts map_id's scene under World/Map in place of the map there, unless it is
+## loaded already. The server also clears what was left on the old map: ground loot and bots.
+## Returns true when the map changed.
+func load_map(map_id: String) -> bool:
+	map_id = MapCatalog.sanitize(map_id)
+	if map_id == current_map_id and get_map_root() != null:
+		return false
+	var scene := load(MapCatalog.get_scene_path(map_id)) as PackedScene
+	var holder := get_node_or_null("World/Map")
+	if scene == null or holder == null:
+		push_error("Can't load map %s" % map_id)
+		return false
+	for child in holder.get_children():
+		holder.remove_child(child)
+		child.queue_free()
+	var map := scene.instantiate()
+	# Like _enter_tree: the terrain needs a detail target before it enters the tree.
+	var terrain := map.get_node_or_null("Terrain3D")
+	if terrain != null:
+		terrain.set("clipmap_target", self)
+	holder.add_child(map)
+	current_map_id = map_id
+	world_environment = get_map_node("WorldEnvironment") as WorldEnvironment
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		clear_map_leftovers()
+	return true
+
+
+## Server: ground loot and bots stood on the old map, so they go with it. The sandbox test loot is
+## laid out again on the new one.
+func clear_map_leftovers() -> void:
+	if loot_service != null:
+		var loot: Dictionary = loot_service.get("loot")
+		for loot_id: int in loot.keys():
+			loot_service.call("remove_loot", loot_id)
+	var bot_director := get_node_or_null("World/Bots") as BotDirector
+	if bot_director != null:
+		for bot_id in bot_director.bots.keys():
+			bot_director.remove_bot(bot_id)
+	sandbox_loot_spawned = false
+
+
 func apply_mode_world() -> void:
 	if not multiplayer.is_server():
 		return
@@ -759,7 +822,8 @@ func apply_mode_world() -> void:
 func spawn_sandbox_loot() -> void:
 	if sandbox_loot_spawned or int(match_director.match_state.get("mode", -1)) != MatchSettings.Mode.SANDBOX:
 		return
-	var anchor := get_node_or_null("World/Players/Spawns/spawn1") as Node3D
+	var markers := players.get_spawn_markers()
+	var anchor: Node3D = markers[0] if not markers.is_empty() else null
 	if anchor == null:
 		return
 	sandbox_loot_spawned = true
@@ -825,6 +889,7 @@ func open_buy_menu_when_spawned() -> void:
 
 
 func _on_match_state_changed(state: Dictionary) -> void:
+	load_map(str(state.get("map", MapCatalog.DEFAULT)))
 	if main_menu != null:
 		main_menu.finish_join()
 	match_hud.set_state(state)
@@ -1045,6 +1110,7 @@ func start_match_with_settings(new_settings: MatchSettings) -> void:
 	if not multiplayer.is_server():
 		return
 	match_director.prepare_match(new_settings)
+	load_map(new_settings.map)
 	apply_mode_world()
 	var peer_ids := get_respawnable_peer_ids()
 	match_director.start_match(peer_ids)

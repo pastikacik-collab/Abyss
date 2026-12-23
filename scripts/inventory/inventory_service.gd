@@ -24,7 +24,6 @@ const REMEMBERED_REQUESTS := 32
 
 @onready var players: PlayerRegistry = get_node("../World/Players")
 @onready var loot_service: Node = get_node_or_null("../LootService")
-@onready var crates_root: Node = get_node_or_null("../World/LootCrates")
 
 ## Server: crate id -> {"peer": int, "active_msec": int}.
 var leases: Dictionary[String, Dictionary] = {}
@@ -39,7 +38,22 @@ func _ready() -> void:
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 
 
+## Where the crates are: World/LootCrates, else the LootCrates of the loaded map. Looked up
+## each time, since the map can change.
+func get_crates_root() -> Node:
+	var root := get_node_or_null("../World/LootCrates")
+	if root != null:
+		return root
+	var map_holder := get_node_or_null("../World/Map")
+	if map_holder != null:
+		for map in map_holder.get_children():
+			if not map.is_queued_for_deletion() and map.has_node("LootCrates"):
+				return map.get_node("LootCrates")
+	return null
+
+
 func get_crate(crate_id: String) -> LootCrate:
+	var crates_root := get_crates_root()
 	if crates_root == null or crate_id.is_empty():
 		return null
 	return crates_root.get_node_or_null(NodePath(crate_id)) as LootCrate

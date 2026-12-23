@@ -1,6 +1,6 @@
 class_name MatchSettingsScreen
 extends CanvasLayer
-## Admin screen for setting up a match: mode, round rules and teams. It only sends requests;
+## Admin screen for setting up a match: mode, map, round rules and teams. It only sends requests;
 ## GameRoot checks on the server that they come from the admin. The controls are built in code.
 
 signal start_requested(settings: Dictionary)
@@ -35,6 +35,8 @@ const CHECK_FIELDS: Array[Dictionary] = [
 ]
 
 var mode_option: OptionButton
+## The maps of MapCatalog.MAPS, in that order.
+var map_option: OptionButton
 var spin_boxes: Dictionary[String, SpinBox] = {}
 var check_boxes: Dictionary[String, CheckBox] = {}
 var roster_rows: VBoxContainer
@@ -89,6 +91,12 @@ func build() -> void:
 	mode_option.add_item("Timed Deathmatch (respawns)", MatchSettings.Mode.TIMED_DEATHMATCH)
 	mode_option.item_selected.connect(func(_index: int) -> void: refresh_enabled())
 	form.add_child(mode_option)
+	add_form_label(form, "Map")
+	map_option = OptionButton.new()
+	map_option.name = "MapOption"
+	for entry in MapCatalog.MAPS:
+		map_option.add_item(str(entry.name))
+	form.add_child(map_option)
 	for field in SPIN_FIELDS:
 		add_form_label(form, str(field.label))
 		var spin := SpinBox.new()
@@ -159,6 +167,7 @@ func show_data(settings: Dictionary, roster: Array, current_mode: int) -> void:
 	current_settings = settings.duplicate()
 	var selected_mode := int(settings.get("mode", MatchSettings.Mode.SANDBOX))
 	mode_option.select(mode_option.get_item_index(selected_mode))
+	select_map(str(settings.get("map", MapCatalog.DEFAULT)))
 	for key in spin_boxes:
 		spin_boxes[key].set_value_no_signal(float(settings.get(key, spin_boxes[key].value)))
 	_on_rounds_to_win_changed(spin_boxes["rounds_to_win"].value)
@@ -212,11 +221,23 @@ func create_roster_row(entry: Dictionary, has_teams: bool) -> HBoxContainer:
 func read_settings() -> Dictionary:
 	var settings := current_settings.duplicate()
 	settings["mode"] = mode_option.get_selected_id()
+	settings["map"] = get_selected_map()
 	for key in spin_boxes:
 		settings[key] = int(spin_boxes[key].value)
 	for key in check_boxes:
 		settings[key] = check_boxes[key].button_pressed
 	return settings
+
+
+func select_map(map_id: String) -> void:
+	for index in range(MapCatalog.MAPS.size()):
+		if MapCatalog.MAPS[index].id == MapCatalog.sanitize(map_id):
+			map_option.select(index)
+
+
+func get_selected_map() -> String:
+	var index := map_option.selected
+	return str(MapCatalog.MAPS[index].id) if index >= 0 and index < MapCatalog.MAPS.size() else MapCatalog.DEFAULT
 
 
 ## Only the options the chosen mode uses can be changed.
