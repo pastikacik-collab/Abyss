@@ -16,6 +16,7 @@ func run_tests() -> Variant:
 	await test_warmup_loadout_and_start_money()
 	await test_buying()
 	test_bought_guns_go_to_hand()
+	test_buy_menu_shows_ammo()
 	await test_rewards_and_carry_over()
 	await test_half_time_reset()
 	test_loss_bonus()
@@ -353,3 +354,24 @@ func test_timed_deathmatch_has_no_shop() -> void:
 	expect(mode.gives_starting_loadout(), "and hands out the free loadout")
 	expect_eq(mode.handle_buy(10, "rifle_ak74m"), "Nothing to buy in this mode", "and refuses purchases")
 	mode.free()
+
+
+func test_buy_menu_shows_ammo() -> void:
+	var expected := {
+		"rifle_ak74m": "Ammo: 5.45",
+		"rifle_ar15": "Ammo: 5.56",
+		"smg_mp5sd": "Ammo: 9mm",
+		"pistol_glock17": "Ammo: 9mm",
+		"pistol_makarov": "Ammo: 9x18mm",
+		"launcher_rpg7": "Ammo: 1 rocket, loaded",
+		"grenade_frag": "",
+		"ammo_545": "",
+		"body_armor": "",
+	}
+	for item_id: String in expected:
+		expect_eq(BuyMenu.get_ammo_text(ItemRegistry.get_item(item_id)), expected[item_id], "ammo line for %s" % item_id)
+	var ak := ItemRegistry.get_item("rifle_ak74m")
+	expect_eq(BuyMenu.get_button_text(ak, 2900, 0), "AK-74M   $2900   (0/1)\nAmmo: 5.45", "a gun's button shows its ammo under the price")
+	expect_eq(BuyMenu.get_button_text(ItemRegistry.get_item("ammo_545"), 100, 0), "5.45 ×30   $100   (0/240)", "other buttons keep one line")
+	for item in BuyMenu.get_items_for_sale(ItemDefinition.Kind.FIREARM):
+		expect(not BuyMenu.get_ammo_text(item).is_empty(), "every gun for sale shows its ammo (%s)" % item.id)
