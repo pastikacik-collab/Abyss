@@ -29,7 +29,7 @@ const KILL_MONEY := 400
 ## Taken for killing a teammate.
 const TEAM_KILL_MONEY := 1000
 ## Handed out free at the start of every round to each player who doesn't carry one.
-const ROUND_PISTOL_ID := "pistol_glock17"
+const ROUND_PISTOL_ID := "pistol_makarov"
 ## The buy screen stays usable this long into the live round.
 const BUY_SECONDS_AFTER_FREEZE := 15
 
@@ -566,7 +566,7 @@ func handle_buy(peer_id: int, item_id: String) -> String:
 	var equipment := player.get_node("Equipment") as EquipmentController
 	if item.buy_limit > 0 and equipment.count_towards_limit(item.id) + item.buy_amount > item.buy_limit:
 		return "You can't carry more"
-	if not equipment.give_bought(item, item.buy_amount):
+	if not equipment.give_bought(item, item.buy_amount, true):
 		return "No room"
 	add_money(peer_id, -price)
 	broadcast()

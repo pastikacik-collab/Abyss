@@ -9,6 +9,7 @@ signal buy_requested(item_id: String)
 
 const PANEL_SIZE := Vector2(980.0, 300.0)
 const BUTTON_HEIGHT := 46.0
+const BUTTON_HEIGHT_TWO_LINES := 58.0
 const RESULT_SECONDS := 2.5
 const COLUMNS: Array[Dictionary] = [
 	{"title": "WEAPONS", "kind": ItemDefinition.Kind.FIREARM},
@@ -114,7 +115,8 @@ func build_column(title: String, kind: int) -> VBoxContainer:
 	for item in get_items_for_sale(kind):
 		var button := Button.new()
 		button.name = "Buy_%s" % item.id
-		button.custom_minimum_size.y = BUTTON_HEIGHT
+		# Guns show their ammo on a second line.
+		button.custom_minimum_size.y = BUTTON_HEIGHT_TWO_LINES if not get_ammo_text(item).is_empty() else BUTTON_HEIGHT
 		button.focus_mode = Control.FOCUS_NONE
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.pressed.connect(func() -> void: buy_requested.emit(item.id))
@@ -199,4 +201,18 @@ static func get_button_text(item: ItemDefinition, price: int, carried: int) -> S
 		have = "   (%d/%d)" % [carried, item.buy_limit]
 	elif carried > 0:
 		have = "   (%d)" % carried
-	return "%s   $%d%s" % [label, price, have]
+	var text := "%s   $%d%s" % [label, price, have]
+	var ammo := get_ammo_text(item)
+	return text if ammo.is_empty() else "%s\n%s" % [text, ammo]
+
+
+## The ammo a gun on the buy screen takes ("Ammo: 5.45"), or "" for items that aren't guns.
+static func get_ammo_text(item: ItemDefinition) -> String:
+	if item == null or item.kind != ItemDefinition.Kind.FIREARM:
+		return ""
+	var weapon := item.data as WeaponDefinition
+	if weapon != null and not weapon.ammo_item_id.is_empty():
+		return "Ammo: %s" % ItemRegistry.get_display_name(weapon.ammo_item_id)
+	if item.data is GrenadeDefinition:
+		return "Ammo: 1 rocket, loaded"
+	return ""

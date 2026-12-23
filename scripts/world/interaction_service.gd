@@ -11,9 +11,17 @@ const CAMERA_PATH := ^"Torso/Armature/Skeleton3D/head_bone/CameraHolder/Camera3D
 
 @onready var players: PlayerRegistry = get_node("../World/Players")
 @onready var bots: BotDirector = get_node("../World/Bots")
-@onready var keypad: Node3D = get_node("../World/Warehouse/keypad")
-@onready var notebook: Node3D = get_node("../World/Warehouse/notebook")
-@onready var bot_spawn: Marker3D = get_node("../World/Warehouse/PracticeBotSpawn")
+## The warehouse props of the loaded map; null on a map without them. Looked up each time,
+## since the map can change.
+var keypad: Node3D:
+	get:
+		return find_map_node(^"Warehouse/keypad") as Node3D
+var notebook: Node3D:
+	get:
+		return find_map_node(^"Warehouse/notebook") as Node3D
+var bot_spawn: Marker3D:
+	get:
+		return find_map_node(^"Warehouse/PracticeBotSpawn") as Marker3D
 @onready var extraction_service: ExtractionService = get_node("../ExtractionService")
 @onready var loot_service: Node = get_node_or_null("../LootService")
 @onready var inventory_service: InventoryService = get_node_or_null("../InventoryService") as InventoryService
@@ -60,9 +68,9 @@ func get_aimed_target(player: CharacterBody3D) -> Dictionary:
 			return none
 		return {"kind": "crate", "loot_id": 0, "crate_id": crate.get_crate_id(), "action": "Open %s" % crate.display_name}
 	var target := _classify(hit_node)
-	if target == keypad:
+	if target != null and target == keypad:
 		return {"kind": "keypad", "loot_id": 0, "crate_id": "", "action": "Spawn practice bot"}
-	if target == notebook:
+	if target != null and target == notebook:
 		return {"kind": "notebook", "loot_id": 0, "crate_id": "", "action": "Spawn bots"}
 	return none
 
@@ -85,9 +93,9 @@ func interact_for_peer(peer_id: int) -> bool:
 	var camera := player.get_node_or_null(CAMERA_PATH) as Camera3D
 	if camera != null:
 		var target := _get_aimed_interactable(player, camera)
-		if target == keypad:
+		if target != null and target == keypad:
 			return bots.spawn_practice_bot(bot_spawn.global_position) >= 0
-		if target == notebook:
+		if target != null and target == notebook:
 			return bots.spawn_notebook_bots(bot_spawn.global_position) > 0
 
 	# Preserve the existing extraction interaction when F is pressed at its point.
@@ -110,11 +118,26 @@ func _cast_interaction_ray(player: CharacterBody3D, camera: Camera3D) -> Node:
 	return hit.collider as Node
 
 
+## A node under World (as in tests), else under the loaded map at World/Map/<map>.
+func find_map_node(path: NodePath) -> Node:
+	var node := get_node_or_null(NodePath("../World/" + str(path)))
+	if node != null:
+		return node
+	var map_holder := get_node_or_null("../World/Map")
+	if map_holder != null:
+		for map in map_holder.get_children():
+			if not map.is_queued_for_deletion() and map.has_node(path):
+				return map.get_node(path)
+	return null
+
+
 func _classify(hit_node: Node) -> Node3D:
 	if hit_node == null:
 		return null
-	if hit_node == keypad or keypad.is_ancestor_of(hit_node):
-		return keypad
-	if hit_node == notebook or notebook.is_ancestor_of(hit_node):
-		return notebook
+	var keypad_node := keypad
+	if keypad_node != null and (hit_node == keypad_node or keypad_node.is_ancestor_of(hit_node)):
+		return keypad_node
+	var notebook_node := notebook
+	if notebook_node != null and (hit_node == notebook_node or notebook_node.is_ancestor_of(hit_node)):
+		return notebook_node
 	return null

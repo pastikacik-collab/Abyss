@@ -184,6 +184,7 @@ func broadcast_match_state() -> void:
 func build_match_state() -> Dictionary:
 	var state := mode.get_match_state()
 	state["debug_projectiles"] = settings.debug_projectiles
+	state["map"] = settings.map
 	state["prices"] = get_prices()
 	state["money_settings"] = get_money_settings()
 	return state

@@ -1,0 +1,99 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://c6a57ogf3eqnf" path="res://scripts/world/spawn_zone.gd" id="1_zone"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ground"]
+albedo_color = Color(0.42, 0.44, 0.4, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ground"]
+material = SubResource("StandardMaterial3D_ground")
+size = Vector3(200, 1, 200)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
+size = Vector3(200, 1, 200)
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+
+[sub_resource type="Sky" id="Sky_sky"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_mapa2"]
+background_mode = 2
+sky = SubResource("Sky_sky")
+ambient_light_source = 3
+tonemap_mode = 2
+
+[node name="Mapa2" type="Node3D"]
+
+[node name="Ground" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground"]
+mesh = SubResource("BoxMesh_ground")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ground"]
+shape = SubResource("BoxShape3D_ground")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_mapa2")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 20, 0)
+shadow_enabled = true
+
+[node name="PlayerSpawns" type="Node3D" parent="."]
+
+[node name="spawn1" type="Marker3D" parent="PlayerSpawns" groups=["player_spawn"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, -30)
+
+[node name="spawn2" type="Marker3D" parent="PlayerSpawns" groups=["player_spawn"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 30)
+
+[node name="spawn3" type="Marker3D" parent="PlayerSpawns" groups=["player_spawn"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 1.15, 0)
+
+[node name="spawn4" type="Marker3D" parent="PlayerSpawns" groups=["player_spawn"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 1.15, 0)
+
+[node name="SpawnZones" type="Node3D" parent="."]
+
+[node name="RedSpawn" type="Node3D" parent="SpawnZones"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -40)
+script = ExtResource("1_zone")
+
+[node name="Spawn1" type="Marker3D" parent="SpawnZones/RedSpawn"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1.15, 0)
+
+[node name="Spawn2" type="Marker3D" parent="SpawnZones/RedSpawn"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 1.15, 0)
+
+[node name="Spawn3" type="Marker3D" parent="SpawnZones/RedSpawn"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
+
+[node name="Spawn4" type="Marker3D" parent="SpawnZones/RedSpawn"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 1.15, 0)
+
+[node name="Spawn5" type="Marker3D" parent="SpawnZones/RedSpawn"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.15, 0)
+
+[node name="BlueSpawn" type="Node3D" parent="SpawnZones"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 40)
+script = ExtResource("1_zone")
+team = 1
+
+[node name="Spawn1" type="Marker3D" parent="SpawnZones/BlueSpawn"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1.15, 0)
+
+[node name="Spawn2" type="Marker3D" parent="SpawnZones/BlueSpawn"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 1.15, 0)
+
+[node name="Spawn3" type="Marker3D" parent="SpawnZones/BlueSpawn"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
+
+[node name="Spawn4" type="Marker3D" parent="SpawnZones/BlueSpawn"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 1.15, 0)
+
+[node name="Spawn5" type="Marker3D" parent="SpawnZones/BlueSpawn"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.15, 0)
+
+[node name="LootCrates" type="Node3D" parent="."]

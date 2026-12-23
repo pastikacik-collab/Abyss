@@ -8,3 +8,5 @@ muzzle_velocity = 390.0
 gravity_scale = 1.0
 ricochet_chance = 0.9
 maximum_ricochets = 2
+penetration_retention_armored = 0.4
+penetration_retention_unarmored = 0.6

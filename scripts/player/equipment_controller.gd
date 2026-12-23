@@ -359,9 +359,13 @@ func gets_starting_loadout() -> bool:
 
 ## Server: equips a bought item if a slot it fits is free or holds destroyed armor, else puts it in the backpack, and tells
 ## the peers. All or nothing: false, with nothing changed, if there's no room.
-func give_bought(item: ItemDefinition, count: int) -> bool:
+## to_hand: a gun goes in its hotbar slot and in hand (see give_bought_to_hand); everything else,
+## and a gun that can't, is placed as usual.
+func give_bought(item: ItemDefinition, count: int, to_hand: bool = false) -> bool:
 	if item == null or count <= 0 or count > item.max_stack:
 		return false
+	if to_hand and give_bought_to_hand(item, count):
+		return true
 	var slot := find_slot_for_bought(item.id)
 	var placed := (
 		inventory.set_slot(slot, item.id, count, {}, ItemInstanceIds.allocate()) if slot >= 0
@@ -371,6 +375,43 @@ func give_bought(item: ItemDefinition, count: int) -> bool:
 		flush_carried()
 		refresh()
 	return placed
+
+
+## Server: puts a bought gun in a hotbar slot it fits and selects it, telling the owner. A free slot
+## first; else it takes the place of the gun in hand if that one fits the same kind of slot, else
+## of the first such gun, which goes to the backpack. False, with nothing changed, for items with
+## no hotbar slot or when the old gun doesn't fit in the backpack.
+func give_bought_to_hand(item: ItemDefinition, count: int) -> bool:
+	var slot := find_hand_slot_for(item.id)
+	if slot < 0:
+		return false
+	if not inventory.get_slot_item(slot).is_empty():
+		var old := inventory.take_stack(slot)
+		if not lay_in_backpack(old):
+			inventory.set_slot(slot, old.item_id, old.count, old.state, old.instance_id)
+			return false
+	inventory.set_slot(slot, item.id, count, {}, ItemInstanceIds.allocate())
+	flush_carried()
+	inventory.select_slot(slot)
+	refresh()
+	var owner_peer := int(player.get("peer_id")) if player != null else 0
+	if multiplayer.is_server() and owner_peer in multiplayer.get_peers():
+		player.rpc_id(owner_peer, &"correct_hotbar_slot", slot)
+	return true
+
+
+## The hotbar slot a bought gun goes in: a free one it fits, else the one in hand if it fits the
+## gun, else the first one that does. -1 for an item no hotbar slot takes.
+func find_hand_slot_for(item_id: String) -> int:
+	var fitting: Array[int] = []
+	for slot in range(inventory.slots.size()):
+		if inventory.is_hotbar_slot(slot) and ItemContainer.accepts_item(slot, item_id):
+			if inventory.get_slot_item(slot).is_empty():
+				return slot
+			fitting.append(slot)
+	if fitting.is_empty():
+		return -1
+	return inventory.selected_slot if fitting.has(inventory.selected_slot) else fitting[0]
 
 
 ## Server: takes in a whole item (picked up from the ground), keeping its count, state and instance

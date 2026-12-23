@@ -10,3 +10,8 @@ extends Resource
 @export_range(0, 5) var maximum_ricochets := 0
 @export_range(0.1, 1.0, 0.01) var ricochet_speed_retention := 0.7
 @export_range(0.1, 1.0, 0.01) var ricochet_damage_retention := 0.65
+## Share of its damage a bullet keeps after going through a player (or bot) it hit, for the next
+## one behind. Armored: the part it hit had armor left (body armor on the torso, a helmet on the
+## head). 0 stops the bullet in the first body it hits.
+@export_range(0.0, 1.0, 0.01) var penetration_retention_armored := 0.0
+@export_range(0.0, 1.0, 0.01) var penetration_retention_unarmored := 0.0

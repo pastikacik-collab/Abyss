@@ -16,6 +16,43 @@ func apply_projectile_hit(collider: Object, bullet: BulletInstance, damage_scale
 	return apply_hitbox_damage(collider, bullet.definition.damage * damage_scale, attacker_peer_id)
 
 
+## Share of its damage a bullet keeps after going through the actor behind this hitbox: the
+## bullet's armored retention when the hit part still has armor, else its unarmored one. 0 when the
+## hitbox belongs to nothing with health (a wall), so the bullet stops there. Call before the hit,
+## while the armor is as the bullet met it.
+func get_penetration_retention(collider: Object, bullet: BulletDefinition) -> float:
+	var hitbox := collider as Node3D
+	if bullet == null or hitbox == null or not is_damageable_hitbox(hitbox):
+		return 0.0
+	var target := resolve_hitbox_target(hitbox)
+	if not target.get_node_or_null("Health") is HealthComponent:
+		return 0.0
+	var armor := target.get_node_or_null("Armor") as ArmorComponent
+	var body_part := get_hitbox_body_part(hitbox)
+	var armored := armor != null and not body_part.is_empty() and armor.get_armor(body_part) > 0.0
+	return bullet.penetration_retention_armored if armored else bullet.penetration_retention_unarmored
+
+
+## Every collision object of the actor a hitbox belongs to (its body and all its hitboxes), so a
+## bullet going through it doesn't hit it again.
+func get_actor_collision_rids(collider: Object) -> Array[RID]:
+	var rids: Array[RID] = []
+	var hitbox := collider as Node3D
+	if hitbox == null:
+		return rids
+	var target := resolve_hitbox_target(hitbox)
+	if target is CollisionObject3D:
+		rids.append((target as CollisionObject3D).get_rid())
+	for node in target.find_children("*", "CollisionObject3D", true, false):
+		rids.append((node as CollisionObject3D).get_rid())
+	return rids
+
+
+## False for a player's movement body: bullets hurt players through their body-part hitboxes.
+static func is_damageable_hitbox(hitbox: Node3D) -> bool:
+	return not (hitbox is CharacterBody3D and hitbox.has_node("Health") and not hitbox.is_in_group("bots"))
+
+
 ## Damages whatever a hitbox belongs to. Player body-part hitboxes use their damage multiplier.
 func apply_hitbox_damage(collider: Object, base_damage: float, attacker_peer_id: int = 0) -> bool:
 	if not multiplayer.is_server() or collider == null:
@@ -23,7 +60,7 @@ func apply_hitbox_damage(collider: Object, base_damage: float, attacker_peer_id:
 	var hitbox := collider as Node3D
 	if hitbox == null:
 		return false
-	if hitbox is CharacterBody3D and hitbox.has_node("Health") and not hitbox.is_in_group("bots"):
+	if not is_damageable_hitbox(hitbox):
 		return false
 	var target := resolve_hitbox_target(hitbox)
 	var health := target.get_node_or_null("Health") as HealthComponent

@@ -209,11 +209,20 @@ func create_player_from_spawn_data(data: Variant) -> Node:
 	return player
 
 
+## Group of the player spawn points a map brings (sandbox and free-for-all spawns).
+const SPAWN_GROUP := &"player_spawn"
+
+
+## Marker3Ds under this node, then the loaded map's player spawn points.
 func get_spawn_markers() -> Array[Marker3D]:
 	var spawn_markers: Array[Marker3D] = []
 	for child in find_children("*", "Marker3D", true, false):
 		if child is Marker3D:
 			spawn_markers.append(child)
+	if is_inside_tree():
+		for node in get_tree().get_nodes_in_group(SPAWN_GROUP):
+			if node is Marker3D and not spawn_markers.has(node) and not node.is_queued_for_deletion():
+				spawn_markers.append(node as Marker3D)
 	return spawn_markers
 
 

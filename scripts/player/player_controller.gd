@@ -256,7 +256,8 @@ func request_hotbar_slot(index: int) -> void:
 		correct_hotbar_slot.rpc_id(peer_id, hotbar.selected_slot)
 
 
-## Owner: the server refused our selection (that grenade was already gone); this is the real one.
+## Owner: the server refused our selection (that grenade was already gone), or put a bought gun in
+## hand; this is the real one.
 @rpc("authority", "call_remote", "reliable")
 func correct_hotbar_slot(index: int) -> void:
 	hotbar.select_slot(index)
