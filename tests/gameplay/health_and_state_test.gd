@@ -117,12 +117,17 @@ func run_tests() -> Variant:
 	return true
 
 
+## 100 per part whatever the game is tuned to, so changing body part health doesn't break these tests.
 func create_body() -> HealthComponent:
 	var actor := Node3D.new()
 	var state := PlayerState.new()
 	state.name = "State"
 	var health := HealthComponent.new()
 	health.name = "Health"
+	health.head_max_health = 100.0
+	health.torso_max_health = 100.0
+	health.stomach_max_health = 100.0
+	health.lower_max_health = 100.0
 	actor.add_child(state)
 	actor.add_child(health)
 	root.add_child(actor)

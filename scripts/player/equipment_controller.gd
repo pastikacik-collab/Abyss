@@ -288,6 +288,34 @@ func count_carried(item_id: String) -> int:
 	return total
 
 
+## Items carried that count towards the buy limit: destroyed armor doesn't.
+func count_towards_limit(item_id: String) -> int:
+	var total := count_carried(item_id)
+	for slot in range(inventory.slots.size() if inventory != null else 0):
+		if inventory.get_slot_item(slot) == item_id and ArmorComponent.is_destroyed(item_id, inventory.get_slot_state(slot)):
+			total -= 1
+	if backpack != null:
+		for existing in backpack.items:
+			if existing.item_id == item_id and ArmorComponent.is_destroyed(item_id, existing.state):
+				total -= 1
+	return total
+
+
+## The equipment slot a bought item goes in: a free one, else one holding destroyed armor, which it
+## replaces. -1 if there is none.
+func find_slot_for_bought(item_id: String) -> int:
+	var free_slot := inventory.find_free_slot_for(item_id)
+	if free_slot >= 0:
+		return free_slot
+	for slot in range(inventory.slots.size()):
+		if (
+			ItemContainer.accepts_item(slot, item_id)
+			and ArmorComponent.is_destroyed(inventory.get_slot_item(slot), inventory.get_slot_state(slot))
+		):
+			return slot
+	return -1
+
+
 ## Takes up to `amount`, from the backpack first, then the hotbar. Returns how many were taken.
 func take_carried(item_id: String, amount: int) -> int:
 	var taken := backpack.take_item(item_id, amount) if backpack != null else 0
@@ -329,12 +357,12 @@ func gets_starting_loadout() -> bool:
 	return player == null or not "gets_starting_loadout" in player or bool(player.get("gets_starting_loadout"))
 
 
-## Server: equips a bought item if a slot it fits is free, else puts it in the backpack, and tells
+## Server: equips a bought item if a slot it fits is free or holds destroyed armor, else puts it in the backpack, and tells
 ## the peers. All or nothing: false, with nothing changed, if there's no room.
 func give_bought(item: ItemDefinition, count: int) -> bool:
 	if item == null or count <= 0 or count > item.max_stack:
 		return false
-	var slot := inventory.find_free_slot_for(item.id)
+	var slot := find_slot_for_bought(item.id)
 	var placed := (
 		inventory.set_slot(slot, item.id, count, {}, ItemInstanceIds.allocate()) if slot >= 0
 		else add_to_backpack(item, count)

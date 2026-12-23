@@ -1,35 +1,45 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://2enlw0x00qc0"]
 
-[ext_resource type="Script" path="res://scripts/weapons/rocket.gd" id="1_rocket"]
-[ext_resource type="PackedScene" path="res://scenes/weapons/rpg_7_rocket.tscn" id="2_model"]
-[ext_resource type="AudioStream" path="res://audio/granades/rpg7_whizz.mp3" id="3_whizz"]
-[ext_resource type="AudioStream" path="res://audio/granades/rpg7_shot.mp3" id="4_shot"]
+[ext_resource type="Script" uid="uid://c1cd8yuj5qjm8" path="res://scripts/weapons/rocket.gd" id="1_rocket"]
+[ext_resource type="PackedScene" uid="uid://cf02r60t7syig" path="res://scenes/weapons/rpg_7_rocket.tscn" id="2_model"]
+[ext_resource type="AudioStream" uid="uid://doduuilfg7eft" path="res://audio/granades/puki_sound_cut.mp3" id="3_3qc3v"]
+[ext_resource type="AudioStream" uid="uid://dh7ov5x616vyb" path="res://audio/granades/rpg7_shot.mp3" id="4_shot"]
+[ext_resource type="Texture2D" uid="uid://63l2w38tmraj" path="res://scenes/weapons/kubo_face.png" id="5_3qc3v"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_rocket"]
 radius = 0.05
 height = 1.0
 
-[node name="Rocket" type="RigidBody3D"]
+[sub_resource type="PlaneMesh" id="PlaneMesh_vx5hp"]
+
+[node name="Rocket" type="RigidBody3D" unique_id=1555743533]
 mass = 2.5
 continuous_cd = true
 linear_damp_mode = 1
 angular_damp_mode = 1
 script = ExtResource("1_rocket")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1830257480]
 transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 0, 0)
 shape = SubResource("CapsuleShape3D_rocket")
 
-[node name="Model" parent="." instance=ExtResource("2_model")]
+[node name="Model" parent="." unique_id=1786545188 instance=ExtResource("2_model")]
 
-[node name="FuseAudio" type="AudioStreamPlayer3D" parent="."]
-stream = ExtResource("3_whizz")
+[node name="FuseAudio" type="AudioStreamPlayer3D" parent="." unique_id=1348528209]
+stream = ExtResource("3_3qc3v")
 unit_size = 6.0
 max_distance = 120.0
 
-[node name="LaunchAudio" type="AudioStreamPlayer3D" parent="."]
+[node name="LaunchAudio" type="AudioStreamPlayer3D" parent="." unique_id=1468532243]
 stream = ExtResource("4_shot")
 volume_db = 8.0
-unit_size = 10.0
 max_distance = 300.0
 max_polyphony = 4
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=521941894]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 0, -0.5681543)
+mesh = SubResource("PlaneMesh_vx5hp")
+
+[node name="Decal" type="Decal" parent="MeshInstance3D" unique_id=1083751411]
+transform = Transform3D(-0.99177635, 5.5943223e-09, -0.12798317, -5.594322e-09, 1, 8.7063306e-08, 0.12798317, 8.7063306e-08, -0.99177635, 0, 0.18452477, 8.065868e-09)
+texture_albedo = ExtResource("5_3qc3v")

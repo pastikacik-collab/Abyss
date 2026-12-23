@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_definition.gd" id="1_item"]
+[ext_resource type="Resource" path="res://resources/armor/body_armor.tres" id="2_data"]
+
+[resource]
+script = ExtResource("1_item")
+id = "body_armor"
+display_name = "Body armor"
+kind = 5
+size_cm = Vector2(30, 30)
+equip_slot = 3
+data = ExtResource("2_data")
+price = 1000
+buy_limit = 1

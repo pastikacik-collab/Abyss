@@ -95,15 +95,16 @@ func test_hits_cause_bleeds() -> void:
 func test_bleed_damage_and_blood() -> void:
 	var player := await spawn()
 	var bleeding := bleeding_of(player)
+	var health := player.get_node("Health") as HealthComponent
 	expect_near(bleeding.blood_liters, 5.0, 0.001, "a player has 5 litres of blood")
 	expect_near(bleeding.get_screen_saturation(), 1.0, 0.001, "full blood, full colour")
 	bleeding.start_bleed("stomach", HEAVY)
 	bleeding.start_bleed("lower", LIGHT)
 	for _step in range(20):
 		bleeding._physics_process(0.5)
-	expect_near(part_health(player, "stomach"), 80.0, 0.01, "a heavy bleed costs its part 2 HP a second")
-	expect_near(part_health(player, "lower"), 95.0, 0.01, "a light bleed costs its part 0.5 HP a second")
-	expect_near(part_health(player, "head"), 100.0, 0.01, "other parts are untouched")
+	expect_near(part_health(player, "stomach"), health.stomach_max_health - 20.0, 0.01, "a heavy bleed costs its part 2 HP a second")
+	expect_near(part_health(player, "lower"), health.lower_max_health - 5.0, 0.01, "a light bleed costs its part 0.5 HP a second")
+	expect_near(part_health(player, "head"), health.head_max_health, 0.01, "other parts are untouched")
 	expect_near(bleeding.blood_liters, 4.5, 0.001, "both bleeds drain blood")
 	expect_near(bleeding.get_screen_saturation(), 0.8, 0.001, "the screen fades with the blood")
 	bleeding.blood_liters = 1.0
@@ -124,7 +125,7 @@ func test_bleeding_out() -> void:
 	var peer_id := int(player.get("peer_id"))
 	var health := player.get_node("Health") as HealthComponent
 	var bleeding := bleeding_of(player)
-	health.apply_body_part_damage("head", 98.0)
+	health.apply_body_part_damage("head", health.head_max_health - 2.0)
 	bleeding.start_bleed("head", HEAVY, 77)
 	bleeding.tick()
 	expect(not health.is_finished(), "a head bled to exactly 0 is still alive")

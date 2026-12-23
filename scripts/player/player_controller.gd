@@ -41,6 +41,8 @@ const LEAN_CAMERA_ROLL_DEGREES := 15.0
 @onready var head_visual: MeshInstance3D =$Torso/Armature/Skeleton3D/head_bone/HeadVisual
 @onready var arm_visual: MeshInstance3D = $Torso/Armature/Skeleton3D/left_hand_bone/left_hand
 @onready var arm_visual2: MeshInstance3D = $Torso/Armature/Skeleton3D/right_hand_bone/right_hand
+@onready var armor_plate: MeshInstance3D = $Torso/Armature/Skeleton3D/torso_bone/ArmorPlate
+@onready var armor_helmet: MeshInstance3D = $Torso/Armature/Skeleton3D/head_bone/ArmorHelmet
 @onready var skeleton: Skeleton3D = $Torso/Armature/Skeleton3D
 @onready var head_bone_index: int = skeleton.find_bone("Head")
 @onready var camera: Camera3D = $Torso/Armature/Skeleton3D/head_bone/CameraHolder/Camera3D
@@ -54,6 +56,7 @@ const LEAN_CAMERA_ROLL_DEGREES := 15.0
 ## What the player has equipped; its first slots are the hotbar.
 @onready var hotbar: ItemContainer = $Inventory
 @onready var equipment: EquipmentController = $Equipment
+@onready var armor: ArmorComponent = $Armor
 
 ## True while a gun is the selected hotbar item.
 var weapon_equipped: bool:
@@ -103,6 +106,8 @@ func _ready() -> void:
 	equipment.initialize()
 	state.peer_id = peer_id
 	state.team_id = team_id
+	armor.armor_changed.connect(show_armor)
+	show_armor()
 	paint(player_color)
 	animation_tree.active = true
 	skeleton.skeleton_updated.connect(level_camera)
@@ -436,6 +441,12 @@ func paint(color: Color) -> void:
 	head_visual.material_override = material
 	arm_visual.material_override = material
 	arm_visual2.material_override = material
+
+
+## The chest plate and the helmet show while they are worn, also once destroyed.
+func show_armor() -> void:
+	armor_plate.visible = armor.is_worn("torso")
+	armor_helmet.visible = armor.is_worn("head")
 
 
 ## Server: puts this body on a team and repaints it, on every peer (also on peers that joined

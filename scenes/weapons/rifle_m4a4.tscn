@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://lssexs23fnl8"]
 
 [ext_resource type="Script" uid="uid://cyh40c6tcgtkd" path="res://scripts/weapons/firearm.gd" id="1_weapon"]
-[ext_resource type="Resource" uid="uid://dqgowb513obbt" path="res://resources/weapons/test_weapon.tres" id="2_definition"]
+[ext_resource type="Resource" uid="uid://dqgowb513obbt" path="res://resources/weapons/rifle_m4a4.tres" id="2_definition"]
 [ext_resource type="PackedScene" uid="uid://dg1fgqiouqjkm" path="res://scenes/weapons/m4a4.tscn" id="3_model"]
 [ext_resource type="AudioStream" uid="uid://bqex8c8hbbrn6" path="res://audio/rifles/m4a1_shot.mp3" id="4_shot"]
 [ext_resource type="AudioStream" uid="uid://b523xor7mul67" path="res://audio/rifles/m4a1_reload.mp3" id="5_reload"]

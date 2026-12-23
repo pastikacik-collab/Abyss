@@ -1,7 +1,8 @@
 extends Control
 ## The local player's health in the corner: a standing figure whose body parts turn from green
 ## through yellow to red as they lose health, and black once destroyed. A bleeding part has a blood
-## drop on it, three for a heavy bleed. The big drop on its left empties with
+## drop on it, three for a heavy bleed. Worn body armor is a box on the thorax and a
+## helmet a dome on the head, with the same colours (black once destroyed). The big drop on its left empties with
 ## the blood left. Hidden without a player.
 
 const COLOR_FULL := Color(0.25, 0.75, 0.3)
@@ -16,6 +17,11 @@ const COLOR_METER_BACK := Color(0.05, 0.05, 0.05, 0.7)
 const METER_CENTER := Vector2(-122.0, 306.0)
 const METER_RADIUS := 27.0
 const DROP_RADIUS := 8.0
+## Worn body armor.
+const ARMOR_RECT := Rect2(-29.0, 86.0, 58.0, 46.0)
+## A worn helmet: a dome over the top of the head.
+const HELMET_CENTER := Vector2(0.0, 30.0)
+const HELMET_RADIUS := Vector2(27.0, 28.0)
 ## Where a part's blood drops sit.
 const DROP_CENTERS: Dictionary[String, Vector2] = {
 	"head": Vector2(0, 36), "torso": Vector2(0, 108), "stomach": Vector2(0, 168), "lower": Vector2(0, 212),
@@ -45,6 +51,7 @@ const HALF_LOWER: PackedVector2Array = [
 
 var health_component: HealthComponent
 var bleeding_component: BleedingComponent
+var armor_component: ArmorComponent
 
 
 func _init() -> void:
@@ -58,7 +65,7 @@ func _notification(what: int) -> void:
 
 
 ## Shows this component's body parts from now on; null hides the figure.
-func track(health: HealthComponent, bleeding: BleedingComponent = null) -> void:
+func track(health: HealthComponent, bleeding: BleedingComponent = null, armor: ArmorComponent = null) -> void:
 	# A freed component compares equal to null, so also check the figure is not still showing it.
 	if health == health_component and visible == (health != null):
 		return
@@ -66,6 +73,11 @@ func track(health: HealthComponent, bleeding: BleedingComponent = null) -> void:
 		health_component.body_part_health_changed.disconnect(_on_body_part_health_changed)
 	if is_instance_valid(bleeding_component):
 		bleeding_component.bleeding_changed.disconnect(queue_redraw)
+	if is_instance_valid(armor_component):
+		armor_component.armor_changed.disconnect(queue_redraw)
+	armor_component = armor
+	if armor != null:
+		armor.armor_changed.connect(queue_redraw)
 	bleeding_component = bleeding
 	if bleeding != null:
 		bleeding.bleeding_changed.connect(queue_redraw)
@@ -124,10 +136,36 @@ func _draw() -> void:
 		)
 		draw_colored_polygon(get_part_outline(part_name), color)
 		draw_polyline(outlines[part_name], COLOR_EDGE, 2.5, true)
+	if is_instance_valid(armor_component):
+		draw_armor("torso", get_armor_outline())
+		draw_armor("head", get_helmet_outline())
 	if is_instance_valid(bleeding_component):
 		for part_name: String in bleeding_component.bleeds:
 			draw_bleed(part_name, bleeding_component.get_severity(part_name))
 		draw_blood_meter(bleeding_component.blood_liters, bleeding_component.maximum_blood_liters)
+
+
+static func get_armor_outline() -> PackedVector2Array:
+	return PackedVector2Array([
+		ARMOR_RECT.position, Vector2(ARMOR_RECT.end.x, ARMOR_RECT.position.y),
+		ARMOR_RECT.end, Vector2(ARMOR_RECT.position.x, ARMOR_RECT.end.y),
+	])
+
+
+static func get_helmet_outline() -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for step in range(17):
+		points.append(HELMET_CENTER + Vector2.from_angle(PI + PI * step / 16.0) * HELMET_RADIUS)
+	return points
+
+
+## Draws the armor worn on a part, if any, coloured by what it has left.
+func draw_armor(part_name: String, outline: PackedVector2Array) -> void:
+	if not armor_component.is_worn(part_name):
+		return
+	draw_colored_polygon(outline, get_part_color(armor_component.get_armor(part_name), armor_component.get_maximum(part_name)))
+	outline.append(outline[0])
+	draw_polyline(outline, COLOR_EDGE, 4.0, true)
 
 
 func draw_bleed(part_name: String, severity: BleedingComponent.Severity) -> void:

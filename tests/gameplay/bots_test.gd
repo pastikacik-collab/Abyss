@@ -39,14 +39,15 @@ func run_tests() -> Variant:
 	expect(bot.velocity.x < 0.0, "bot at x=10 moves toward p1 at x=5")
 
 	# Move bot within ATTACK_DISTANCE (1.5m) of p1 and verify melee damage & elimination
+	var p1_health := p1.get_node("Health") as HealthComponent
 	bot.position = Vector3(5.5, 0.0, 0.0)
 	bot._physics_process(0.5)
-	expect_near(p1.get_node("Health").current_health, 400.0, 0.01, "no damage before 1s attack cooldown")
+	expect_near(p1_health.current_health, p1_health.maximum_health, 0.01, "no damage before 1s attack cooldown")
 	bot._physics_process(0.6)
-	expect_near(p1.get_node("Health").current_health, 390.0, 0.01, "bot deals 10 damage after 1s cooldown")
+	expect_near(p1_health.current_health, p1_health.maximum_health - 10.0, 0.01, "bot deals 10 damage after 1s cooldown")
 
 	# Empty the head to 1 HP: the next attack's share of 2.5 kills
-	p1.get_node("Health").body_part_health["head"] = 1.0
+	p1_health.body_part_health["head"] = 1.0
 	bot._physics_process(1.1)
 	expect(fixture.players.get_player(1) == null, "a lethal bot attack eliminates and removes the player")
 	expect_eq(fixture.match_director.phase, fixture.match_director.Phase.COMPLETE, "match completes after bot eliminates p1")

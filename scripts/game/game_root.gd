@@ -67,7 +67,7 @@ const SPECTATE_DELAY := 2.0
 ## Sandbox test loot: item id and count, laid out in a row next to the first player spawn.
 const SANDBOX_LOOT: Array[Array] = [
 	["ammo_556", 30], ["ammo_545", 30], ["grenade_frag", 1], ["grenade_smoke", 1], ["rifle_ak74m", 1], ["launcher_rpg7", 4],
-	["gauze", 2], ["tourniquet", 1],
+	["gauze", 2], ["tourniquet", 1], ["body_armor", 1], ["helmet", 1],
 ]
 const SANDBOX_LOOT_SPACING := 0.8
 ## Sandbox crate contents: item id and count.
@@ -1089,7 +1089,8 @@ func update_body_part_health_display() -> void:
 	var local_player := players.get_player(multiplayer.get_unique_id())
 	var health := local_player.get_node_or_null("Health") as HealthComponent if local_player != null else null
 	var bleeding := local_player.get_node_or_null("Bleeding") as BleedingComponent if local_player != null else null
-	body_part_health_display.call("track", health, bleeding)
+	var armor := local_player.get_node_or_null("Armor") as ArmorComponent if local_player != null else null
+	body_part_health_display.call("track", health, bleeding, armor)
 
 
 ## The world loses its colour as the local player loses blood. The HUD keeps its own.

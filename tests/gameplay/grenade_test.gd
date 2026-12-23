@@ -244,7 +244,7 @@ func test_blast_radius() -> void:
 	var far_center := point_at_hitbox_distance(torso, torso_center, 1.2)
 	expect(explosion.call("apply_blast", far_center, 1.0, 9) == 0 or nearest_part_distance(player, far_center) <= 1.0,
 		"a blast 1.2 m from the torso should not reach it")
-	expect_eq(float(health.body_part_health["torso"]), 100.0, "the torso 1.2 m away keeps its health")
+	expect_eq(float(health.body_part_health["torso"]), float(health.get("torso_max_health")), "the torso 1.2 m away keeps its health")
 
 	var near_center := point_at_hitbox_distance(torso, torso_center, 0.8)
 	expect(int(explosion.call("apply_blast", near_center, 1.0, 9)) >= 1, "a blast 0.8 m from the torso hits it")
@@ -266,7 +266,7 @@ func test_blast_blocked_by_wall() -> void:
 	await physics_frame
 	await physics_frame
 	explosion.call("apply_blast", center, 1.0, 9)
-	expect_eq(float(health.body_part_health["torso"]), 100.0, "a wall between the blast and the torso protects it")
+	expect_eq(float(health.body_part_health["torso"]), float(health.get("torso_max_health")), "a wall between the blast and the torso protects it")
 
 
 func test_fragment_burst() -> void:
@@ -383,7 +383,7 @@ func test_smoke_grenade_lingers() -> void:
 	expect(is_instance_valid(grenade) and grenade.exploded, "the smoke grenade pops when its fuse ends")
 	expect_eq(live_grenades(), 1, "the smoke grenade stays in the world while it smokes")
 	var health: Node = player.get_node("Health")
-	expect_eq(float(health.body_part_health["torso"]), 100.0, "smoke doesn't hurt anyone")
+	expect_eq(float(health.body_part_health["torso"]), float(health.get("torso_max_health")), "smoke doesn't hurt anyone")
 	expect_eq(int(player.get_node("State").get("status")), ALIVE, "smoke doesn't take anyone down")
 	await create_timer(0.5).timeout
 	expect_eq(live_grenades(), 0, "the smoke grenade is removed once its smoke time is up")

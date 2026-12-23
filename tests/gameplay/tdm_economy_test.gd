@@ -134,6 +134,23 @@ func test_buying() -> void:
 	expect_eq(tdm.handle_buy(11, "grenade_smoke"), "", "a smoke")
 	expect_eq(tdm.get_money(11), TeamDeathmatchMode.START_MONEY + 3000 - 6 * 400 - 300, "six frags at $400 and a smoke paid for")
 
+	var before_armor := tdm.get_money(11)
+	expect_eq(tdm.handle_buy(11, "body_armor"), "", "body armor can be bought")
+	expect_eq(tdm.get_money(11), before_armor - 1000, "for $1000")
+	expect((fixture.players.get_player(11).get_node("Armor") as ArmorComponent).get_armor("torso") > 0.0, "and is worn at once")
+	tdm.add_money(11, 1000)
+	expect_eq(tdm.handle_buy(11, "body_armor"), "You can't carry more", "one at a time")
+	var blue_armor := fixture.players.get_player(11).get_node("Armor") as ArmorComponent
+	blue_armor.absorb("torso", 75.0)
+	expect_eq(tdm.handle_buy(11, "body_armor"), "", "destroyed armor can be replaced")
+	expect_near(blue_armor.get_armor("torso"), 75.0, 0.01, "with a new one")
+	expect_eq(carried(fixture, 11, "body_armor"), 1, "which takes its place")
+	tdm.add_money(11, 1000)
+	var before_helmet := tdm.get_money(11)
+	expect_eq(tdm.handle_buy(11, "helmet"), "", "a helmet can be bought too")
+	expect_eq(tdm.get_money(11), before_helmet - 600, "for $600")
+	expect_near((fixture.players.get_player(11).get_node("Armor") as ArmorComponent).get_armor("head"), 50.0, 0.01, "and is worn at once")
+
 	tdm.tick(tdm.phase_ends_msec)
 	expect_eq(tdm.round_phase, TeamDeathmatchMode.RoundPhase.LIVE, "live")
 	expect_eq(tdm.handle_buy(11, "grenade_smoke"), "", "buying still works early in the live round")

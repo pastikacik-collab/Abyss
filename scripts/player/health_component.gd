@@ -4,6 +4,7 @@ extends Node
 ## The owner dies when a vital part (head, torso) takes more damage than it has left; a part at
 ## exactly 0 survives until the next hit. Damage to a destroyed non-vital part is spread evenly
 ## over the parts that still have health.
+## Worn armor (ArmorComponent) takes damage meant for the torso or head first; the rest goes through.
 
 signal health_changed(current_health: float, maximum_health: float)
 signal body_part_health_changed(health: Dictionary, maximums: Dictionary)
@@ -22,10 +23,10 @@ const HEALTH_EPSILON := 0.001
 @export var maximum_health := 100.0
 ## Least health the vital parts (or the plain pool) have after a revive.
 @export var revive_health := 35.0
-@export var head_max_health := 100.0
-@export var torso_max_health := 100.0
-@export var stomach_max_health := 100.0
-@export var lower_max_health := 100.0
+@export var head_max_health := 40.0
+@export var torso_max_health := 80.0
+@export var stomach_max_health := 60.0
+@export var lower_max_health := 60.0
 ## Off: lethal damage eliminates at once. On: the player goes down (incapacitated) first and
 ## can be revived, and the next hit eliminates.
 @export var incapacitation_enabled := false
@@ -91,14 +92,15 @@ func apply_body_part_damage(part_name: String, amount: float) -> bool:
 		return true
 	var is_lethal := false
 	if part_name in VITAL_PART_NAMES or float(body_part_health[part_name]) > 0.0:
-		is_lethal = damage_part(part_name, amount)
+		is_lethal = damage_part(part_name, absorb_with_armor(part_name, amount))
 	else:
 		is_lethal = spread_damage(amount)
 	finish_damage(is_lethal)
 	return true
 
 
-## Empties one part whatever it has left (a blast). Destroying a vital part is lethal.
+## Empties one part, and its armor, whatever they have left (a blast). Destroying a vital part
+## is lethal.
 func destroy_body_part(part_name: String) -> bool:
 	if not body_part_health.has(part_name) or not can_take_damage(1.0):
 		return false
@@ -109,6 +111,7 @@ func destroy_body_part(part_name: String) -> bool:
 		set_eliminated()
 		return true
 	body_part_health[part_name] = 0.0
+	absorb_with_armor(part_name, INF)
 	finish_damage(is_vital)
 	return true
 
@@ -123,6 +126,12 @@ func kill() -> bool:
 
 func can_take_damage(amount: float) -> bool:
 	return multiplayer.is_server() and amount > 0.0 and not is_finished()
+
+
+## Lets the armor worn on a part soak up damage meant for it. Returns the damage left for the body.
+func absorb_with_armor(part_name: String, amount: float) -> float:
+	var armor := get_parent().get_node_or_null("Armor") as ArmorComponent
+	return armor.absorb(part_name, amount) if armor != null else amount
 
 
 ## Takes the damage off one part. Damage beyond what the part had left is lost, unless the part
@@ -149,8 +158,9 @@ func spread_damage(amount: float) -> bool:
 		remaining = 0.0
 		var is_lethal := false
 		for part_name in alive_parts:
-			var overflow := share - float(body_part_health[part_name])
-			is_lethal = damage_part(part_name, share) or is_lethal
+			var part_share := absorb_with_armor(part_name, share)
+			var overflow := part_share - float(body_part_health[part_name])
+			is_lethal = damage_part(part_name, part_share) or is_lethal
 			remaining += maxf(overflow, 0.0)
 		if is_lethal:
 			return true

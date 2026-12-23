@@ -17,7 +17,6 @@ func run_tests() -> Variant:
 	expect_near(zone.final_radius, 20.0, 0.001, "final_radius clamps to start_radius")
 
 	expect(zone.start_zone(Vector3.ZERO, 20.0, 10.0, 10.0), "restarting zone with valid radii succeeds")
-	zone.damage_per_tick = 240.0
 
 	fixture.players.spawn_player(1)
 	fixture.players.spawn_player(2)
@@ -29,17 +28,22 @@ func run_tests() -> Variant:
 	var outside_player: CharacterBody3D = fixture.players.get_player(2)
 	inside_player.position = Vector3(2.0, 0.0, 0.0)
 	outside_player.position = Vector3(25.0, 0.0, 0.0)
+	var inside_health := inside_player.get_node("Health") as HealthComponent
+	var outside_health := outside_player.get_node("Health") as HealthComponent
+	# Split over the four parts, one tick takes 60% of the weakest vital part: the second one kills.
+	var tick_damage := minf(outside_health.head_max_health, outside_health.torso_max_health) * 0.6 * 4.0
+	zone.damage_per_tick = tick_damage
 
 	# Halfway through shrink_duration (5s): radius is halfway from 20 -> 10 (= 15.0)
 	# Tick 0.5s first: no damage yet (interval is 1.0s)
 	zone._process(0.5)
 	expect_near(zone.current_radius, 19.5, 0.01, "radius shrinks linearly at 0.5s")
-	expect_near(outside_player.get_node("Health").current_health, 400.0, 0.01, "no damage before DAMAGE_INTERVAL")
+	expect_near(outside_health.current_health, outside_health.maximum_health, 0.01, "no damage before DAMAGE_INTERVAL")
 
-	# Tick 0.6s -> crosses 1.0s interval: outside player takes 240 damage, inside player untouched
+	# Tick 0.6s -> crosses 1.0s interval: outside player takes one tick of damage, inside player untouched
 	zone._process(0.6)
-	expect_near(inside_player.get_node("Health").current_health, 400.0, 0.01, "inside player takes no zone damage")
-	expect_near(outside_player.get_node("Health").current_health, 160.0, 0.01, "outside player takes 240 zone damage")
+	expect_near(inside_health.current_health, inside_health.maximum_health, 0.01, "inside player takes no zone damage")
+	expect_near(outside_health.current_health, outside_health.maximum_health - tick_damage, 0.01, "outside player takes one tick of zone damage")
 
 	# The next tick that empties the health eliminates outside_player
 	zone._process(1.0)

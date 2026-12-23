@@ -436,6 +436,9 @@ static func get_item_text(stack: ItemStack) -> String:
 	var text := ItemRegistry.get_display_name(stack.item_id)
 	if stack.count > 1:
 		text += " ×%d" % stack.count
+	var maximum_armor := ArmorComponent.get_item_maximum(stack.item_id)
+	if maximum_armor > 0.0:
+		text += "\n%d/%d" % [ceili(ArmorComponent.get_item_armor(stack.item_id, stack.state)), roundi(maximum_armor)]
 	return text
 
 

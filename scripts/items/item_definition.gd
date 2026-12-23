@@ -3,7 +3,7 @@ extends Resource
 ## Everything the game needs to know about one kind of item. One .tres per item in
 ## resources/items/; the ItemRegistry finds them by `id`.
 
-enum Kind { MISC, FIREARM, THROWABLE, AMMO, MEDICAL }
+enum Kind { MISC, FIREARM, THROWABLE, AMMO, MEDICAL, ARMOR }
 ## Where the held scene attaches on the player.
 enum Mount {
 	## The rifle grip node (left_hand_bone/Weapon), scaled and rotated for gun models.
@@ -33,7 +33,7 @@ enum EquipSlot { NONE, MAIN, PISTOL, ARMOR, HELMET }
 ## Leave empty for items that can't be held.
 @export var equip_scene: PackedScene
 @export var mount: Mount = Mount.WEAPON_GRIP
-## Kind-specific tuning: a WeaponDefinition, GrenadeDefinition, MedicalDefinition, ...
+## Kind-specific tuning: a WeaponDefinition, GrenadeDefinition, MedicalDefinition, ArmorDefinition, ...
 @export var data: Resource
 
 @export_group("Shop")
