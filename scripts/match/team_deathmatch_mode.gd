@@ -29,7 +29,7 @@ const KILL_MONEY := 400
 ## Taken for killing a teammate.
 const TEAM_KILL_MONEY := 1000
 ## Handed out free at the start of every round to each player who doesn't carry one.
-const ROUND_PISTOL_ID := "pistol_glock17"
+const ROUND_PISTOL_ID := "pistol_makarov"
 ## The buy screen stays usable this long into the live round.
 const BUY_SECONDS_AFTER_FREEZE := 15
 

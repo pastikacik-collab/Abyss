@@ -103,23 +103,24 @@ func test_warmup_loadout_and_start_money() -> void:
 func test_buying() -> void:
 	var fixture := create_fixture()
 	var tdm := start_tdm(fixture, [10, 11])
-	expect_eq(tdm.handle_buy(10, "pistol_makarov"), "", "a pistol can be bought in the freeze time")
-	expect_eq(carried(fixture, 10, "pistol_makarov"), 1, "the pistol is carried")
-	expect_eq(tdm.get_money(10), TeamDeathmatchMode.START_MONEY - 500, "and paid for")
+	expect_eq(tdm.handle_buy(10, "pistol_glock17"), "", "a pistol can be bought in the freeze time")
+	expect_eq(carried(fixture, 10, "pistol_glock17"), 1, "the pistol is carried")
+	expect_eq(tdm.get_money(10), TeamDeathmatchMode.START_MONEY - 700, "and paid for")
 	var backpack := fixture.players.get_player(10).get_node("Backpack") as SpatialContainer
-	expect_eq(backpack.count_item("pistol_makarov"), 1, "the round pistol holds the pistol slot, so the bought one goes in the backpack")
-	var bought_pistols := backpack.items.filter(func(placed: SpatialItem) -> bool: return placed.item_id == "pistol_makarov")
+	expect_eq(backpack.count_item("pistol_glock17"), 1, "the round pistol holds the pistol slot, so the bought one goes in the backpack")
+	var bought_pistols := backpack.items.filter(func(placed: SpatialItem) -> bool: return placed.item_id == "pistol_glock17")
 	expect_eq(bought_pistols.size(), 1, "one bought pistol")
 	expect((bought_pistols[0] as SpatialItem).instance_id > 0, "the bought pistol has a real instance id")
-	expect_eq(tdm.handle_buy(10, "pistol_makarov"), "Not enough money", "too poor for a second")
+	expect_eq(tdm.handle_buy(10, "pistol_glock17"), "Not enough money", "too poor for a second")
 	expect_eq(tdm.handle_buy(10, TeamDeathmatchMode.ROUND_PISTOL_ID), "Not for sale", "the round pistol is not for sale")
+	tdm.add_money(10, 100)
 	expect_eq(tdm.handle_buy(10, "ammo_545"), "", "ammo can be bought")
 	expect_eq(carried(fixture, 10, "ammo_545"), 30, "a box of 30")
 	expect_eq(backpack.count_item("ammo_545"), 30, "ammo goes in the backpack")
 	expect_eq(tdm.handle_buy(10, "ammo_545"), "", "a second box")
 	var ammo_stacks := backpack.items.filter(func(placed: SpatialItem) -> bool: return placed.item_id == "ammo_545")
 	expect_eq(ammo_stacks.size(), 1, "tops up the same stack")
-	expect_eq(tdm.get_money(10), TeamDeathmatchMode.START_MONEY - 500 - 200, "two boxes paid for")
+	expect_eq(tdm.get_money(10), TeamDeathmatchMode.START_MONEY - 700 + 100 - 200, "two boxes paid for")
 	expect_eq(tdm.handle_buy(10, "unknown_item"), "Not for sale", "unknown items are refused")
 
 	# Six frags cost more than the start money; the carry limit is what matters here.
@@ -168,24 +169,24 @@ func test_rewards_and_carry_over() -> void:
 	var fixture := create_fixture()
 	var director: MatchDirector = fixture.match_director
 	var tdm := start_tdm(fixture, [10, 11])
-	tdm.handle_buy(10, "pistol_makarov")
-	tdm.handle_buy(10, "ammo_9x18mm")
-	tdm.handle_buy(11, "pistol_makarov")
+	tdm.handle_buy(10, "pistol_glock17")
+	tdm.handle_buy(10, "ammo_9mm")
+	tdm.handle_buy(11, "pistol_glock17")
 	tdm.tick(tdm.phase_ends_msec)
 	director.record_kill(10, 11, director.get_kill_credit(10, 11))
 	kill(fixture, 11)
 	await process_frame
 	expect_eq(tdm.round_winner, Team.Id.RED, "Red wins round 1")
-	var red_money := TeamDeathmatchMode.START_MONEY - 600 + TeamDeathmatchMode.KILL_MONEY + TeamDeathmatchMode.ROUND_WIN_MONEY
+	var red_money := TeamDeathmatchMode.START_MONEY - 800 + TeamDeathmatchMode.KILL_MONEY + TeamDeathmatchMode.ROUND_WIN_MONEY
 	expect_eq(tdm.get_money(10), red_money, "the winner gets the kill and the win money")
-	expect_eq(tdm.get_money(11), TeamDeathmatchMode.START_MONEY - 500 + TeamDeathmatchMode.ROUND_LOSS_MONEY, "the loser gets the loss money")
+	expect_eq(tdm.get_money(11), TeamDeathmatchMode.START_MONEY - 700 + TeamDeathmatchMode.ROUND_LOSS_MONEY, "the loser gets the loss money")
 
 	await next_round(tdm)
 	expect_eq(tdm.round_number, 2, "round 2")
 	expect_eq(tdm.get_money(10), red_money, "money carries over to the next round")
-	expect_eq(carried(fixture, 10, "pistol_makarov"), 1, "the survivor keeps the pistol")
-	expect_eq(carried(fixture, 10, "ammo_9x18mm"), 30, "and the ammo")
-	expect_eq(carried(fixture, 11, "pistol_makarov"), 0, "the dead player lost theirs")
+	expect_eq(carried(fixture, 10, "pistol_glock17"), 1, "the survivor keeps the pistol")
+	expect_eq(carried(fixture, 10, "ammo_9mm"), 30, "and the ammo")
+	expect_eq(carried(fixture, 11, "pistol_glock17"), 0, "the dead player lost theirs")
 	expect_eq(carried(fixture, 10, TeamDeathmatchMode.ROUND_PISTOL_ID), 1, "the survivor gets no second round pistol")
 	expect_eq(carried(fixture, 11, TeamDeathmatchMode.ROUND_PISTOL_ID), 1, "the dead player gets a new one")
 
@@ -197,7 +198,7 @@ func test_rewards_and_carry_over() -> void:
 func test_half_time_reset() -> void:
 	var fixture := create_fixture()
 	var tdm := start_tdm(fixture, [10, 11], 3, 4)
-	tdm.handle_buy(10, "pistol_makarov")
+	tdm.handle_buy(10, "pistol_glock17")
 	for round_index in range(2):
 		tdm.tick(tdm.phase_ends_msec)
 		tdm.tick(tdm.phase_ends_msec)
@@ -209,7 +210,7 @@ func test_half_time_reset() -> void:
 	expect(tdm.sides_swapped, "sides switched")
 	for peer_id in [10, 11]:
 		expect_eq(tdm.get_money(peer_id), TeamDeathmatchMode.START_MONEY, "money resets at half time (%d)" % peer_id)
-		expect_eq(carried(fixture, peer_id, "pistol_makarov"), 0, "and so do the items (%d)" % peer_id)
+		expect_eq(carried(fixture, peer_id, "pistol_glock17"), 0, "and so do the items (%d)" % peer_id)
 	fixture.dispose()
 
 
@@ -254,21 +255,21 @@ func test_admin_prices() -> void:
 	expect_eq(int((states.back().prices as Dictionary)["grenade_frag"]), 400, "the state carries the prices")
 	expect(not (states.back().prices as Dictionary).has("rpg_7"), "items without a price are not listed")
 
-	expect(director.set_item_price("pistol_makarov", 700), "the admin changes the pistol's price mid-round")
-	expect_eq(int((states.back().prices as Dictionary)["pistol_makarov"]), 700, "everyone hears the new price")
-	expect_eq(director.get_price_from_state("pistol_makarov"), 700, "clients read it from the state")
-	expect_eq(tdm.handle_buy(10, "pistol_makarov"), "", "the pistol at the new price")
-	expect_eq(tdm.get_money(10), TeamDeathmatchMode.START_MONEY - 700, "is charged the new price")
+	expect(director.set_item_price("pistol_glock17", 500), "the admin changes the pistol's price mid-round")
+	expect_eq(int((states.back().prices as Dictionary)["pistol_glock17"]), 500, "everyone hears the new price")
+	expect_eq(director.get_price_from_state("pistol_glock17"), 500, "clients read it from the state")
+	expect_eq(tdm.handle_buy(10, "pistol_glock17"), "", "the pistol at the new price")
+	expect_eq(tdm.get_money(10), TeamDeathmatchMode.START_MONEY - 500, "is charged the new price")
 
 	director.set_item_price("grenade_smoke", 0)
 	expect_eq(tdm.handle_buy(10, "grenade_smoke"), "", "a free smoke")
-	expect_eq(tdm.get_money(10), TeamDeathmatchMode.START_MONEY - 700, "costs nothing")
+	expect_eq(tdm.get_money(10), TeamDeathmatchMode.START_MONEY - 500, "costs nothing")
 	director.set_item_price("grenade_frag", 999999)
 	expect_eq(director.get_item_price("grenade_frag"), MatchDirector.MAX_PRICE, "prices are capped")
 	expect(not director.set_item_price("unknown_item", 5), "items not for sale can't be priced")
 
-	director.set_item_price("pistol_makarov", 500)
-	expect(not director.price_overrides.has("pistol_makarov"), "the item's own price clears the override")
+	director.set_item_price("pistol_glock17", 700)
+	expect(not director.price_overrides.has("pistol_glock17"), "the item's own price clears the override")
 	director.reset_item_prices()
 	expect(director.price_overrides.is_empty(), "reset puts every price back")
 	expect_eq(director.get_item_price("grenade_smoke"), 300, "smokes cost $300 again")
