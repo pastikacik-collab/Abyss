@@ -42,7 +42,7 @@ static func flush(output_path: String) -> void:
 """
 
 TEST_GROUPS: dict[str, tuple[str, ...]] = {
-    "weapons": ("firearm_test.gd", "projectile_physics_test.gd", "grenade_test.gd"),
+    "weapons": ("firearm_test.gd", "projectile_physics_test.gd", "grenade_test.gd", "penetration_test.gd"),
     "movement": ("player_jump_test.gd",),
     "inventory": ("item_container_test.gd", "spatial_inventory_test.gd", "inventory_service_test.gd", "hotbar_test.gd", "loot_service_test.gd", "equipment_test.gd"),
     "player-state": ("health_and_state_test.gd", "bleeding_test.gd", "armor_test.gd", "elimination_respawn_test.gd", "player_registry_test.gd"),

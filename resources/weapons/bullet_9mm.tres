@@ -10,3 +10,5 @@ maximum_range = 80.0
 gravity_scale = 1.0
 ricochet_chance = 0.6
 maximum_ricochets = 1
+penetration_retention_armored = 0.5
+penetration_retention_unarmored = 0.7

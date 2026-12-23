@@ -250,12 +250,23 @@ func simulate_projectiles(delta: float) -> void:
 		projectile.position = impact_position
 		projectile.velocity = velocity
 		active_projectiles[projectile_id] = projectile
+		# Read before the hit: the hit wears down the armor that decides it.
+		var penetration := combat_service.get_penetration_retention(hit.collider, projectile.bullet.definition)
 		if combat_service.apply_projectile_hit(
 			hit.collider,
 			projectile.bullet,
 			float(projectile.damage_scale),
 			int(projectile.owner_peer_id)
 		):
+			if penetration > 0.0 and not is_range_spent(float(projectile.distance_travelled), float(projectile.maximum_range)):
+				# Through the body, weaker, and never into the same actor again. Clients' tracers
+				# fly on unchanged.
+				projectile.damage_scale = float(projectile.damage_scale) * penetration
+				var excluded: Array[RID] = projectile.excluded_rids
+				excluded.append_array(combat_service.get_actor_collision_rids(hit.collider))
+				projectile.excluded_rids = excluded
+				active_projectiles[projectile_id] = projectile
+				continue
 			projectile_impacted.rpc(projectile_id, impact_position)
 			projectile_impact.emit(projectile_id, impact_position)
 			remove_projectile(projectile_id)
