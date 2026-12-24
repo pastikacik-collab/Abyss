@@ -21,8 +21,6 @@ const COLUMNS: Array[Dictionary] = [
 	{"title": "Medical", "kind": ItemDefinition.Kind.MEDICAL, "side": 1},
 	{"title": "Armor", "kind": ItemDefinition.Kind.ARMOR, "side": 0},
 ]
-## The money figure on the match HUD.
-const COLOR_MONEY := Color(0.45, 0.9, 0.45)
 
 var match_director: MatchDirector
 ## The local player's carried items, for "have 1/2" and the limit check. Null when not alive.

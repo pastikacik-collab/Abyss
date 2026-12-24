@@ -14,10 +14,14 @@ const COLOR_GREEN_PEN := Color("2f5d2a")
 ## Text straight on canvas or over the game.
 const COLOR_LIGHT_TEXT := Color("eeebd8")
 
+## How solid the paper is that stays on screen while playing.
+const HUD_PAPER_OPACITY := 0.9
 ## Ink on a form that can't be filled in right now.
 const DISABLED_ALPHA := 0.4
 
 const PAPER_SHEET: Texture2D = preload("res://assets/ui/field_kit/paper_sheet.png")
+const PAPER_SLIP: Texture2D = preload("res://assets/ui/field_kit/paper_slip.webp")
+const PAPER_CARD: Texture2D = preload("res://assets/ui/field_kit/paper_card.webp")
 const PAPER_STRIP: Texture2D = preload("res://assets/ui/field_kit/paper_strip.png")
 const PAPER_TAG: Texture2D = preload("res://assets/ui/field_kit/paper_tag.png")
 
@@ -30,6 +34,13 @@ static func create_paper_style(texture: Texture2D, margin_x: float, margin_y: fl
 	style.content_margin_right = margin_x
 	style.content_margin_top = margin_y
 	style.content_margin_bottom = margin_y
+	return style
+
+
+## Paper for something that stays on screen while playing: the game shows through a little.
+static func create_hud_paper_style(texture: Texture2D, margin_x: float, margin_y: float) -> StyleBoxTexture:
+	var style := create_paper_style(texture, margin_x, margin_y)
+	style.modulate_color = Color(1.0, 1.0, 1.0, HUD_PAPER_OPACITY)
 	return style
 
 

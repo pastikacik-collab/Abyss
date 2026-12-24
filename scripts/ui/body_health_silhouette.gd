@@ -1,21 +1,22 @@
 extends Control
-## The local player's health in the corner: a standing figure whose body parts turn from green
-## through yellow to red as they lose health, and black once destroyed. A bleeding part has a blood
-## drop on it, three for a heavy bleed. Worn body armor is a box on the thorax and a
-## helmet a dome on the head, with the same colours (black once destroyed). The big drop on its left empties with
-## the blood left. Hidden without a player.
+## The local player's health on a paper card in the corner: a standing figure whose body parts turn
+## from green through yellow to red as they lose health, and black once destroyed. A bleeding part
+## has a blood drop on it, three for a heavy bleed. Worn body armor is a box on the thorax and a
+## helmet a dome on the head, with the same colours (black once destroyed). The drop under the
+## figure empties with the blood left. Hidden without a player.
 
-const COLOR_FULL := Color(0.25, 0.75, 0.3)
-const COLOR_HALF := Color(0.95, 0.82, 0.2)
-const COLOR_LOW := Color(0.85, 0.13, 0.1)
-const COLOR_DESTROYED := Color(0.02, 0.02, 0.02)
-const COLOR_EDGE := Color(0.92, 0.95, 0.95, 0.75)
-const COLOR_SHADOW := Color(0.0, 0.0, 0.0, 0.45)
-const COLOR_BLOOD := Color(0.72, 0.02, 0.04)
-const COLOR_METER_BACK := Color(0.05, 0.05, 0.05, 0.7)
-## The blood meter: a drop left of the figure.
-const METER_CENTER := Vector2(-122.0, 306.0)
-const METER_RADIUS := 27.0
+const COLOR_FULL := Color(0.4, 0.58, 0.3)
+const COLOR_HALF := Color(0.9, 0.66, 0.13)
+const COLOR_LOW := Color(0.74, 0.12, 0.08)
+const COLOR_DESTROYED := Color(0.06, 0.06, 0.05)
+const COLOR_EDGE := FieldKit.COLOR_INK
+const COLOR_BLOOD := Color(0.6, 0.04, 0.03)
+## Room between the edge of the card and what's drawn on it.
+const CARD_MARGIN := Vector2(8.0, 10.0)
+## The blood meter: a drop under the figure, with the litres next to it.
+const METER_CENTER := Vector2(-46.0, 432.0)
+const METER_RADIUS := 18.0
+const METER_FONT_SIZE := 34
 const DROP_RADIUS := 8.0
 ## Worn body armor.
 const ARMOR_RECT := Rect2(-29.0, 86.0, 58.0, 46.0)
@@ -28,7 +29,7 @@ const DROP_CENTERS: Dictionary[String, Vector2] = {
 }
 const DROP_SPACING := 21.0
 ## The space the outlines below are drawn in: x from the middle line, y down from the top.
-const DESIGN_SIZE := Vector2(176.0, 384.0)
+const DESIGN_SIZE := Vector2(176.0, 456.0)
 const HEAD_CENTER := Vector2(0.0, 34.0)
 const HEAD_RADIUS := Vector2(21.0, 27.0)
 ## Right half of each part below the head, from its top edge round to its bottom edge. The arms
@@ -52,6 +53,7 @@ const HALF_LOWER: PackedVector2Array = [
 var health_component: HealthComponent
 var bleeding_component: BleedingComponent
 var armor_component: ArmorComponent
+var card: StyleBoxTexture = FieldKit.create_hud_paper_style(FieldKit.PAPER_CARD, 0.0, 0.0)
 
 
 func _init() -> void:
@@ -121,14 +123,15 @@ static func get_part_outline(part_name: String) -> PackedVector2Array:
 func _draw() -> void:
 	if not is_instance_valid(health_component):
 		return
-	var fit := minf(size.x / DESIGN_SIZE.x, size.y / DESIGN_SIZE.y)
-	draw_set_transform(Vector2(size.x * 0.5, 0.0), 0.0, Vector2(fit, fit))
+	draw_style_box(card, Rect2(Vector2.ZERO, size))
+	var space := size - CARD_MARGIN * 2.0
+	var fit := minf(space.x / DESIGN_SIZE.x, space.y / DESIGN_SIZE.y)
+	draw_set_transform(Vector2(size.x * 0.5, CARD_MARGIN.y), 0.0, Vector2(fit, fit))
 	var outlines: Dictionary[String, PackedVector2Array] = {}
 	for part_name in HealthComponent.BODY_PART_NAMES:
 		var closed := get_part_outline(part_name)
 		closed.append(closed[0])
 		outlines[part_name] = closed
-		draw_polyline(closed, COLOR_SHADOW, 9.0, true)
 	for part_name in HealthComponent.BODY_PART_NAMES:
 		var color := get_part_color(
 			float(health_component.body_part_health.get(part_name, 0.0)),
@@ -186,7 +189,7 @@ func draw_drop(center: Vector2) -> void:
 	var points := get_drop_outline(center, DROP_RADIUS)
 	draw_colored_polygon(points, COLOR_BLOOD)
 	points.append(points[0])
-	draw_polyline(points, Color.WHITE, 2.5, true)
+	draw_polyline(points, FieldKit.COLOR_PAPER, 2.5, true)
 
 
 ## The part of the meter's drop that is below the blood level, `fraction` of its height.
@@ -205,12 +208,9 @@ static func get_meter_fill(fraction: float) -> Array[PackedVector2Array]:
 
 func draw_blood_meter(liters: float, maximum: float) -> void:
 	var outline := get_drop_outline(METER_CENTER, METER_RADIUS)
-	draw_colored_polygon(outline, COLOR_METER_BACK)
 	for shape in get_meter_fill(liters / maximum if maximum > 0.0 else 0.0):
 		draw_colored_polygon(shape, COLOR_BLOOD)
 	outline.append(outline[0])
 	draw_polyline(outline, COLOR_EDGE, 2.5, true)
-	var baseline := Vector2(METER_CENTER.x - 40.0, METER_CENTER.y + METER_RADIUS + 30.0)
-	var font := get_theme_default_font()
-	draw_string_outline(font, baseline, "%.1f L" % liters, HORIZONTAL_ALIGNMENT_CENTER, 80.0, 26, 8, Color(0.0, 0.0, 0.0, 0.8))
-	draw_string(font, baseline, "%.1f L" % liters, HORIZONTAL_ALIGNMENT_CENTER, 80.0, 26, Color.WHITE)
+	var baseline := Vector2(METER_CENTER.x + METER_RADIUS + 12.0, METER_CENTER.y + 8.0)
+	draw_string(get_theme_default_font(), baseline, "%.1f L" % liters, HORIZONTAL_ALIGNMENT_LEFT, -1.0, METER_FONT_SIZE, FieldKit.COLOR_INK)

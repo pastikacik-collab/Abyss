@@ -29,11 +29,11 @@ func _ready() -> void:
 	ammo_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	ammo_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	# Left of the health figure in the corner, above the hotbar.
-	ammo_label.offset_left = -180.0
+	ammo_label.offset_left = -148.0
 	ammo_label.offset_top = -100.0
-	ammo_label.offset_right = -180.0
+	ammo_label.offset_right = -148.0
 	ammo_label.offset_bottom = -100.0
-	ammo_label.add_theme_stylebox_override("normal", FieldKit.create_paper_style(FieldKit.PAPER_TAG, 14.0, 4.0))
+	ammo_label.add_theme_stylebox_override("normal", FieldKit.create_hud_paper_style(FieldKit.PAPER_TAG, 14.0, 4.0))
 	ammo_label.add_theme_color_override("font_color", FieldKit.COLOR_INK)
 	ammo_label.visible = false
 	ammo_label.add_theme_font_size_override("font_size", 22)

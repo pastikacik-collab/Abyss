@@ -7,64 +7,55 @@ layer = 5
 visible = false
 script = ExtResource("1_script")
 
-[node name="TopBar" type="HBoxContainer" parent="."]
+[node name="Slip" type="PanelContainer" parent="."]
+custom_minimum_size = Vector2(280, 0)
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -220.0
-offset_top = 10.0
-offset_right = 220.0
-offset_bottom = 52.0
+offset_left = -140.0
+offset_top = 8.0
+offset_right = 140.0
+offset_bottom = 92.0
 grow_horizontal = 2
 mouse_filter = 2
-alignment = 1
-theme_override_constants/separation = 28
 
-[node name="RedScore" type="Label" parent="TopBar"]
+[node name="Rows" type="VBoxContainer" parent="Slip"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+alignment = 1
+
+[node name="TopBar" type="HBoxContainer" parent="Slip/Rows"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+alignment = 1
+
+[node name="RedScore" type="Label" parent="Slip/Rows/TopBar"]
 custom_minimum_size = Vector2(72, 0)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.84, 0.23, 0.23, 1)
-theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.8)
-theme_override_constants/shadow_offset_x = 2
-theme_override_constants/shadow_offset_y = 2
 theme_override_font_sizes/font_size = 32
 text = "0"
-horizontal_alignment = 2
+horizontal_alignment = 1
 
-[node name="Clock" type="Label" parent="TopBar"]
-custom_minimum_size = Vector2(110, 0)
+[node name="Clock" type="Label" parent="Slip/Rows/TopBar"]
+custom_minimum_size = Vector2(112, 0)
 layout_mode = 2
-theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.8)
-theme_override_constants/shadow_offset_x = 2
-theme_override_constants/shadow_offset_y = 2
-theme_override_font_sizes/font_size = 32
+theme_override_font_sizes/font_size = 28
 text = "0:00"
 horizontal_alignment = 1
 
-[node name="BlueScore" type="Label" parent="TopBar"]
+[node name="BlueScore" type="Label" parent="Slip/Rows/TopBar"]
 custom_minimum_size = Vector2(72, 0)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.23, 0.44, 0.84, 1)
-theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.8)
-theme_override_constants/shadow_offset_x = 2
-theme_override_constants/shadow_offset_y = 2
 theme_override_font_sizes/font_size = 32
 text = "0"
+horizontal_alignment = 1
 
-[node name="RoundLabel" type="Label" parent="."]
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -220.0
-offset_top = 52.0
-offset_right = 220.0
-offset_bottom = 76.0
-grow_horizontal = 2
-theme_override_colors/font_color = Color(0.85, 0.87, 0.9, 1)
-theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.8)
-theme_override_constants/shadow_offset_x = 1
-theme_override_constants/shadow_offset_y = 1
-theme_override_font_sizes/font_size = 16
+[node name="RoundLabel" type="Label" parent="Slip/Rows"]
+custom_minimum_size = Vector2(0, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
 text = "Round 1 / 15"
 horizontal_alignment = 1
 
