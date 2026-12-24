@@ -68,6 +68,7 @@ func test_pages_and_settings() -> void:
 	expect(menu.visible, "the menu opens")
 	expect(menu.pages[menu_script.Page.HOME].visible, "on its start page")
 	expect_eq(menu.name_field.text, "Saved", "with the name from last time")
+	expect_eq(menu.photo_caption.text, "Saved", "also under the photo")
 
 	menu.play_button.pressed.emit()
 	expect(menu.pages[menu_script.Page.SERVERS].visible, "Play shows the servers")

@@ -146,6 +146,16 @@ static func create_form_theme() -> Theme:
 	theme.set_icon("radio_checked", "PopupMenu", no_icon)
 	theme.set_icon("radio_unchecked", "PopupMenu", no_icon)
 
+	var track := StyleBoxLine.new()
+	track.color = COLOR_INK
+	track.thickness = 2
+	theme.set_stylebox("slider", "HSlider", track)
+	theme.set_stylebox("grabber_area", "HSlider", none)
+	theme.set_stylebox("grabber_area_highlight", "HSlider", none)
+	theme.set_icon("grabber", "HSlider", create_slider_mark(COLOR_BLUE_PEN))
+	theme.set_icon("grabber_highlight", "HSlider", create_slider_mark(COLOR_RED_PEN))
+	theme.set_icon("grabber_disabled", "HSlider", create_slider_mark(faded))
+
 	var grabber := StyleBoxFlat.new()
 	grabber.bg_color = Color(COLOR_INK, 0.5)
 	for state: String in ["grabber", "grabber_highlight", "grabber_pressed"]:
@@ -154,10 +164,19 @@ static func create_form_theme() -> Theme:
 
 
 static func create_arrow_icon(points_up: bool, color: Color) -> Texture2D:
-	var path := "M4 6 L8 2 L12 6" if points_up else "M4 2 L8 6 L12 2"
+	return create_pen_icon(Vector2i(16, 8), "M4 6 L8 2 L12 6" if points_up else "M4 2 L8 6 L12 2", color, 2.0)
+
+
+## A thick stroke across the slider's line.
+static func create_slider_mark(color: Color) -> Texture2D:
+	return create_pen_icon(Vector2i(14, 22), "M8 2 L6 20", color, 4.0)
+
+
+## An SVG path as an icon that stays sharp at any screen size.
+static func create_pen_icon(size: Vector2i, path: String, color: Color, width: float) -> Texture2D:
 	return DPITexture.create_from_string(
-		'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="8"><path d="%s" fill="none" stroke="#%s" stroke-opacity="%.2f" stroke-width="2"/></svg>'
-		% [path, color.to_html(false), color.a]
+		'<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d"><path d="%s" fill="none" stroke="#%s" stroke-opacity="%.2f" stroke-width="%.1f" stroke-linecap="round"/></svg>'
+		% [size.x, size.y, path, color.to_html(false), color.a, width]
 	)
 
 
@@ -180,6 +199,11 @@ static func style_paper_button(button: Button, is_main: bool = false) -> void:
 		style.content_margin_top = 1.0
 		style.content_margin_bottom = 1.0
 		button.add_theme_stylebox_override(state, style)
+	var focus := StyleBoxFlat.new()
+	focus.draw_center = false
+	focus.border_color = COLOR_BLUE_PEN
+	focus.set_border_width_all(2)
+	button.add_theme_stylebox_override("focus", focus)
 	button.add_theme_color_override("font_color", COLOR_PAPER if is_main else COLOR_INK)
 	button.add_theme_color_override("font_focus_color", COLOR_PAPER if is_main else COLOR_INK)
 	button.add_theme_color_override("font_hover_color", COLOR_INK)
