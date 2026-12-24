@@ -10,6 +10,7 @@ const MAPS: Array[Dictionary] = [
 	{"id": "zakopy", "name": "Zákopy", "scene": "res://scenes/maps/zakopy.tscn"},
 	{"id": "mapa2", "name": "mapa2", "scene": "res://scenes/maps/mapa2.tscn"},
 	{"id": "tunnel", "name": "Tunnel", "scene": "res://scenes/maps/tunnel.tscn"},
+	{"id": "kotlina", "name": "Kotlina", "scene": "res://scenes/maps/kotlina.tscn"},
 ]
 
 
