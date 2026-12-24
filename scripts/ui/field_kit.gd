@@ -6,9 +6,14 @@ extends RefCounted
 const COLOR_INK := Color("1f2119")
 const COLOR_PAPER := Color("dedbc8")
 const COLOR_HIGHLIGHT := Color("e3bf57")
+## Yellow marker drawn over a line on paper.
+const COLOR_MARKER := Color("e3b22e")
+const COLOR_RED_PEN := Color("94281a")
+const COLOR_GREEN_PEN := Color("2f5d2a")
 ## Text straight on canvas or over the game.
 const COLOR_LIGHT_TEXT := Color("eeebd8")
 
+const PAPER_SHEET: Texture2D = preload("res://assets/ui/field_kit/paper_sheet.png")
 const PAPER_STRIP: Texture2D = preload("res://assets/ui/field_kit/paper_strip.png")
 const PAPER_TAG: Texture2D = preload("res://assets/ui/field_kit/paper_tag.png")
 
