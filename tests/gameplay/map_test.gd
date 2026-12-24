@@ -9,6 +9,7 @@ func run_tests() -> Variant:
 	test_match_settings()
 	test_settings_screen()
 	await test_map_scenes()
+	await test_zakopy()
 	test_game_root_scene()
 	await test_services_find_the_loaded_map()
 	return true
@@ -89,6 +90,123 @@ func test_map_scenes() -> void:
 				expect(not hit.is_empty(), "mapa2 has ground under %s" % marker.name)
 		root.remove_child(map)
 		map.free()
+
+
+## Zákopy: a player's body goes through every door and up every staircase, no spawn point is blocked,
+## and both teams can walk through the trenches to each other and to every building.
+func test_zakopy() -> void:
+	var map := (load("res://scenes/maps/zakopy.tscn") as PackedScene).instantiate() as Node3D
+	map.get_node("Terrain3D").set("clipmap_target", map)
+	root.add_child(map)
+	await physics_frame
+	await physics_frame
+	for node in map.get_node("SpawnZones").find_children("*", "Marker3D", true, false) + map.get_node("PlayerSpawns").get_children():
+		var spot := (node as Marker3D).global_position
+		var ground := find_floor(map, spot)
+		expect(not is_nan(ground) and spot.y - ground < 1.6, "%s/%s is just above the ground" % [node.get_parent().name, node.name])
+		expect(is_body_free(map, Vector3(spot.x, ground, spot.z), 0.4), "%s/%s is not blocked" % [node.get_parent().name, node.name])
+	var reached := walk_everywhere(map, (map.get_node("SpawnZones/RedSpawn/Spawn3") as Marker3D).global_position, Rect2(-12.0, -42.0, 92.0, 84.0))
+	expect(is_reached(reached, (map.get_node("SpawnZones/BlueSpawn/Spawn3") as Marker3D).global_position + Vector3.DOWN * 1.15), "the teams can walk to each other")
+	var dugouts := map.get_node("Trenches").find_children("Dugout*", "Node3D", false, false)
+	expect(dugouts.size() >= 4, "the trenches have dugouts")
+	for dugout in dugouts:
+		expect(is_reached(reached, (dugout as Node3D).global_position), "%s can be walked into" % dugout.name)
+	var buildings := map.get_node("Buildings").get_children()
+	expect(buildings.size() >= 2, "there are buildings")
+	for building in buildings:
+		expect(is_reached(reached, (building as Node3D).to_global(Vector3(0.0, 0.05, 0.6))), "%s can be walked into" % building.name)
+	await walk_through_openings(map)
+	map.free()
+
+
+## The height of the floor below from, or NAN.
+func find_floor(map: Node3D, from: Vector3) -> float:
+	var hit := map.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 4.0))
+	return (hit.position as Vector3).y if not hit.is_empty() else NAN
+
+
+func make_body_shape(radius: float) -> CapsuleShape3D:
+	var shape := CapsuleShape3D.new()
+	shape.radius = radius
+	shape.height = 1.7
+	return shape
+
+
+func is_body_free(map: Node3D, feet: Vector3, radius: float) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = make_body_shape(radius)
+	query.transform = Transform3D(Basis.IDENTITY, feet + Vector3.UP * 1.15)
+	return map.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+## Every place that can be walked to from start and back: quarter-metre cell -> floor heights there.
+## No step is steeper than the 55 degrees a player can walk.
+func walk_everywhere(map: Node3D, start: Vector3, bounds: Rect2) -> Dictionary[Vector2i, Array]:
+	var first := Vector2i(roundi(start.x * 4.0), roundi(start.z * 4.0))
+	var height := find_floor(map, start)
+	var reached: Dictionary[Vector2i, Array] = {first: [height]}
+	var open: Array[Vector3] = [Vector3(first.x, height, first.y)]
+	while not open.is_empty():
+		var at: Vector3 = open.pop_back()
+		for direction: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var cell := Vector2i(int(at.x), int(at.z)) + direction
+			var feet := Vector3(cell.x * 0.25, 0.0, cell.y * 0.25)
+			if not bounds.has_point(Vector2(feet.x, feet.z)):
+				continue
+			feet.y = find_floor(map, Vector3(feet.x, at.y + 0.9, feet.z))
+			var known: Array = reached.get(cell, [])
+			if is_nan(feet.y) or absf(feet.y - at.y) > 0.36 or known.any(func(y: float) -> bool: return absf(y - feet.y) < 1.0):
+				continue
+			# Slimmer than a player, as the cells don't line up with the doors.
+			if not is_body_free(map, feet, 0.3):
+				continue
+			known.append(feet.y)
+			reached[cell] = known
+			open.append(Vector3(cell.x, feet.y, cell.y))
+	return reached
+
+
+func is_reached(reached: Dictionary[Vector2i, Array], point: Vector3) -> bool:
+	var center := Vector2i(roundi(point.x * 4.0), roundi(point.z * 4.0))
+	for x in range(-3, 4):
+		for z in range(-3, 4):
+			if (reached.get(center + Vector2i(x, z), []) as Array).any(func(y: float) -> bool: return absf(y - point.y) < 0.6):
+				return true
+	return false
+
+
+func walk_through_openings(map: Node3D) -> void:
+	var goals: Dictionary[CharacterBody3D, Vector3] = {}
+	for node in map.get_node("Buildings").find_children("*", "", true, false):
+		var is_door := node.name.begins_with("Doorway")
+		if not is_door and not node.name.begins_with("Stairs"):
+			continue
+		var piece := node as Node3D
+		var body := CharacterBody3D.new()
+		body.name = "%s%s" % [piece.get_parent().name, piece.name]
+		body.collision_layer = 0
+		body.floor_max_angle = deg_to_rad(55.0)
+		body.floor_snap_length = 0.3
+		var collision := CollisionShape3D.new()
+		collision.shape = make_body_shape(0.4)
+		collision.position.y = 0.85
+		body.add_child(collision)
+		map.add_child(body)
+		# A doorway's opening is 1 m to the right of the piece's middle; stairs climb towards -z.
+		body.global_position = piece.to_global(Vector3(1.0, 0.2, 0.9) if is_door else Vector3(0.0, 0.0, 2.5))
+		goals[body] = piece.to_global(Vector3(1.0, 0.0, -0.9) if is_door else Vector3(0.0, 3.0, -2.5))
+	expect(goals.size() >= 8, "there are doors and stairs")
+	for _step in range(150):
+		await physics_frame
+		for body in goals:
+			var way := goals[body] - body.global_position
+			way.y = 0.0
+			var walking := way.normalized() * 4.0 if way.length() > 0.1 else Vector3.ZERO
+			body.velocity = Vector3(walking.x, body.velocity.y - 9.8 / 60.0, walking.z)
+			body.move_and_slide()
+	for body in goals:
+		var left := body.global_position - goals[body]
+		expect(Vector2(left.x, left.z).length() < 0.3 and absf(left.y) < 0.6, "%s lets a player through (%.2v left)" % [body.name, left])
 
 
 func test_game_root_scene() -> void:
