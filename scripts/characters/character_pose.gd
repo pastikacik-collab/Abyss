@@ -13,6 +13,11 @@ const SPINE_BONES: Array[StringName] = [&"Chest", &"Spine"]
 const SPINE_PASSES := 3
 ## The eye, seen from the head bone.
 const EYE_IN_HEAD := Vector3(0.0, 0.2, -0.2)
+## Aiming a gun with a stock, the stock is at the right shoulder and the cheek on it: the right eye
+## looks down the sights, so the head leans to the left of them, tilted over the gun. The neck takes
+## back some of this shift: the face ends up about 0.06 m to the left.
+const CHEEK_SHIFT := 0.11
+const CHEEK_TILT_DEGREES := 18.0
 ## A two-handed hold turns the chest, which brings the front shoulder to the gun.
 const TWO_HANDED_TWIST_DEGREES := -24.0
 ## From the wrist to the middle of the palm.
@@ -56,6 +61,10 @@ var grip_mount: Node3D
 var hold: Hold = Hold.NOTHING
 var grip_point := GRIP_POINT
 var support_point := DEFAULT_SUPPORT_POINT
+## The held gun has a stock that goes to the shoulder; pistols are held out in front instead.
+var is_shouldered: bool = false
+## From 0, held at the hip, to 1, down the sights. Set by the player.
+var aim: float = 0.0
 ## How far the chest must turn from the legs to face the view, radians.
 var torso_yaw: float = 0.0
 var reload_seconds: float = RELOAD_SECONDS
@@ -194,7 +203,9 @@ func bend_spine(skeleton: Skeleton3D, view: Transform3D) -> void:
 	for bone_name: StringName in [&"Spine", &"Chest"]:
 		turn_bone(skeleton, skeleton.find_bone(bone_name), Quaternion(Vector3.UP, twist * 0.5))
 	var head := skeleton.find_bone("Head")
-	var wanted_head := view * -EYE_IN_HEAD
+	var cheek := smoothstep(0.0, 1.0, aim) if is_shouldered else 0.0
+	var facing := view.basis * Basis(Vector3.FORWARD, deg_to_rad(CHEEK_TILT_DEGREES) * cheek)
+	var wanted_head := view.origin - facing * (EYE_IN_HEAD + Vector3.RIGHT * CHEEK_SHIFT * cheek)
 	for step in range(SPINE_PASSES):
 		for bone_name in SPINE_BONES:
 			var bone := skeleton.find_bone(bone_name)
@@ -204,7 +215,7 @@ func bend_spine(skeleton: Skeleton3D, view: Transform3D) -> void:
 			turn_bone(skeleton, bone, Quaternion.IDENTITY.slerp(Quaternion(from, to), 0.6))
 	var neck := skeleton.find_bone("Neck")
 	aim_bone(skeleton, neck, view.basis, 0.5)
-	aim_bone(skeleton, head, view.basis, 1.0)
+	aim_bone(skeleton, head, facing, 1.0)
 
 
 func place_arms(skeleton: Skeleton3D, mount: Transform3D) -> void:
