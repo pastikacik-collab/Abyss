@@ -1,15 +1,16 @@
 class_name MatchHud
 extends CanvasLayer
-## Team Deathmatch HUD: round scores (team kills in Timed Deathmatch) and the clock at the top,
-## countdowns and round results in the middle, and who you are watching while dead. Hidden in
-## the sandbox.
+## Team Deathmatch HUD: round scores (team kills in Timed Deathmatch) and the clock on a slip of
+## paper at the top, countdowns and round results in the middle, money in the corner, and who you
+## are watching while dead. Hidden in the sandbox.
 
 const GO_MSEC := 1000
 
-@onready var red_score: Label = $TopBar/RedScore
-@onready var clock: Label = $TopBar/Clock
-@onready var blue_score: Label = $TopBar/BlueScore
-@onready var round_label: Label = $RoundLabel
+@onready var slip: PanelContainer = $Slip
+@onready var red_score: Label = $Slip/Rows/TopBar/RedScore
+@onready var clock: Label = $Slip/Rows/TopBar/Clock
+@onready var blue_score: Label = $Slip/Rows/TopBar/BlueScore
+@onready var round_label: Label = $Slip/Rows/RoundLabel
 @onready var banner: Label = $Banner
 @onready var sub_banner: Label = $SubBanner
 @onready var spectating: Label = $Spectating
@@ -18,22 +19,39 @@ var match_director: MatchDirector
 var state: Dictionary = {}
 var round_phase := -1
 var go_until_msec := 0
-## Bottom left: the local player's money and, while it lasts, "B  buy". Team Deathmatch only.
+## Bottom left: the local player's money and, while it lasts, "B buy". Team Deathmatch only.
 var money_label: Label
 
 
 func _ready() -> void:
+	slip.add_theme_stylebox_override("panel", FieldKit.create_hud_paper_style(FieldKit.PAPER_SLIP, 10.0, 4.0))
+	red_score.add_theme_color_override("font_color", FieldKit.COLOR_RED_PEN)
+	blue_score.add_theme_color_override("font_color", FieldKit.COLOR_BLUE_PEN)
+	clock.add_theme_color_override("font_color", FieldKit.COLOR_INK)
+	round_label.add_theme_color_override("font_color", FieldKit.COLOR_INK)
+	for score: Label in [red_score, blue_score]:
+		score.add_theme_font_override("font", FieldKit.FONT_TITLE)
+	clock.add_theme_font_override("font", FieldKit.FONT_FIGURES)
+	# Printed lines between the clock and the scores.
+	var lines := StyleBoxFlat.new()
+	lines.draw_center = false
+	lines.border_color = FieldKit.COLOR_INK
+	lines.border_width_left = 2
+	lines.border_width_right = 2
+	clock.add_theme_stylebox_override("normal", lines)
+
 	money_label = Label.new()
 	money_label.name = "Money"
-	money_label.add_theme_font_size_override("font_size", 22)
-	money_label.add_theme_color_override("font_color", BuyMenu.COLOR_MONEY)
-	money_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	money_label.add_theme_constant_override("outline_size", 4)
-	money_label.anchor_top = 1.0
-	money_label.anchor_bottom = 1.0
-	money_label.offset_left = 24.0
-	money_label.offset_top = -150.0
-	money_label.offset_bottom = -120.0
+	money_label.add_theme_font_override("font", FieldKit.FONT_FIGURES)
+	money_label.add_theme_font_size_override("font_size", 20)
+	money_label.add_theme_color_override("font_color", FieldKit.COLOR_INK)
+	money_label.add_theme_stylebox_override("normal", FieldKit.create_hud_paper_style(FieldKit.PAPER_TAG, 14.0, 5.0))
+	money_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	money_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	money_label.offset_left = 20.0
+	money_label.offset_top = -20.0
+	money_label.offset_bottom = -20.0
+	money_label.visible = false
 	add_child(money_label)
 
 
@@ -100,16 +118,21 @@ func refresh() -> void:
 func refresh_money() -> void:
 	if money_label == null:
 		return
-	if match_director == null or not multiplayer.has_multiplayer_peer():
-		money_label.text = ""
+	var text := get_money_text()
+	if money_label.text == text:
 		return
+	money_label.text = text
+	money_label.visible = not text.is_empty()
+	money_label.reset_size()
+
+
+func get_money_text() -> String:
+	if match_director == null or not multiplayer.has_multiplayer_peer():
+		return ""
 	var money := match_director.get_money_from_state(multiplayer.get_unique_id())
 	if money < 0:
-		money_label.text = ""
-	elif match_director.get_buy_seconds_left() >= 0.0:
-		money_label.text = "$%d    B  buy" % money
-	else:
-		money_label.text = "$%d" % money
+		return ""
+	return "$%d  B buy" % money if match_director.get_buy_seconds_left() >= 0.0 else "$%d" % money
 
 
 static func is_timed(match_state: Dictionary) -> bool:

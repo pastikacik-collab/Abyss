@@ -2,12 +2,14 @@
 
 [ext_resource type="Script" uid="uid://btlu0df8y78t2" path="res://scripts/items/item_definition.gd" id="1_item"]
 [ext_resource type="Resource" path="res://resources/weapons/bullet_545.tres" id="2_bullet"]
+[ext_resource type="Texture2D" uid="uid://01ltckln3n0q" path="res://assets/ui/items/ammo_box.png" id="icon"]
 
 [resource]
 script = ExtResource("1_item")
 id = "ammo_545"
 display_name = "5.45"
 kind = 3
+icon = ExtResource("icon")
 max_stack = 120
 size_cm = Vector2(10, 5)
 data = ExtResource("2_bullet")

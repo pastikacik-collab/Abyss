@@ -3,12 +3,14 @@
 [ext_resource type="Script" uid="uid://btlu0df8y78t2" path="res://scripts/items/item_definition.gd" id="1_item"]
 [ext_resource type="PackedScene" path="res://scenes/items/smoke_grenade_held.tscn" id="2_scene"]
 [ext_resource type="Resource" path="res://resources/weapons/smoke_grenade.tres" id="3_data"]
+[ext_resource type="Texture2D" uid="uid://csqjvopxx74dn" path="res://assets/ui/items/grenade_smoke.png" id="icon"]
 
 [resource]
 script = ExtResource("1_item")
 id = "grenade_smoke"
 display_name = "Smoke"
 kind = 2
+icon = ExtResource("icon")
 max_stack = 10
 size_cm = Vector2(6, 10)
 equip_scene = ExtResource("2_scene")

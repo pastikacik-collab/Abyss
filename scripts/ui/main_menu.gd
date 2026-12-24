@@ -1,6 +1,7 @@
 class_name MainMenu
 extends CanvasLayer
-## The start screen: Play, Settings and Quit on the left, the player's body on the right.
+## The start screen, an open folder on a desk: Play, Settings and Quit on the page on the left, a
+## photo of the player's body on the right.
 ## Play lists the servers; clicking one joins it. Built in code by GameRoot, only on a client that
 ## has nothing to do from its launch arguments (see GameRoot.choose_startup).
 
@@ -13,13 +14,24 @@ const SERVERS: Array[Dictionary] = [
 ## A join that takes longer than this is given up.
 const JOIN_TIMEOUT_SECONDS := 10.0
 const MAX_NAME_LENGTH := 24
-const MENU_WIDTH := 340.0
-const COLOR_BACKGROUND := Color(0.03, 0.045, 0.065)
-const COLOR_BACKGROUND_LIT := Color(0.1, 0.15, 0.18)
-const COLOR_ACCENT := Color(0.18, 0.75, 0.68)
-const COLOR_BUTTON := Color(0.09, 0.12, 0.16)
-const COLOR_HINT := Color(0.68, 0.75, 0.82)
-const COLOR_ERROR := Color(1.0, 0.55, 0.45)
+const MENU_WIDTH := 346.0
+## Everything on the desk is laid out in a space this big, kept in the middle of the screen.
+const STAGE_SIZE := Vector2(1152.0, 648.0)
+const FOLDER_RECT := Rect2(36.0, 18.0, 1080.0, 612.0)
+const PAGE_RECT := Rect2(83.0, 56.0, 432.0, 536.0)
+const PHOTO_RECT := Rect2(641.0, 50.0, 423.0, 527.0)
+## The picture inside the photo's white border.
+const PICTURE_RECT := Rect2(18.0, 18.0, 387.0, 435.0)
+const PHOTO_TILT_DEGREES := 2.0
+const CLIP_RECT := Rect2(837.0, 22.0, 31.0, 78.0)
+const COLOR_PHOTO_PAPER := Color("e6e2d3")
+
+const DESK: Texture2D = preload("res://assets/ui/main_menu/desk.webp")
+const FOLDER: Texture2D = preload("res://assets/ui/main_menu/folder.webp")
+const PAGE_PAPER: Texture2D = preload("res://assets/ui/main_menu/page.webp")
+const PHOTO_BACKGROUND: Texture2D = preload("res://assets/ui/main_menu/photo_background.webp")
+const PAPER_CLIP: Texture2D = preload("res://assets/ui/main_menu/paper_clip.svg")
+const PHOTO_SHADER: Shader = preload("res://scripts/ui/photo_print.gdshader")
 
 var page: Page = Page.HOME
 var pages: Dictionary[Page, VBoxContainer] = {}
@@ -35,7 +47,9 @@ var volume_label: Label
 var volume_slider: HSlider
 var sensitivity_label: Label
 var sensitivity_slider: HSlider
-var fullscreen_check: CheckButton
+var fullscreen_check: PaperCheckBox
+## The player's name, written under the photo.
+var photo_caption: Label
 ## Holds the 3D body; only there while the menu is open.
 var body_slot: Control
 var body_preview: MenuBodyPreview
@@ -73,12 +87,16 @@ func open(message: String = "") -> void:
 		# No --name= argument: use the name from last time.
 		NetworkSession.player_name = str(GameSettings.get_setting("player", "name", NetworkSession.DEFAULT_PLAYER_NAME))
 	name_field.text = NetworkSession.player_name
+	photo_caption.text = name_field.text
 	GameSettings.apply_window_mode()
 	visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if body_preview == null:
 		body_preview = MenuBodyPreview.new()
 		body_preview.set_anchors_preset(Control.PRESET_FULL_RECT)
+		var print_material := ShaderMaterial.new()
+		print_material.shader = PHOTO_SHADER
+		body_preview.material = print_material
 		body_slot.add_child(body_preview)
 	if message.is_empty():
 		show_page(Page.HOME)
@@ -183,7 +201,7 @@ func set_joining(value: bool) -> void:
 
 func show_status(message: String, is_error: bool = false) -> void:
 	status_label.text = message
-	status_label.add_theme_color_override("font_color", COLOR_ERROR if is_error else COLOR_HINT)
+	status_label.add_theme_color_override("font_color", FieldKit.COLOR_RED_PEN if is_error else FieldKit.COLOR_INK)
 
 
 func _on_connected_to_server() -> void:
@@ -232,66 +250,123 @@ func _on_quit_pressed() -> void:
 # --- Building -------------------------------------------------------------------------------------
 
 func build() -> void:
-	var background := TextureRect.new()
-	background.texture = make_background_texture()
-	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	background.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(background)
+	var desk := TextureRect.new()
+	desk.texture = DESK
+	desk.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	desk.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	desk.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(desk)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var stage := Control.new()
+	stage.custom_minimum_size = STAGE_SIZE
+	center.add_child(stage)
+	add_picture(stage, FOLDER, FOLDER_RECT)
+	build_photo(stage)
+	add_picture(stage, PAPER_CLIP, CLIP_RECT)
 
-	# The body takes the screen right of the menu column.
+	var sheet := PanelContainer.new()
+	sheet.position = PAGE_RECT.position
+	sheet.size = PAGE_RECT.size
+	sheet.theme = FieldKit.create_form_theme()
+	sheet.add_theme_stylebox_override("panel", FieldKit.create_paper_style(PAGE_PAPER, 43.0, 30.0))
+	stage.add_child(sheet)
+	build_home_page(add_page(sheet, Page.HOME))
+	build_servers_page(add_page(sheet, Page.SERVERS))
+	build_settings_page(add_page(sheet, Page.SETTINGS))
+
+
+func add_picture(parent: Control, texture: Texture2D, rect: Rect2) -> TextureRect:
+	var picture := FieldKit.create_icon(texture)
+	picture.stretch_mode = TextureRect.STRETCH_SCALE
+	picture.position = rect.position
+	picture.size = rect.size
+	parent.add_child(picture)
+	return picture
+
+
+## The photo: a tunnel with the live 3D body in front of it, and the player's name underneath.
+func build_photo(stage: Control) -> void:
+	var photo := Panel.new()
+	photo.position = PHOTO_RECT.position
+	photo.size = PHOTO_RECT.size
+	photo.pivot_offset = PHOTO_RECT.size * 0.5
+	photo.rotation_degrees = PHOTO_TILT_DEGREES
+	photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var paper := StyleBoxFlat.new()
+	paper.bg_color = COLOR_PHOTO_PAPER
+	# Only rounded boxes get smooth edges, which a tilted one needs.
+	paper.set_corner_radius_all(2)
+	paper.shadow_color = Color(0.0, 0.0, 0.0, 0.4)
+	paper.shadow_size = 8
+	paper.shadow_offset = Vector2(0.0, 5.0)
+	photo.add_theme_stylebox_override("panel", paper)
+	stage.add_child(photo)
+	add_picture(photo, PHOTO_BACKGROUND, PICTURE_RECT)
 	body_slot = Control.new()
 	body_slot.name = "BodySlot"
-	body_slot.set_anchors_preset(Control.PRESET_FULL_RECT)
-	body_slot.anchor_left = 0.42
+	body_slot.position = PICTURE_RECT.position
+	body_slot.size = PICTURE_RECT.size
 	body_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(body_slot)
-
-	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	margin.add_theme_constant_override("margin_left", 72)
-	margin.add_theme_constant_override("margin_top", 48)
-	margin.add_theme_constant_override("margin_bottom", 48)
-	add_child(margin)
-	var column := VBoxContainer.new()
-	column.custom_minimum_size.x = MENU_WIDTH
-	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	column.add_theme_constant_override("separation", 28)
-	margin.add_child(column)
-	column.add_child(make_label("ABYSS", 64, Color.WHITE))
-
-	build_home_page(add_page(column, Page.HOME))
-	build_servers_page(add_page(column, Page.SERVERS))
-	build_settings_page(add_page(column, Page.SETTINGS))
+	photo.add_child(body_slot)
+	# Covers the jagged edges of the tilted picture with a smooth line of photo paper.
+	var frame := Panel.new()
+	frame.position = PICTURE_RECT.position - Vector2(3.0, 3.0)
+	frame.size = PICTURE_RECT.size + Vector2(6.0, 6.0)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var border := StyleBoxFlat.new()
+	border.draw_center = false
+	border.border_color = COLOR_PHOTO_PAPER
+	border.set_border_width_all(5)
+	border.set_corner_radius_all(2)
+	frame.add_theme_stylebox_override("panel", border)
+	photo.add_child(frame)
+	photo_caption = FieldKit.create_ink_label("", 22)
+	photo_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	photo_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	photo_caption.clip_text = true
+	photo_caption.position = Vector2(PICTURE_RECT.position.x, PICTURE_RECT.end.y)
+	photo_caption.size = Vector2(PICTURE_RECT.size.x, PHOTO_RECT.size.y - PICTURE_RECT.end.y)
+	photo.add_child(photo_caption)
 
 
 func build_home_page(content: VBoxContainer) -> void:
-	play_button = add_button(content, "Play", show_page.bind(Page.SERVERS))
-	settings_button = add_button(content, "Settings", show_page.bind(Page.SETTINGS))
-	quit_button = add_button(content, "Quit", _on_quit_pressed)
+	content.add_theme_constant_override("separation", 0)
+	content.add_child(FieldKit.create_title("Abyss", 124))
+	var line := Panel.new()
+	line.custom_minimum_size.y = 44.0
+	line.add_theme_stylebox_override("panel", FieldKit.create_line_style(FieldKit.COLOR_INK, 4, 0.0))
+	content.add_child(line)
+	play_button = add_menu_line(content, "Play", show_page.bind(Page.SERVERS))
+	settings_button = add_menu_line(content, "Settings", show_page.bind(Page.SETTINGS))
+	quit_button = add_menu_line(content, "Quit", _on_quit_pressed)
 
 
 func build_servers_page(content: VBoxContainer) -> void:
-	content.add_child(make_label("Servers", 24, Color.WHITE))
-	content.add_child(make_label("Player name", 14, COLOR_HINT))
+	content.add_child(FieldKit.create_title("Servers", 40))
+	content.add_child(FieldKit.create_ink_label("Player name", 14))
 	name_field = LineEdit.new()
 	name_field.name = "PlayerName"
 	name_field.max_length = MAX_NAME_LENGTH
-	name_field.custom_minimum_size.y = 38.0
+	name_field.custom_minimum_size.y = 34.0
+	name_field.add_theme_font_size_override("font_size", 18)
+	name_field.text_changed.connect(func(text: String) -> void: photo_caption.text = text)
 	content.add_child(name_field)
-	content.add_child(make_label("Click a server to join", 14, COLOR_HINT))
+	content.add_child(FieldKit.create_heading("Click a server to join"))
 	for server in SERVERS:
 		var address := str(server.address)
 		var text := "%s\n%s:%d" % [server.name, address, NetworkSession.DEFAULT_PORT]
-		var button := add_button(content, text, join_server.bind(address))
-		button.custom_minimum_size.y = 68.0
+		var button := add_line(content, text, join_server.bind(address), 16)
+		button.custom_minimum_size.y = 60.0
 		server_buttons.append(button)
 		add_probe(button, address)
-	status_label = make_label("", 14, COLOR_HINT)
+	status_label = FieldKit.create_ink_label("", 14)
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	# Room for a long message, so the page doesn't jump when one appears.
 	status_label.custom_minimum_size = Vector2(MENU_WIDTH, 64.0)
 	content.add_child(status_label)
-	add_button(content, "Back", go_back)
+	add_back_button(content)
 
 
 ## The server's ping and player count, at the right of its entry.
@@ -299,59 +374,88 @@ func add_probe(button: Button, address: String) -> void:
 	var probe := ServerProbe.new()
 	probe.address = address
 	probe.port = NetworkSession.DEFAULT_PORT
-	var label := make_label(probe.get_text(), 16, COLOR_HINT)
+	var label := FieldKit.create_ink_label(probe.get_text(), 14)
 	label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	label.offset_right = -18.0
+	label.offset_right = -8.0
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(label)
 	probe.updated.connect(func() -> void:
 		label.text = probe.get_text()
-		label.add_theme_color_override("font_color", COLOR_ERROR if probe.state == ServerProbe.State.OFFLINE else COLOR_HINT))
+		label.add_theme_color_override("font_color", FieldKit.COLOR_RED_PEN if probe.state == ServerProbe.State.OFFLINE else FieldKit.COLOR_INK))
 	add_child(probe)
 	server_probes.append(probe)
 
 
 func build_settings_page(content: VBoxContainer) -> void:
-	content.add_child(make_label("Settings", 24, Color.WHITE))
-	volume_label = make_label("", 16, COLOR_HINT)
+	content.add_child(FieldKit.create_title("Settings", 40))
+	volume_label = FieldKit.create_ink_label("", 16)
 	content.add_child(volume_label)
 	volume_slider = add_slider(content, 0.0, 100.0, 1.0)
 	volume_slider.value_changed.connect(_on_volume_changed)
-	sensitivity_label = make_label("", 16, COLOR_HINT)
+	sensitivity_label = FieldKit.create_ink_label("", 16)
 	content.add_child(sensitivity_label)
 	sensitivity_slider = add_slider(content, GameSettings.MIN_MOUSE_SENSITIVITY, GameSettings.MAX_MOUSE_SENSITIVITY, 0.05)
 	sensitivity_slider.value_changed.connect(_on_sensitivity_changed)
-	fullscreen_check = CheckButton.new()
+	fullscreen_check = PaperCheckBox.new()
 	fullscreen_check.text = "Fullscreen"
 	fullscreen_check.toggled.connect(GameSettings.set_fullscreen)
 	content.add_child(fullscreen_check)
-	add_button(content, "Back", go_back)
+	add_back_button(content)
 
 
 func add_page(parent: Control, key: Page) -> VBoxContainer:
 	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 12)
+	content.add_theme_constant_override("separation", 10)
 	content.visible = false
 	parent.add_child(content)
 	pages[key] = content
 	return content
 
 
-func add_button(parent: Control, text: String, on_pressed: Callable) -> Button:
+## A line on the page to click, with a yellow marker over it while pointed at.
+func add_line(parent: Control, text: String, on_pressed: Callable, font_size: int) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.custom_minimum_size.y = 50.0
-	button.add_theme_font_size_override("font_size", 20)
-	button.add_theme_stylebox_override("normal", make_button_style(COLOR_BUTTON))
-	button.add_theme_stylebox_override("disabled", make_button_style(COLOR_BUTTON.darkened(0.3)))
-	button.add_theme_stylebox_override("hover", make_button_style(COLOR_BUTTON.lerp(COLOR_ACCENT, 0.35)))
-	button.add_theme_stylebox_override("pressed", make_button_style(COLOR_BUTTON.lerp(COLOR_ACCENT, 0.6)))
+	button.add_theme_font_size_override("font_size", font_size)
+	for state: String in ["normal", "disabled", "focus", "hover", "pressed"]:
+		var style := FieldKit.create_line_style(FieldKit.COLOR_INK, 1, 8.0)
+		if state == "hover" or state == "focus":
+			style.bg_color = Color(FieldKit.COLOR_MARKER, 0.35)
+		elif state == "pressed":
+			style.bg_color = FieldKit.COLOR_MARKER
+		button.add_theme_stylebox_override(state, style)
+	for color_name: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		button.add_theme_color_override(color_name, FieldKit.COLOR_INK)
+	button.add_theme_color_override("font_disabled_color", Color(FieldKit.COLOR_INK, FieldKit.DISABLED_ALPHA))
 	button.pressed.connect(on_pressed)
 	parent.add_child(button)
 	return button
+
+
+## A big line of the start page. Pointing at one moves the keyboard's place there too, so only one
+## is ever marked.
+func add_menu_line(parent: Control, text: String, on_pressed: Callable) -> Button:
+	var button := add_line(parent, text, on_pressed, 30)
+	button.add_theme_font_override("font", FieldKit.FONT_TITLE)
+	button.custom_minimum_size.y = 60.0
+	button.mouse_entered.connect(button.grab_focus)
+	return button
+
+
+func add_back_button(parent: Control) -> void:
+	var gap := Control.new()
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	parent.add_child(gap)
+	var button := Button.new()
+	button.text = "Back"
+	button.custom_minimum_size = Vector2(110.0, 34.0)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	FieldKit.style_paper_button(button)
+	button.pressed.connect(go_back)
+	parent.add_child(button)
 
 
 func add_slider(parent: Control, minimum: float, maximum: float, step: float) -> HSlider:
@@ -362,35 +466,3 @@ func add_slider(parent: Control, minimum: float, maximum: float, step: float) ->
 	slider.custom_minimum_size.y = 28.0
 	parent.add_child(slider)
 	return slider
-
-
-func make_label(text: String, font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	return label
-
-
-func make_button_style(color: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.set_corner_radius_all(4)
-	style.content_margin_left = 18.0
-	style.content_margin_right = 18.0
-	return style
-
-
-## Dark, with a soft light behind the body.
-func make_background_texture() -> GradientTexture2D:
-	var gradient := Gradient.new()
-	gradient.set_color(0, COLOR_BACKGROUND_LIT)
-	gradient.set_color(1, COLOR_BACKGROUND)
-	var texture := GradientTexture2D.new()
-	texture.gradient = gradient
-	texture.fill = GradientTexture2D.FILL_RADIAL
-	texture.fill_from = Vector2(0.71, 0.5)
-	texture.fill_to = Vector2(1.2, 0.5)
-	texture.width = 256
-	texture.height = 256
-	return texture

@@ -358,12 +358,12 @@ func test_timed_deathmatch_has_no_shop() -> void:
 
 func test_buy_menu_shows_ammo() -> void:
 	var expected := {
-		"rifle_ak74m": "Ammo: 5.45",
-		"rifle_ar15": "Ammo: 5.56",
-		"smg_mp5sd": "Ammo: 9mm",
-		"pistol_glock17": "Ammo: 9mm",
-		"pistol_makarov": "Ammo: 9x18mm",
-		"launcher_rpg7": "Ammo: 1 rocket, loaded",
+		"rifle_ak74m": "5.45",
+		"rifle_ar15": "5.56",
+		"smg_mp5sd": "9mm",
+		"pistol_glock17": "9mm",
+		"pistol_makarov": "9x18mm",
+		"launcher_rpg7": "1 rocket, loaded",
 		"grenade_frag": "",
 		"ammo_545": "",
 		"body_armor": "",
@@ -371,7 +371,15 @@ func test_buy_menu_shows_ammo() -> void:
 	for item_id: String in expected:
 		expect_eq(BuyMenu.get_ammo_text(ItemRegistry.get_item(item_id)), expected[item_id], "ammo line for %s" % item_id)
 	var ak := ItemRegistry.get_item("rifle_ak74m")
-	expect_eq(BuyMenu.get_button_text(ak, 2900, 0), "AK-74M   $2900   (0/1)\nAmmo: 5.45", "a gun's button shows its ammo under the price")
-	expect_eq(BuyMenu.get_button_text(ItemRegistry.get_item("ammo_545"), 100, 0), "5.45 ×30   $100   (0/240)", "other buttons keep one line")
+	expect_eq(BuyMenu.get_name_text(ak), "AK-74M", "single items just show their name")
+	expect_eq(BuyMenu.get_name_text(ItemRegistry.get_item("ammo_545")), "5.45 ×30", "boxes show how many are in one")
+	expect_eq(BuyMenu.get_count_text(ak, 0), "0/1", "with how many the player has and can have")
+	var row := BuyMenuRow.new(ak, BuyMenu.get_ammo_text(ak))
+	row.update_state(2900, "0/1", false, true)
+	expect_eq(row.price_label.text, "$2900", "the line shows the price")
+	expect(row.disabled and row.is_crossed_out, "crossed out when it's too expensive")
+	row.update_state(2900, "0/1", true, false)
+	expect(not row.disabled and not row.is_crossed_out, "and not once there's enough money")
+	row.free()
 	for item in BuyMenu.get_items_for_sale(ItemDefinition.Kind.FIREARM):
 		expect(not BuyMenu.get_ammo_text(item).is_empty(), "every gun for sale shows its ammo (%s)" % item.id)

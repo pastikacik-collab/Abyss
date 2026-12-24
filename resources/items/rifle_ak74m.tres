@@ -3,12 +3,14 @@
 [ext_resource type="Script" uid="uid://btlu0df8y78t2" path="res://scripts/items/item_definition.gd" id="1_item"]
 [ext_resource type="PackedScene" uid="uid://yp14lomm047p" path="res://scenes/weapons/rifle_ak74m.tscn" id="2_scene"]
 [ext_resource type="Resource" uid="uid://dvxtgua83djkt" path="res://resources/weapons/rifle_ak74m.tres" id="3_data"]
+[ext_resource type="Texture2D" uid="uid://s1e2ktum3lm0" path="res://assets/ui/items/rifle_ak74m.png" id="icon"]
 
 [resource]
 script = ExtResource("1_item")
 id = "rifle_ak74m"
 display_name = "AK-74M"
 kind = 1
+icon = ExtResource("icon")
 size_cm = Vector2(60, 14)
 equip_scene = ExtResource("2_scene")
 data = ExtResource("3_data")

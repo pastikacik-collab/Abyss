@@ -38,6 +38,10 @@ enabled=PackedStringArray("res://addons/godot_ai/plugin.cfg", "res://addons/terr
 
 import/blender/enabled=false
 
+[gui]
+
+theme/custom_font="res://assets/fonts/ibm_plex/IBMPlexSansCondensed-SemiBold.ttf"
+
 [input]
 
 move_forward={

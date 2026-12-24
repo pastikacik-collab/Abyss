@@ -1,7 +1,8 @@
 class_name BackpackWindow
 extends CanvasLayer
-## The inventory window: what the player has equipped on the left (main guns, pistol, armor and
-## helmet over a silhouette), then the backpack (and an open crate beside it) seen from the side. Items lie on the containers' bottoms and can be dragged, pushed and turned; the
+## The inventory window: what the player has equipped on a canvas gear mat on the left (main guns,
+## pistol, armor and helmet), then the open backpack (and an open crate beside it) seen from the
+## side. Items lie on the containers' bottoms and can be dragged, pushed and turned; the
 ## push preview runs as 2D physics in its own little world, where only the bottom is solid (the
 ## walls at the window edges just keep items on screen).
 ##
@@ -22,8 +23,8 @@ enum Status { CLEAN, EDITED, PENDING, ACCEPTED, REJECTED }
 const PX_PER_CM := 4.5
 ## Room around the containers so items can stick out and be seen doing it.
 const MARGIN_SIDE_CM := 8.0
-const MARGIN_TOP_CM := 18.0
-const MARGIN_BOTTOM_CM := 4.0
+const MARGIN_TOP_CM := 16.0
+const MARGIN_BOTTOM_CM := 19.0
 const GAP_CM := 12.0
 ## Everything counts as settled once it moves slower than this for SETTLE_SECONDS.
 const SETTLE_SPEED_PX := 4.0
@@ -37,26 +38,45 @@ const ACCEPTED_SECONDS := 1.5
 const REJECTED_SECONDS := 1.0
 ## Kept free at the bottom of the screen, so the window never covers the hotbar.
 const HOTBAR_HEIGHT := 96.0
-const SILHOUETTE: GDScript = preload("res://scripts/ui/equipment_silhouette.gd")
-const EQUIPMENT_SIZE := Vector2(230.0, 380.0)
-## Where each equipment slot sits over the silhouette, in ItemContainer slot order.
+const GEAR_MAT: Texture2D = preload("res://assets/ui/field_kit/gear_mat.png")
+const EQUIPMENT_SIZE := Vector2(230.0, 396.0)
+## Where each equipment slot is sewn on the gear mat, in ItemContainer slot order.
 const SLOT_RECTS: Array[Rect2] = [
-	Rect2(8.0, 206.0, 214.0, 52.0),
-	Rect2(8.0, 264.0, 214.0, 52.0),
-	Rect2(8.0, 322.0, 120.0, 52.0),
-	Rect2(63.0, 96.0, 104.0, 84.0),
-	Rect2(70.0, 6.0, 90.0, 60.0),
+	Rect2(12.0, 188.0, 206.0, 60.0),
+	Rect2(12.0, 254.0, 206.0, 60.0),
+	Rect2(12.0, 320.0, 130.0, 60.0),
+	Rect2(60.0, 88.0, 110.0, 92.0),
+	Rect2(75.0, 14.0, 80.0, 66.0),
 ]
+## Pictures drawn behind each container. "inside" is where the container itself lies in the picture
+## and "tag" the middle of its name tag, both in the picture's own "size".
+const CONTAINER_ART: Dictionary[String, Dictionary] = {
+	"backpack": {
+		"texture": preload("res://assets/ui/field_kit/backpack.png"),
+		"size": Vector2(510.0, 379.0),
+		"inside": Rect2(30.0, 70.0, 450.0, 225.0),
+		"tag": Vector2(255.0, 341.0),
+	},
+	"crate": {
+		"texture": preload("res://assets/ui/field_kit/crate.png"),
+		"size": Vector2(314.0, 238.0),
+		"inside": Rect2(22.0, 10.0, 270.0, 180.0),
+		"tag": Vector2(157.0, 212.0),
+	},
+}
+const TAG_SIZE := Vector2(170.0, 30.0)
+## How far a picture may be stretched out of shape to fill its item's space.
+const MAX_ICON_STRETCH := 1.25
+## Items smaller than this are too small to have their name written on them.
+const MIN_NAME_WIDTH_PX := 50.0
 
-const COLOR_CONTAINER := Color(0.12, 0.13, 0.14, 0.95)
-const COLOR_CONTAINER_EDGE := Color(0.75, 0.75, 0.75)
-const COLOR_ITEM := Color(0.55, 0.5, 0.38)
-const COLOR_ITEM_EDGE := Color(0.9, 0.85, 0.7)
+## The space an item takes up, drawn faintly behind its picture.
+const COLOR_ITEM := Color(0.05, 0.05, 0.03, 0.22)
+const COLOR_ITEM_EDGE := Color(0.93, 0.9, 0.78, 0.28)
 const COLOR_GREY := Color(0.55, 0.55, 0.55)
 const COLOR_RED := Color(0.85, 0.2, 0.2)
 const COLOR_GREEN := Color(0.25, 0.8, 0.3)
 const COLOR_PROBLEM := Color(1.0, 0.45, 0.4)
-const COLOR_HINT := Color(0.7, 0.7, 0.7)
 
 var service: InventoryService
 var hotbar: ItemContainer
@@ -94,7 +114,8 @@ var status_seconds: float = 0.0
 var status_reason: String = ""
 
 var panel: PanelContainer
-var view_container: SubViewportContainer
+## Shows the preview world, drawn at screen resolution.
+var view_container: TextureRect
 var view: SubViewport
 var world_root: Node2D
 var items_root: Node2D
@@ -104,6 +125,8 @@ var status_label: Label
 var problem_label: Label
 var slot_panels: Array[PanelContainer] = []
 var slot_labels: Array[Label] = []
+var slot_icons: Array[TextureRect] = []
+var slot_captions: Array[Label] = []
 var ghost: Label
 
 
@@ -111,6 +134,7 @@ func _ready() -> void:
 	layer = 6
 	visible = false
 	build_window()
+	get_viewport().size_changed.connect(update_view_resolution)
 
 
 func is_open() -> bool:
@@ -134,7 +158,7 @@ func open(player_hotbar: ItemContainer, player_backpack: SpatialContainer, inven
 	visible = true
 	pending_request = 0
 	set_status(Status.CLEAN)
-	title_label.text = "INVENTORY" if crate == null else "INVENTORY  ·  %s" % crate.display_name.to_upper()
+	title_label.text = "Inventory" if crate == null else "Inventory and %s" % crate.display_name.to_lower()
 	rebuild_from_confirmed()
 
 
@@ -212,20 +236,26 @@ func build_window() -> void:
 	add_child(center)
 	panel = PanelContainer.new()
 	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.05, 0.05, 0.06, 0.92)
-	panel_style.set_content_margin_all(14.0)
+	# Lets the game show through, but still marks where "outside the window" starts.
+	panel_style.bg_color = Color(0.05, 0.05, 0.04, 0.6)
+	panel_style.set_content_margin_all(10.0)
 	panel_style.set_corner_radius_all(4)
 	panel.add_theme_stylebox_override("panel", panel_style)
 	center.add_child(panel)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
+	column.add_theme_constant_override("separation", 6)
 	panel.add_child(column)
 
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 8)
-	column.add_child(header)
+	var paper := PanelContainer.new()
+	paper.add_theme_stylebox_override("panel", FieldKit.create_paper_style(FieldKit.PAPER_STRIP, 16.0, 6.0))
+	paper.add_child(header)
+	column.add_child(paper)
 	title_label = Label.new()
-	title_label.add_theme_font_size_override("font_size", 18)
+	title_label.add_theme_font_override("font", FieldKit.FONT_TITLE)
+	title_label.add_theme_font_size_override("font_size", 22)
+	title_label.add_theme_color_override("font_color", FieldKit.COLOR_INK)
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title_label)
 	status_dot = Panel.new()
@@ -233,10 +263,13 @@ func build_window() -> void:
 	status_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(status_dot)
 	status_label = Label.new()
+	status_label.add_theme_font_size_override("font_size", 14)
+	status_label.add_theme_color_override("font_color", FieldKit.COLOR_INK)
 	header.add_child(status_label)
 	var reset_button := Button.new()
 	reset_button.text = "Reset"
 	reset_button.focus_mode = Control.FOCUS_NONE
+	FieldKit.style_paper_button(reset_button)
 	reset_button.pressed.connect(func() -> void:
 		if pending_request == 0:
 			rebuild_from_confirmed()
@@ -246,12 +279,15 @@ func build_window() -> void:
 	var close_button := Button.new()
 	close_button.text = "Close"
 	close_button.focus_mode = Control.FOCUS_NONE
+	FieldKit.style_paper_button(close_button)
 	close_button.pressed.connect(func() -> void: close_requested.emit())
 	header.add_child(close_button)
 
-	view_container = SubViewportContainer.new()
+	view_container = TextureRect.new()
+	view_container.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	view_container.mouse_filter = Control.MOUSE_FILTER_STOP
 	view_container.gui_input.connect(_on_view_input)
+	view_container.mouse_exited.connect(_on_view_mouse_exited)
 	view_container.size_flags_vertical = Control.SIZE_SHRINK_END
 	var body_row := HBoxContainer.new()
 	body_row.add_theme_constant_override("separation", 10)
@@ -262,7 +298,9 @@ func build_window() -> void:
 	view.world_2d = World2D.new()
 	view.transparent_bg = true
 	view.handle_input_locally = false
+	view.size_2d_override_stretch = true
 	view_container.add_child(view)
+	view_container.texture = view.get_texture()
 	world_root = Node2D.new()
 	world_root.name = "World"
 	view.add_child(world_root)
@@ -272,30 +310,28 @@ func build_window() -> void:
 	problem_label.add_theme_color_override("font_color", COLOR_PROBLEM)
 	column.add_child(problem_label)
 	var hint := Label.new()
-	hint.text = "Drag to move and push  ·  Wheel while dragging to turn  ·  Drag onto a slot on the left to equip  ·  Let go outside the window to drop  ·  Tab / Esc to close"
-	hint.add_theme_font_size_override("font_size", 12)
+	hint.text = "Drag to move and push  ·  Wheel while dragging to turn  ·  Drag onto a slot to equip  ·  Let go outside to drop"
+	FieldKit.style_light_text(hint, 12)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.add_theme_color_override("font_color", COLOR_HINT)
 	column.add_child(hint)
 
 	ghost = Label.new()
 	ghost.visible = false
-	ghost.add_theme_font_size_override("font_size", 14)
-	ghost.add_theme_color_override("font_color", Color.WHITE)
-	ghost.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.9))
-	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	FieldKit.style_tag(ghost, 13)
 	add_child(ghost)
 
 
-## The silhouette with the equipment slots over it.
+## The gear mat with the equipment slots on it.
 func build_equipment() -> Control:
 	var equipment := Control.new()
 	equipment.name = "Equipment"
 	equipment.custom_minimum_size = EQUIPMENT_SIZE
-	var silhouette: Control = SILHOUETTE.new()
-	silhouette.name = "Silhouette"
-	silhouette.size = EQUIPMENT_SIZE
-	equipment.add_child(silhouette)
+	equipment.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var mat := FieldKit.create_icon(GEAR_MAT)
+	mat.name = "GearMat"
+	mat.size = EQUIPMENT_SIZE
+	equipment.add_child(mat)
 	for index in range(SLOT_RECTS.size()):
 		var slot := PanelContainer.new()
 		slot.position = SLOT_RECTS[index].position
@@ -303,28 +339,34 @@ func build_equipment() -> Control:
 		slot.custom_minimum_size = SLOT_RECTS[index].size
 		slot.mouse_filter = Control.MOUSE_FILTER_STOP
 		slot.gui_input.connect(_on_slot_input.bind(index))
-		var content := VBoxContainer.new()
-		content.add_theme_constant_override("separation", 0)
-		content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		slot.add_child(content)
+		var icon := FieldKit.create_icon()
+		slot.add_child(icon)
 		var caption := Label.new()
 		caption.text = ItemContainer.SLOT_NAMES[index]
-		caption.add_theme_font_size_override("font_size", 11)
-		caption.add_theme_color_override("font_color", COLOR_HINT)
-		caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		content.add_child(caption)
+		FieldKit.style_light_text(caption, 11)
+		caption.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		slot.add_child(caption)
 		var slot_label := Label.new()
-		slot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		slot_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		slot_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		slot_label.clip_text = true
-		slot_label.add_theme_font_size_override("font_size", 15)
-		slot_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		content.add_child(slot_label)
+		FieldKit.style_tag(slot_label, 11)
+		slot_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		slot_label.size_flags_vertical = Control.SIZE_SHRINK_END
+		slot.add_child(slot_label)
 		equipment.add_child(slot)
 		slot_panels.append(slot)
 		slot_labels.append(slot_label)
+		slot_icons.append(icon)
+		slot_captions.append(caption)
 	return equipment
+
+
+## Draws the preview at the real screen resolution, so pictures stay sharp in a scaled-up window.
+func update_view_resolution() -> void:
+	var size_px := view_container.custom_minimum_size
+	if size_px == Vector2.ZERO:
+		return
+	var screen_scale := maxf(get_viewport().get_screen_transform().get_scale().x, 1.0)
+	view.size_2d_override = Vector2i(size_px.ceil())
+	view.size = Vector2i((size_px * screen_scale).ceil())
 
 
 ## The static parts: container outlines, the solid bottom, and the window-edge walls.
@@ -333,32 +375,10 @@ func build_world() -> void:
 		world_root.remove_child(child)
 		child.queue_free()
 	var size_px := layout_areas()
-	view.size = Vector2i(size_px.ceil())
 	view_container.custom_minimum_size = size_px
+	update_view_resolution()
 	for area in areas:
-		var container: SpatialContainer = area.container
-		var top_left: Vector2 = area.origin_px
-		var bottom_right := top_left + container.size_cm * PX_PER_CM
-		var outline_points := PackedVector2Array([top_left, Vector2(bottom_right.x, top_left.y), bottom_right, Vector2(top_left.x, bottom_right.y)])
-		var fill := Polygon2D.new()
-		fill.color = COLOR_CONTAINER
-		fill.polygon = outline_points
-		world_root.add_child(fill)
-		var outline := Line2D.new()
-		outline.width = 2.0
-		outline.default_color = COLOR_CONTAINER_EDGE
-		outline.closed = true
-		outline.points = outline_points
-		world_root.add_child(outline)
-		var caption := Label.new()
-		caption.text = "%s  %d × %d cm" % [
-			"Backpack" if area.key == "backpack" else crate.display_name,
-			roundi(container.size_cm.x), roundi(container.size_cm.y),
-		]
-		caption.position = top_left + Vector2(0.0, -20.0)
-		caption.add_theme_font_size_override("font_size", 12)
-		caption.add_theme_color_override("font_color", COLOR_HINT)
-		world_root.add_child(caption)
+		add_container_art(area)
 	# One bottom across the whole window, so items pushed past the sides still rest on it.
 	add_wall(Rect2(Vector2(0.0, floor_y_px), Vector2(size_px.x, MARGIN_BOTTOM_CM * PX_PER_CM + 50.0)))
 	add_wall(Rect2(Vector2(-50.0, -200.0), Vector2(50.0, size_px.y + 400.0)))
@@ -367,6 +387,33 @@ func build_world() -> void:
 	items_root = Node2D.new()
 	items_root.name = "Items"
 	world_root.add_child(items_root)
+
+
+## The backpack or crate picture, stretched so its inside covers the container exactly.
+func add_container_art(area: Dictionary) -> void:
+	var container: SpatialContainer = area.container
+	var art := CONTAINER_ART[area.key]
+	var inside: Rect2 = art.inside
+	var art_scale := container.size_cm * PX_PER_CM / inside.size
+	var top_left: Vector2 = area.origin_px - inside.position * art_scale
+	var picture := FieldKit.create_icon(art.texture)
+	picture.stretch_mode = TextureRect.STRETCH_SCALE
+	picture.position = top_left
+	picture.size = art.size * art_scale
+	world_root.add_child(picture)
+	var caption := Label.new()
+	caption.text = "%s  %d × %d cm" % [
+		"Backpack" if area.key == "backpack" else crate.display_name,
+		roundi(container.size_cm.x), roundi(container.size_cm.y),
+	]
+	caption.add_theme_stylebox_override("normal", FieldKit.create_paper_style(FieldKit.PAPER_TAG, 8.0, 2.0))
+	caption.add_theme_font_size_override("font_size", 13)
+	caption.add_theme_color_override("font_color", FieldKit.COLOR_INK)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	caption.size = TAG_SIZE
+	caption.position = top_left + art.tag * art_scale - TAG_SIZE * 0.5
+	world_root.add_child(caption)
 
 
 func add_wall(rect: Rect2) -> void:
@@ -409,27 +456,48 @@ func make_body(instance_id: int, center_px: Vector2, body_rotation: float) -> Ri
 	fill.color = COLOR_ITEM
 	fill.polygon = outline
 	body.add_child(fill)
+	# In the tree before the name tag is measured, or it's measured with the wrong font size.
+	items_root.add_child(body)
 	var edge := Line2D.new()
-	edge.width = 1.5
+	edge.width = 1.0
 	edge.default_color = COLOR_ITEM_EDGE
 	edge.closed = true
 	edge.points = outline
 	body.add_child(edge)
-	var label := Label.new()
-	label.text = get_item_text(stack)
-	label.add_theme_font_size_override("font_size", 11 if minf(size_px.x, size_px.y) < 40.0 else 13)
-	label.add_theme_color_override("font_color", Color.WHITE)
-	label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.9))
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.size = size_px
-	label.position = -half
-	label.clip_text = true
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body.add_child(label)
-	items_root.add_child(body)
+	var texture := FieldKit.get_item_icon(stack.item_id)
+	if texture != null:
+		var icon := FieldKit.create_icon(texture)
+		icon.stretch_mode = TextureRect.STRETCH_SCALE
+		icon.size = get_icon_size(texture.get_size(), size_px)
+		# Lying on the bottom of its space, so it doesn't seem to float.
+		icon.position = Vector2(-icon.size.x * 0.5, half.y - icon.size.y)
+		body.add_child(icon)
+	var text := get_item_text(stack) if texture == null else get_tag_text(stack, size_px)
+	if not text.is_empty():
+		var label := Label.new()
+		label.text = text
+		FieldKit.style_tag(label, 9 if minf(size_px.x, size_px.y) < 50.0 else 11)
+		body.add_child(label)
+		label.size = label.get_combined_minimum_size()
+		label.position = Vector2(-label.size.x * 0.5, half.y - label.size.y - 1.0)
 	bodies[instance_id] = body
 	return body
+
+
+## As large as fits in `space`, stretched a little when its shape differs.
+static func get_icon_size(picture: Vector2, space: Vector2) -> Vector2:
+	var fitted := picture * minf(space.x / picture.x, space.y / picture.y)
+	return (fitted * MAX_ICON_STRETCH).min(space)
+
+
+## What's written on an item in a container. Small ones only show how many there are (their full
+## name shows under the mouse), but ammo boxes all look alike, so those always name the round.
+static func get_tag_text(stack: ItemStack, size_px: Vector2) -> String:
+	var item := ItemRegistry.get_item(stack.item_id)
+	var is_ammo := item != null and item.kind == ItemDefinition.Kind.AMMO
+	if is_ammo or size_px.x >= MIN_NAME_WIDTH_PX:
+		return get_item_text(stack)
+	return "×%d" % stack.count if stack.count > 1 else ""
 
 
 static func get_item_text(stack: ItemStack) -> String:
@@ -482,18 +550,20 @@ func update_hotbar_row() -> void:
 	for index in range(slot_panels.size()):
 		var instance_id := preview_hotbar[index] if index < preview_hotbar.size() else 0
 		var style := StyleBoxFlat.new()
-		# See-through, so the silhouette shows behind.
-		style.bg_color = Color(0.07, 0.07, 0.08, 0.82 if instance_id != 0 else 0.5)
-		style.border_color = COLOR_ITEM_EDGE if instance_id != 0 else Color(0.45, 0.45, 0.45)
-		style.set_border_width_all(1)
+		# The slot itself is part of the gear mat picture.
+		style.bg_color = Color.TRANSPARENT
 		style.set_content_margin_all(5.0)
 		if can_place_dragged(index):
+			style.bg_color = Color(COLOR_GREEN, 0.15)
 			style.border_color = COLOR_GREEN
 			style.set_border_width_all(2)
-		style.set_corner_radius_all(3)
+		style.set_corner_radius_all(6)
 		slot_panels[index].add_theme_stylebox_override("panel", style)
 		var filled := instance_id != 0 and known_items.has(instance_id)
 		slot_labels[index].text = get_item_text(known_items[instance_id]) if filled else ""
+		slot_labels[index].visible = filled
+		slot_icons[index].texture = FieldKit.get_item_icon(known_items[instance_id].item_id) if filled else null
+		slot_captions[index].visible = not filled
 
 
 ## The item being dragged right now, from a container or a slot (0 = none).
@@ -517,6 +587,7 @@ func can_place_dragged(index: int) -> bool:
 
 func show_ghost(instance_id: int) -> void:
 	ghost.text = get_item_text(known_items[instance_id])
+	ghost.reset_size()
 	ghost.position = get_mouse() + Vector2(12.0, 8.0)
 	ghost.visible = true
 
@@ -548,27 +619,46 @@ func _on_view_input(event: InputEvent) -> void:
 		else:
 			show_ghost(get_dragged_instance())
 		view_container.accept_event()
+	elif event is InputEventMouseMotion and slot_drag < 0:
+		var hovered := get_body_at((event as InputEventMouseMotion).position)
+		if hovered != null:
+			show_ghost(int(hovered.get_meta("instance_id")))
+		else:
+			ghost.visible = false
 
 
-func start_drag(point_px: Vector2) -> void:
-	if is_busy():
-		return
+func _on_view_mouse_exited() -> void:
+	if get_dragged_instance() == 0:
+		ghost.visible = false
+
+
+func get_body_at(point_px: Vector2) -> RigidBody2D:
 	var query := PhysicsPointQueryParameters2D.new()
 	query.position = point_px
 	for hit in view.world_2d.direct_space_state.intersect_point(query, 8):
 		var body := hit.collider as RigidBody2D
 		if body != null and body.has_meta("instance_id"):
-			wake_physics()
-			dragged = body
-			drag_start_poses.clear()
-			for instance_id in bodies:
-				drag_start_poses[instance_id] = bodies[instance_id].transform
-			drag_offset = point_px - body.global_position
-			drag_target = point_px
-			body.gravity_scale = 0.0
-			body.lock_rotation = true
-			update_hotbar_row()
-			return
+			return body
+	return null
+
+
+func start_drag(point_px: Vector2) -> void:
+	if is_busy():
+		return
+	var body := get_body_at(point_px)
+	if body == null:
+		return
+	wake_physics()
+	ghost.visible = false
+	dragged = body
+	drag_start_poses.clear()
+	for instance_id in bodies:
+		drag_start_poses[instance_id] = bodies[instance_id].transform
+	drag_offset = point_px - body.global_position
+	drag_target = point_px
+	body.gravity_scale = 0.0
+	body.lock_rotation = true
+	update_hotbar_row()
 
 
 func end_drag() -> void:

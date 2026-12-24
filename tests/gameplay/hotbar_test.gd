@@ -101,8 +101,8 @@ func test_hotbar_ui() -> void:
 
 func is_slot_highlighted(ui: CanvasLayer, index: int) -> bool:
 	var panels: Array[PanelContainer] = ui.get("slot_panels")
-	var style := panels[index].get_theme_stylebox("panel") as StyleBoxFlat
-	return style != null and style.border_width_top == 3
+	var style := panels[index].get_theme_stylebox("panel") as StyleBoxTexture
+	return style != null and style.texture == HotbarUI.POUCH_SELECTED
 
 
 func test_player_starts_with_rifle() -> void:
