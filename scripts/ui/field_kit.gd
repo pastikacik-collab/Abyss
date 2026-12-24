@@ -9,9 +9,13 @@ const COLOR_HIGHLIGHT := Color("e3bf57")
 ## Yellow marker drawn over a line on paper.
 const COLOR_MARKER := Color("e3b22e")
 const COLOR_RED_PEN := Color("94281a")
+const COLOR_BLUE_PEN := Color("234a73")
 const COLOR_GREEN_PEN := Color("2f5d2a")
 ## Text straight on canvas or over the game.
 const COLOR_LIGHT_TEXT := Color("eeebd8")
+
+## Ink on a form that can't be filled in right now.
+const DISABLED_ALPHA := 0.4
 
 const PAPER_SHEET: Texture2D = preload("res://assets/ui/field_kit/paper_sheet.png")
 const PAPER_STRIP: Texture2D = preload("res://assets/ui/field_kit/paper_strip.png")
@@ -53,12 +57,119 @@ static func style_light_text(label: Label, font_size: int) -> void:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-## A button drawn in ink on paper: outlined, yellow marker on hover, filled while pressed.
-static func style_paper_button(button: Button) -> void:
+static func create_ink_label(label_text: String, font_size: int) -> Label:
+	var label := Label.new()
+	label.text = label_text
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", COLOR_INK)
+	return label
+
+
+## A section heading with a thick printed line under it.
+static func create_heading(label_text: String) -> Label:
+	var heading := create_ink_label(label_text, 15)
+	heading.add_theme_stylebox_override("normal", create_line_style(COLOR_INK, 2, 6.0))
+	return heading
+
+
+## Nothing but a line along the bottom, like a line to write on.
+static func create_line_style(color: Color, width: int, margin: float) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color.TRANSPARENT
+	style.border_color = color
+	style.border_width_bottom = width
+	style.content_margin_left = margin
+	style.content_margin_right = margin
+	return style
+
+
+## Makes the fields of a form on paper (lists, number boxes, check boxes) look printed and filled
+## in by hand. Set it on the sheet; everything on it, pop-up lists too, follows.
+static func create_form_theme() -> Theme:
+	var theme := Theme.new()
+	var faded := Color(COLOR_INK, DISABLED_ALPHA)
+	var line := create_line_style(COLOR_INK, 1, 6.0)
+	var marked := create_line_style(COLOR_INK, 1, 6.0)
+	marked.bg_color = Color(COLOR_MARKER, 0.5)
+	var faded_line := create_line_style(faded, 1, 6.0)
+	var none := StyleBoxEmpty.new()
+	theme.set_color("font_color", "Label", COLOR_INK)
+
+	theme.set_stylebox("normal", "LineEdit", line)
+	theme.set_stylebox("focus", "LineEdit", marked)
+	theme.set_stylebox("read_only", "LineEdit", faded_line)
+	theme.set_color("font_color", "LineEdit", COLOR_INK)
+	theme.set_color("font_uneditable_color", "LineEdit", faded)
+	theme.set_color("font_selected_color", "LineEdit", COLOR_PAPER)
+	theme.set_color("selection_color", "LineEdit", COLOR_INK)
+	theme.set_color("caret_color", "LineEdit", COLOR_INK)
+
+	# Arrows of our own: the box doesn't reliably apply its colours to the default white ones.
+	for arrow: String in ["up", "down"]:
+		for suffix: String in ["", "_hover", "_pressed", "_disabled"]:
+			var color := COLOR_INK
+			if suffix == "_disabled":
+				color = faded
+			elif not suffix.is_empty():
+				color = COLOR_RED_PEN
+			theme.set_icon(arrow + suffix, "SpinBox", create_arrow_icon(arrow == "up", color))
+			theme.set_color(arrow + suffix + "_icon_modulate", "SpinBox", Color.WHITE)
+		for suffix: String in ["", "_hovered", "_pressed", "_disabled"]:
+			theme.set_stylebox(arrow + "_background" + suffix, "SpinBox", none)
+
+	theme.set_stylebox("normal", "OptionButton", line)
+	theme.set_stylebox("hover", "OptionButton", marked)
+	theme.set_stylebox("pressed", "OptionButton", marked)
+	theme.set_stylebox("disabled", "OptionButton", faded_line)
+	theme.set_stylebox("focus", "OptionButton", none)
+	theme.set_constant("modulate_arrow", "OptionButton", 1)
+	for state: String in ["normal", "hover", "pressed", "disabled", "hover_pressed", "focus"]:
+		theme.set_stylebox(state, "CheckBox", none)
+	for type: String in ["OptionButton", "CheckBox"]:
+		for color_name: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+			theme.set_color(color_name, type, COLOR_INK)
+		theme.set_color("font_disabled_color", type, faded)
+
+	var list := StyleBoxFlat.new()
+	list.bg_color = COLOR_PAPER
+	list.border_color = COLOR_INK
+	list.set_border_width_all(1)
+	list.set_content_margin_all(4.0)
+	theme.set_stylebox("panel", "PopupMenu", list)
+	var marker := StyleBoxFlat.new()
+	marker.bg_color = COLOR_HIGHLIGHT
+	theme.set_stylebox("hover", "PopupMenu", marker)
+	theme.set_color("font_color", "PopupMenu", COLOR_INK)
+	theme.set_color("font_hover_color", "PopupMenu", COLOR_INK)
+	# The list's field already shows which one is picked.
+	var no_icon := ImageTexture.create_from_image(Image.create_empty(2, 2, false, Image.FORMAT_RGBA8))
+	theme.set_icon("radio_checked", "PopupMenu", no_icon)
+	theme.set_icon("radio_unchecked", "PopupMenu", no_icon)
+
+	var grabber := StyleBoxFlat.new()
+	grabber.bg_color = Color(COLOR_INK, 0.5)
+	for state: String in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		theme.set_stylebox(state, "VScrollBar", grabber)
+	return theme
+
+
+static func create_arrow_icon(points_up: bool, color: Color) -> Texture2D:
+	var path := "M4 6 L8 2 L12 6" if points_up else "M4 2 L8 6 L12 2"
+	return DPITexture.create_from_string(
+		'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="8"><path d="%s" fill="none" stroke="#%s" stroke-opacity="%.2f" stroke-width="2"/></svg>'
+		% [path, color.to_html(false), color.a]
+	)
+
+
+## A button drawn in ink on paper: outlined, yellow marker on hover, filled while pressed. The main
+## button of a sheet is filled from the start.
+static func style_paper_button(button: Button, is_main: bool = false) -> void:
 	for state: String in ["normal", "hover", "pressed", "disabled"]:
 		var style := StyleBoxFlat.new()
 		style.bg_color = Color.TRANSPARENT
-		if state == "hover":
+		if state == "normal" and is_main:
+			style.bg_color = COLOR_INK
+		elif state == "hover":
 			style.bg_color = COLOR_HIGHLIGHT
 		elif state == "pressed":
 			style.bg_color = COLOR_INK
@@ -69,7 +180,8 @@ static func style_paper_button(button: Button) -> void:
 		style.content_margin_top = 1.0
 		style.content_margin_bottom = 1.0
 		button.add_theme_stylebox_override(state, style)
-	button.add_theme_color_override("font_color", COLOR_INK)
+	button.add_theme_color_override("font_color", COLOR_PAPER if is_main else COLOR_INK)
+	button.add_theme_color_override("font_focus_color", COLOR_PAPER if is_main else COLOR_INK)
 	button.add_theme_color_override("font_hover_color", COLOR_INK)
 	button.add_theme_color_override("font_pressed_color", COLOR_PAPER)
 	button.add_theme_color_override("font_hover_pressed_color", COLOR_PAPER)

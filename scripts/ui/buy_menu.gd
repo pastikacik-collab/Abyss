@@ -63,7 +63,7 @@ func _ready() -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 10)
 	content.add_child(header)
-	var title := create_ink_label("Buy equipment", 28)
+	var title := FieldKit.create_ink_label("Buy equipment", 28)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	time_label = add_form_box(header, "Time left")
@@ -85,18 +85,10 @@ func _ready() -> void:
 
 	var footer := HBoxContainer.new()
 	content.add_child(footer)
-	result_label = create_ink_label("", 16)
+	result_label = FieldKit.create_ink_label("", 16)
 	result_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(result_label)
-	footer.add_child(create_ink_label("B or Esc to close", 14))
-
-
-static func create_ink_label(label_text: String, font_size: int) -> Label:
-	var label := Label.new()
-	label.text = label_text
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", FieldKit.COLOR_INK)
-	return label
+	footer.add_child(FieldKit.create_ink_label("B or Esc to close", 14))
 
 
 ## A printed box with a caption and a figure to read off. Returns the figure's label.
@@ -116,10 +108,10 @@ func add_form_box(parent: Control, caption: String) -> Label:
 	parent.add_child(box)
 	var row := HBoxContainer.new()
 	box.add_child(row)
-	var caption_label := create_ink_label(caption, 14)
+	var caption_label := FieldKit.create_ink_label(caption, 14)
 	caption_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(caption_label)
-	var figure := create_ink_label("", 20)
+	var figure := FieldKit.create_ink_label("", 20)
 	row.add_child(figure)
 	return figure
 
@@ -127,14 +119,7 @@ func add_form_box(parent: Control, caption: String) -> Label:
 func build_section(title: String, kind: int) -> VBoxContainer:
 	var section := VBoxContainer.new()
 	section.add_theme_constant_override("separation", 0)
-	var heading := create_ink_label(title, 15)
-	var underline := StyleBoxFlat.new()
-	underline.bg_color = Color.TRANSPARENT
-	underline.border_color = FieldKit.COLOR_INK
-	underline.border_width_bottom = 2
-	underline.content_margin_left = 6.0
-	heading.add_theme_stylebox_override("normal", underline)
-	section.add_child(heading)
+	section.add_child(FieldKit.create_heading(title))
 	for item in get_items_for_sale(kind):
 		var row := BuyMenuRow.new(item, get_ammo_text(item))
 		row.name = "Buy_%s" % item.id
