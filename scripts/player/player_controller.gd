@@ -121,6 +121,8 @@ var view_pitch: float = 0.0
 ## How far back the last shots pushed the item in hand, in metres.
 var hands_kick: float = 0.0
 var next_reach_msec: int = 0
+## Server: what the killing hit adds to the falling body's speed.
+var death_push := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -328,17 +330,17 @@ func disable_after_elimination() -> void:
 	set_process_input(false)
 	set_physics_process(false)
 	if multiplayer.is_server():
-		fall_down.rpc()
+		fall_down.rpc(velocity, death_push)
 	else:
-		fall_down()
+		fall_down(velocity)
 
 
 ## The body stays behind for a few seconds; the player itself is freed right after dying.
 @rpc("authority", "call_local", "reliable")
-func fall_down() -> void:
+func fall_down(body_velocity: Vector3, push: Vector3 = Vector3.ZERO) -> void:
 	if is_instance_valid(body) and not body.is_fallen:
 		hands.visible = false
-		body.fall_down(get_parent().get_parent())
+		body.fall_down(get_parent().get_parent(), body_velocity, push)
 
 
 func interact() -> void:

@@ -109,10 +109,10 @@ func show_punch() -> void:
 
 ## Every peer: the body stays behind for a few seconds, the bot itself goes.
 @rpc("authority", "call_local", "reliable")
-func fall_down() -> void:
+func fall_down(body_velocity: Vector3 = Vector3.ZERO, push: Vector3 = Vector3.ZERO) -> void:
 	var body := get_node_or_null(^"Body") as CharacterRig
 	if body != null:
-		body.fall_down(get_parent().get_parent())
+		body.fall_down(get_parent().get_parent(), body_velocity, push)
 
 
 func _simulate_practice_wander(delta: float) -> void:

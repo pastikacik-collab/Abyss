@@ -492,27 +492,6 @@ def punch(p, t):
     p.arm("Right", 3 + 32 * guard * (1 - hit) - 50 * cocked + 82 * hit, 10 * (1 - hit), 16 + 84 * guard * (1 - hit))
 
 
-def death(p, t):
-    """The knees give way and the body drops onto its back."""
-    buckle = smooth(0.0, 0.3, t)
-    down = min(1.0, max(0.0, (t - 0.1) / 0.6)) ** 2
-    settle = math.sin(math.pi * max(0.0, min(1.0, (t - 0.7) / 0.2))) * 0.03
-    tip = math.radians(88) * down
-    p.moved["Hips"] = Vector((0, -0.12 * buckle - 0.36 * math.sin(tip), -0.84 * (1 - math.cos(tip)) - 0.2 * buckle * (1 - down) + settle))
-    p.turn("Hips", 88 * down, 0, 4 * buckle)
-    p.turn("Spine", -14 * buckle * (1 - down))
-    p.turn("Chest", -10 * buckle * (1 - down))
-    p.turn("Neck", -6 * buckle * (1 - down))
-    p.turn("Head", -18 * buckle * (1 - down), 22 * down)
-    for x, side in ((-1, "Left"), (1, "Right")):
-        reach = 0.44 if x < 0 else 0.3
-        ankle = Vector(((0.13 + 0.09 * down) * x, 0.05 * -x * (1 - down) + reach * down, 0.09 + 0.02 * down))
-        # One knee stays bent and drops outward.
-        knee = Vector((0.35 * x * down, 1 - 0.75 * down, down)).normalized()
-        p.leg(side, ankle, 60 * down, knee)
-        p.arm(side, 3 + 30 * buckle * (1 - down), 10 + 30 * buckle + (32 if x < 0 else 18) * down, 16 + 20 * buckle)
-
-
 # The ground speed (m/s) each gait is made for: contact length / contact time. Running and sprinting
 # take the same time per cycle, so their steps stay together while the game blends them.
 # Bones and meshes must not share a name: Godot would rename the bone.
@@ -539,9 +518,8 @@ CLIPS = {
     "fall": (0.2, fall),
     "land": (0.4, land),
     "punch": (0.6, punch),
-    "death": (1.0, death),
 }
-ONCE = ("jump", "fall", "land", "punch", "death")
+ONCE = ("jump", "fall", "land", "punch")
 
 
 def animate(rig):

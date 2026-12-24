@@ -275,24 +275,32 @@ func test_bandaging_and_reaching() -> void:
 	player.free()
 
 
-## The body outlives the player it belonged to, lies flat, can't be hit and cleans itself up.
+## The body outlives the player it belonged to, falls limp away from the killer, can't be hit and cleans itself up.
 func test_death() -> void:
 	var player := await spawn(Vector3(8.0, 0.0, 0.0))
+	var killer := await spawn(Vector3(4.0, 0.0, 0.0))
 	var rig: CharacterRig = player.body
 	await settle(10)
 	# What PlayerRegistry.eliminate_player does with the player.
 	fixture.players.mark_despawning(player)
+	player.death_push = CharacterRig.get_push(killer, player)
+	expect(player.death_push.x > 1.0, "the hit pushes away from the killer")
 	player.disable_after_elimination()
 	player.queue_free()
 	expect(rig.is_fallen and rig.get_parent() == fixture.world, "the body stays in the world")
-	await create_timer(1.4).timeout
+	await create_timer(1.8).timeout
 	expect(not is_instance_valid(player), "the player is gone")
 	expect(is_instance_valid(rig), "the body is still there")
 	if is_instance_valid(rig):
-		expect(bone_position(rig, "Head").y < 0.4, "lying down")
+		expect(bone_position(rig, "Head").y < 0.6 and bone_position(rig, "Chest").y < 0.6, "lying down")
+		expect(bone_position(rig, "Chest").y > 0.0, "on the ground, not in it")
+		expect(bone_position(rig, "Chest").x > 0.3, "where the hit sent it")
+		var hips := rig.to_local((rig.get_skeleton().get_node("Ragdoll/LimpHips") as Node3D).global_position)
+		expect(hips.distance_to(bone_position(rig, "Chest")) < 0.45, "in one piece")
 		expect_eq(rig.find_children("*", "Area3D", true, false).size(), 0, "and can't be hit")
 		await create_timer(CharacterRig.FALLEN_SECONDS).timeout
 		expect(not is_instance_valid(rig), "after a while it disappears")
+	killer.free()
 
 
 func test_bot_punches_and_falls() -> void:

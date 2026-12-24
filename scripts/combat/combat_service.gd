@@ -181,7 +181,7 @@ func finish_hit(target: Node3D, attacker_peer_id: int) -> void:
 		return
 	if target.is_in_group("bots"):
 		if target.has_method("fall_down"):
-			target.rpc("fall_down")
+			target.rpc("fall_down", (target as CharacterBody3D).velocity, CharacterRig.get_push(players.get_player(attacker_peer_id), target))
 		get_node("../World/Bots").remove_bot(int(target.get("bot_id")))
 	else:
 		match_director.eliminate_player(target_state.peer_id)

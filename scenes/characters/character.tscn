@@ -86,20 +86,6 @@ animation = &"punch"
 fadein_time = 0.05
 fadeout_time = 0.15
 
-[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_death"]
-animation = &"death"
-
-[sub_resource type="AnimationNodeTransition" id="AnimationNodeTransition_life"]
-xfade_time = 0.12
-input_0/name = "alive"
-input_0/auto_advance = false
-input_0/break_loop_at_end = false
-input_0/reset = true
-input_1/name = "dead"
-input_1/auto_advance = false
-input_1/break_loop_at_end = false
-input_1/reset = true
-
 [sub_resource type="AnimationNodeBlend2" id="AnimationNodeBlend2_csyag"]
 
 [sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_xlado"]
@@ -185,7 +171,7 @@ blend_point_5/pos = Vector2(0, 9)
 blend_point_5/name = &"sprint"
 
 [sub_resource type="AnimationNodeBlendTree" id="AnimationNodeBlendTree_2trdd"]
-nodes/output/position = Vector2(1460, 120)
+nodes/output/position = Vector2(1220, 120)
 nodes/stand/node = SubResource("AnimationNodeBlendSpace2D_by7bx")
 nodes/stand/position = Vector2(0, 0)
 nodes/crouch/node = SubResource("AnimationNodeBlendSpace2D_ljthu")
@@ -204,11 +190,7 @@ nodes/punch_clip/node = SubResource("AnimationNodeAnimation_punch")
 nodes/punch_clip/position = Vector2(740, 300)
 nodes/punch/node = SubResource("AnimationNodeOneShot_punch")
 nodes/punch/position = Vector2(980, 120)
-nodes/death/node = SubResource("AnimationNodeAnimation_death")
-nodes/death/position = Vector2(980, 300)
-nodes/life/node = SubResource("AnimationNodeTransition_life")
-nodes/life/position = Vector2(1220, 120)
-node_connections = [&"output", 0, &"life", &"life", 0, &"punch", &"life", 1, &"death", &"punch", 0, &"land", &"punch", 1, &"punch_clip", &"land", 0, &"air_blend", &"land", 1, &"land_clip", &"crouch_blend", 0, &"stand", &"crouch_blend", 1, &"crouch", &"air_blend", 0, &"crouch_blend", &"air_blend", 1, &"air"]
+node_connections = [&"output", 0, &"punch", &"punch", 0, &"land", &"punch", 1, &"punch_clip", &"land", 0, &"air_blend", &"land", 1, &"land_clip", &"crouch_blend", 0, &"stand", &"crouch_blend", 1, &"crouch", &"air_blend", 0, &"crouch_blend", &"air_blend", 1, &"air"]
 
 [node name="Character" type="Node3D" unique_id=993132721]
 script = ExtResource("1_e22cc")

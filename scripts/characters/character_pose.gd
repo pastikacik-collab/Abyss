@@ -70,8 +70,6 @@ var is_using: bool = false
 var use_blend: float = 0.0
 var use_time: float = 0.0
 var reach_time_left: float = 0.0
-## How much the body follows the view; it fades out on death.
-var view_weight: float = 1.0
 var right_weight: float = 0.0
 var left_weight: float = 0.0
 
@@ -132,7 +130,6 @@ func is_throwing() -> bool:
 
 ## Death: the hands stop following the player, who is about to be freed.
 func let_go(new_owner: Node3D) -> void:
-	hold = Hold.NOTHING
 	eye = freeze_in(new_owner, eye)
 	grip_mount = freeze_in(new_owner, grip_mount)
 
@@ -193,12 +190,6 @@ func _process_modification_with_delta(delta: float) -> void:
 
 
 func bend_spine(skeleton: Skeleton3D, view: Transform3D) -> void:
-	if view_weight <= 0.0:
-		return
-	var animated: Dictionary[int, Quaternion] = {}
-	for bone_name: StringName in [&"Spine", &"Chest", &"Neck", &"Head"]:
-		var bone := skeleton.find_bone(bone_name)
-		animated[bone] = skeleton.get_bone_pose_rotation(bone)
 	var twist := torso_yaw + deg_to_rad(TWO_HANDED_TWIST_DEGREES) * left_weight
 	for bone_name: StringName in [&"Spine", &"Chest"]:
 		turn_bone(skeleton, skeleton.find_bone(bone_name), Quaternion(Vector3.UP, twist * 0.5))
@@ -214,9 +205,6 @@ func bend_spine(skeleton: Skeleton3D, view: Transform3D) -> void:
 	var neck := skeleton.find_bone("Neck")
 	aim_bone(skeleton, neck, view.basis, 0.5)
 	aim_bone(skeleton, head, view.basis, 1.0)
-	if view_weight < 1.0:
-		for bone in animated:
-			skeleton.set_bone_pose_rotation(bone, animated[bone].slerp(skeleton.get_bone_pose_rotation(bone), view_weight))
 
 
 func place_arms(skeleton: Skeleton3D, mount: Transform3D) -> void:

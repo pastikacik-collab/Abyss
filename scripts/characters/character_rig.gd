@@ -20,9 +20,8 @@ const LEAN_SHIFT := 0.16
 ## A shorter hop than this, or landing on the run, doesn't bend the knees.
 const LANDING_AIR_SECONDS := 0.25
 const LANDING_MAX_SPEED := 2.5
-const FALLEN_SECONDS := 4.0
-const FALL_BLEND_SECONDS := 0.2
-const MAX_DROP := 20.0
+const FALLEN_SECONDS := 5.0
+const KILL_PUSH_SPEED := 2.5
 
 ## Smoothed ground velocity as the legs see it: x to the right, y forward, m/s.
 var motion := Vector2.ZERO
@@ -53,8 +52,6 @@ func get_animation_tree() -> AnimationTree:
 
 func _ready() -> void:
 	legs_yaw = global_rotation.y
-	# The tree starts with neither state picked, which would leave the body in its rest pose.
-	get_animation_tree().set("parameters/life/transition_request", "alive")
 	get_animation_tree().active = true
 
 
@@ -128,38 +125,44 @@ func play_once(action: StringName) -> void:
 	get_animation_tree().set("parameters/%s/request" % action, AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
-## The owner died: the body leaves it, falls on its back and lies there a few seconds. It moves to
-## new_parent because the player or bot itself is freed almost at once.
-func fall_down(new_parent: Node) -> void:
+## The owner died: the body leaves it, goes limp and lies there a few seconds. It moves to
+## new_parent because the player or bot itself is freed almost at once. push is the extra speed the
+## last hit gives it, in m/s.
+func fall_down(new_parent: Node, velocity: Vector3 = Vector3.ZERO, push: Vector3 = Vector3.ZERO) -> void:
 	if is_fallen or new_parent == null or not is_inside_tree():
 		return
 	is_fallen = true
-	var ground := find_ground()
-	var pose := get_pose()
-	pose.let_go(self)
-	for area in find_children("*", "Area3D", true, false):
-		area.queue_free()
+	get_pose().let_go(self)
 	reparent(new_parent)
 	set_head_hidden(false)
-	get_animation_tree().set("parameters/life/transition_request", "dead")
-	var tween := create_tween().set_parallel()
-	tween.tween_property(pose, "view_weight", 0.0, FALL_BLEND_SECONDS)
-	var drop := global_position.y - ground
-	if drop > 0.01:
-		tween.tween_property(self, "global_position:y", ground, sqrt(2.0 * drop / 24.0)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tween.chain().tween_interval(FALLEN_SECONDS)
-	tween.chain().tween_callback(queue_free)
+	get_tree().create_timer(FALLEN_SECONDS).timeout.connect(queue_free)
+	# Only here does the skeleton have its final pose, with the body bent to the view.
+	get_skeleton().skeleton_updated.connect(go_limp.bind(velocity, push), CONNECT_ONE_SHOT)
 
 
-## Height of the ground below the feet, for someone killed in mid-air.
-func find_ground() -> float:
-	var from := global_position + Vector3.UP * 0.5
-	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * (MAX_DROP + 0.5))
-	var owner_body := get_parent() as CollisionObject3D
-	if owner_body != null:
-		query.exclude = [owner_body.get_rid()]
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	return (hit.position as Vector3).y if not hit.is_empty() else global_position.y
+## Away from whoever did it; with nobody to blame the body just tips over backwards.
+static func get_push(killer: Node3D, victim: Node3D) -> Vector3:
+	var away := victim.global_basis.z
+	if killer != null and killer != victim:
+		away = victim.global_position - killer.global_position
+	away.y = 0.0
+	return away.normalized() * KILL_PUSH_SPEED
+
+
+func go_limp(velocity: Vector3, push: Vector3) -> void:
+	var skeleton := get_skeleton()
+	var final_pose: Array[Transform3D] = []
+	for bone in range(skeleton.get_bone_count()):
+		final_pose.append(skeleton.get_bone_pose(bone))
+	start_ragdoll.call_deferred(final_pose, velocity, push)
+
+
+func start_ragdoll(final_pose: Array[Transform3D], velocity: Vector3, push: Vector3) -> void:
+	get_animation_tree().active = false
+	get_pose().active = false
+	CharacterRagdoll.create(get_skeleton(), final_pose, velocity, push)
+	for area in find_children("*", "Area3D", true, false):
+		area.queue_free()
 
 
 func turn_legs(delta: float, facing_yaw: float, is_moving: bool) -> void:
