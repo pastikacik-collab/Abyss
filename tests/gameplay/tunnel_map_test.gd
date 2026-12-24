@@ -7,7 +7,7 @@ const STEP := 0.25
 const RADIUS := 0.4
 const HEIGHT := 1.7
 const CENTER_Y := 0.92
-const BOUNDS := Rect2(-20.0, -32.0, 40.0, 64.0)
+const BOUNDS := Rect2(-34.0, -42.0, 68.0, 84.0)
 
 var map: Node3D
 var capsule: PhysicsShapeQueryParameters3D
@@ -44,7 +44,7 @@ func test_spawns_are_free() -> void:
 
 
 func test_everything_is_reachable() -> void:
-	var start := Vector2i(roundi(0.0 / STEP), roundi(-28.0 / STEP))
+	var start := Vector2i(roundi(0.0 / STEP), roundi(-38.0 / STEP))
 	var reached: Dictionary[Vector2i, bool] = {start: true}
 	var open: Array[Vector2i] = [start]
 	var is_sealed := true
@@ -59,12 +59,12 @@ func test_everything_is_reachable() -> void:
 			is_sealed = is_sealed and BOUNDS.has_point(Vector2(next) * STEP)
 	expect(is_sealed, "nobody can walk out of the map")
 	var places: Dictionary[String, Vector2] = {
-		"blue spawn": Vector2(0.0, 28.0), "hall": Vector2(0.0, 5.5),
-		"east room": Vector2(18.0, -1.5), "west room": Vector2(-18.0, 1.5),
-		"red junction": Vector2(2.0, -16.0), "blue junction": Vector2(-2.0, 16.0),
-		"red mid tunnel": Vector2(-2.0, -21.0), "red hall tunnel": Vector2(2.0, -11.0),
-		"east flank": Vector2(13.0, -13.0), "west flank": Vector2(-19.0, -14.0),
-		"east link": Vector2(5.0, -15.0), "hall to east room": Vector2(10.0, 1.0),
+		"blue spawn": Vector2(0.0, 38.0), "hall": Vector2(0.0, 7.5),
+		"east room": Vector2(32.0, -1.5), "west room": Vector2(-32.0, 1.5),
+		"red junction": Vector2(3.0, -22.0), "blue junction": Vector2(-3.0, 22.0),
+		"red mid tunnel": Vector2(-3.5, -30.0), "red hall tunnel": Vector2(3.5, -14.0),
+		"east flank": Vector2(20.0, -16.0), "west flank": Vector2(-32.0, -16.0),
+		"east link": Vector2(10.0, -19.5), "hall to east room": Vector2(15.0, 4.0),
 	}
 	for place in places:
 		expect(reached.has(Vector2i((places[place] / STEP).round())), "%s can be reached from the red spawn" % place)
