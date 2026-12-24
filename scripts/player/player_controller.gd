@@ -335,7 +335,7 @@ func disable_after_elimination() -> void:
 		fall_down(velocity)
 
 
-## The body stays behind for a few seconds; the player itself is freed right after dying.
+## The body stays behind for a while; the player itself is freed right after dying.
 @rpc("authority", "call_local", "reliable")
 func fall_down(body_velocity: Vector3, push: Vector3 = Vector3.ZERO) -> void:
 	if is_instance_valid(body) and not body.is_fallen:

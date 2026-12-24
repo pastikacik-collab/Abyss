@@ -283,6 +283,8 @@ func test_death() -> void:
 	await settle(10)
 	# What PlayerRegistry.eliminate_player does with the player.
 	fixture.players.mark_despawning(player)
+	expect_eq(rig.fallen_seconds, 45.0, "a body lies around for 45 seconds")
+	rig.fallen_seconds = 3.0
 	player.death_push = CharacterRig.get_push(killer, player)
 	expect(player.death_push.x > 1.0, "the hit pushes away from the killer")
 	player.disable_after_elimination()
@@ -298,7 +300,7 @@ func test_death() -> void:
 		var hips := rig.to_local((rig.get_skeleton().get_node("Ragdoll/LimpHips") as Node3D).global_position)
 		expect(hips.distance_to(bone_position(rig, "Chest")) < 0.45, "in one piece")
 		expect_eq(rig.find_children("*", "Area3D", true, false).size(), 0, "and can't be hit")
-		await create_timer(CharacterRig.FALLEN_SECONDS).timeout
+		await create_timer(1.5).timeout
 		expect(not is_instance_valid(rig), "after a while it disappears")
 	killer.free()
 

@@ -20,7 +20,8 @@ const LEAN_SHIFT := 0.16
 ## A shorter hop than this, or landing on the run, doesn't bend the knees.
 const LANDING_AIR_SECONDS := 0.25
 const LANDING_MAX_SPEED := 2.5
-const FALLEN_SECONDS := 5.0
+## How long a dead body lies around.
+const FALLEN_SECONDS := 45.0
 const KILL_PUSH_SPEED := 2.5
 
 ## Smoothed ground velocity as the legs see it: x to the right, y forward, m/s.
@@ -32,6 +33,7 @@ var is_turning: bool = false
 var air_seconds: float = 0.0
 ## Dead: lying on its own, no longer part of the player or bot it belonged to.
 var is_fallen: bool = false
+var fallen_seconds: float = FALLEN_SECONDS
 
 
 func get_skeleton() -> Skeleton3D:
@@ -125,7 +127,7 @@ func play_once(action: StringName) -> void:
 	get_animation_tree().set("parameters/%s/request" % action, AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
-## The owner died: the body leaves it, goes limp and lies there a few seconds. It moves to
+## The owner died: the body leaves it, goes limp and lies there for fallen_seconds. It moves to
 ## new_parent because the player or bot itself is freed almost at once. push is the extra speed the
 ## last hit gives it, in m/s.
 func fall_down(new_parent: Node, velocity: Vector3 = Vector3.ZERO, push: Vector3 = Vector3.ZERO) -> void:
@@ -135,7 +137,7 @@ func fall_down(new_parent: Node, velocity: Vector3 = Vector3.ZERO, push: Vector3
 	get_pose().let_go(self)
 	reparent(new_parent)
 	set_head_hidden(false)
-	get_tree().create_timer(FALLEN_SECONDS).timeout.connect(queue_free)
+	get_tree().create_timer(fallen_seconds).timeout.connect(queue_free)
 	# Only here does the skeleton have its final pose, with the body bent to the view.
 	get_skeleton().skeleton_updated.connect(go_limp.bind(velocity, push), CONNECT_ONE_SHOT)
 
