@@ -64,6 +64,28 @@ func run_tests() -> Variant:
 	air_bot._physics_process(0.1)
 	expect(air_bot.velocity.y < 0.0, "airborne bot accelerates downward with gravity")
 
+	# Ground raised over the spawn point: the bot starts on top of it, not under it
+	var ground := StaticBody3D.new()
+	var ground_shape := CollisionShape3D.new()
+	var ground_box := BoxShape3D.new()
+	ground_box.size = Vector3(10.0, 1.0, 10.0)
+	ground_shape.shape = ground_box
+	ground.add_child(ground_shape)
+	ground.position = Vector3(40.0, 0.2, 40.0)
+	fixture.world.add_child(ground)
+	await physics_frame
+	await physics_frame
+	var first_id: int = bot_director.spawn_bot(Vector3(40.0, 0.0, 40.0))
+	var first_bot: CharacterBody3D = bot_director.bots[first_id]
+	expect_near(first_bot.global_position.y, 0.7 + BotDirector.GROUND_CLEARANCE, 0.01, "a bot spawns on ground that covers its spawn point")
+	await physics_frame
+	var second_id: int = bot_director.spawn_bot(Vector3(40.0, 0.0, 40.0))
+	var second_bot: CharacterBody3D = bot_director.bots[second_id]
+	expect(second_bot.global_position.distance_to(first_bot.global_position) > 1.0, "a second bot gets its own spot")
+	expect_near(second_bot.global_position.y, 0.7 + BotDirector.GROUND_CLEARANCE, 0.01, "also on the ground")
+	bot_director.remove_bot(first_id)
+	bot_director.remove_bot(second_id)
+
 	# Non-server interpolation & guards
 	use_client_peer()
 	expect_eq(bot_director.spawn_bot(Vector3.ZERO), -1, "non-server spawn_bot returns -1")
