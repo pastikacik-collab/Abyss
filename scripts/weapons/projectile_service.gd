@@ -81,6 +81,7 @@ func spawn_projectile(
 		"distance_travelled": 0.0,
 		"ricochets": 0,
 		"damage_scale": 1.0,
+		"penetration": bullet.definition.penetration,
 		"excluded_rids": excluded_rids.duplicate()
 	}
 	projectile_fired.rpc(
@@ -138,6 +139,7 @@ func spawn_fragment_burst(
 			"distance_travelled": 0.0,
 			"ricochets": 0,
 			"damage_scale": 1.0,
+			"penetration": bullet_definition.penetration,
 			"excluded_rids": no_exclusions.duplicate()
 		}
 		ids.append(projectile_id)
@@ -251,21 +253,28 @@ func simulate_projectiles(delta: float) -> void:
 		projectile.velocity = velocity
 		active_projectiles[projectile_id] = projectile
 		# Read before the hit: the hit wears down the armor that decides it.
-		var penetration := combat_service.get_penetration_retention(hit.collider, projectile.bullet.definition)
+		var penetration := float(projectile.penetration)
+		var exit_penetration := combat_service.get_exit_penetration(hit.collider, penetration)
 		if combat_service.apply_projectile_hit(
 			hit.collider,
 			projectile.bullet,
 			float(projectile.damage_scale),
-			int(projectile.owner_peer_id)
+			int(projectile.owner_peer_id),
+			penetration
 		):
-			if penetration > 0.0 and not is_range_spent(float(projectile.distance_travelled), float(projectile.maximum_range)):
-				# Through the body, weaker, and never into the same actor again. Clients' tracers
-				# fly on unchanged.
-				projectile.damage_scale = float(projectile.damage_scale) * penetration
+			if exit_penetration > 0.0 and not is_range_spent(float(projectile.distance_travelled), float(projectile.maximum_range)):
+				# Through the body, slower and weaker by the penetration it cost, and never into
+				# the same actor again.
+				var retained := exit_penetration / penetration
+				projectile.penetration = exit_penetration
+				projectile.damage_scale = float(projectile.damage_scale) * retained
+				projectile.velocity = velocity * retained
 				var excluded: Array[RID] = projectile.excluded_rids
 				excluded.append_array(combat_service.get_actor_collision_rids(hit.collider))
 				projectile.excluded_rids = excluded
 				active_projectiles[projectile_id] = projectile
+				projectile_slowed.rpc(projectile_id, impact_position, projectile.velocity)
+				update_projectile_visual_ricochet(projectile_id, impact_position, projectile.velocity)
 				continue
 			projectile_impacted.rpc(projectile_id, impact_position)
 			projectile_impact.emit(projectile_id, impact_position)
@@ -657,6 +666,13 @@ func projectile_fired(
 func reject_client_shot(client_shot_id: int) -> void:
 	if not multiplayer.is_server():
 		reject_predicted_projectile_visual(client_shot_id)
+
+
+## A bullet went through a body and flies on slower.
+@rpc("authority", "call_remote", "reliable")
+func projectile_slowed(projectile_id: int, exit_position: Vector3, velocity: Vector3) -> void:
+	if not multiplayer.is_server():
+		update_projectile_visual_ricochet(projectile_id, exit_position, velocity)
 
 
 @rpc("authority", "call_remote", "reliable")

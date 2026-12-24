@@ -4,7 +4,7 @@ extends Node
 ## The owner dies when a vital part (head, torso) takes more damage than it has left; a part at
 ## exactly 0 survives until the next hit. Damage to a destroyed non-vital part is spread evenly
 ## over the parts that still have health.
-## Worn armor (ArmorComponent) takes damage meant for the torso or head first; the rest goes through.
+## Worn armor (ArmorComponent) stops damage meant for the torso or head first; the rest goes through.
 
 signal health_changed(current_health: float, maximum_health: float)
 signal body_part_health_changed(health: Dictionary, maximums: Dictionary)
@@ -84,7 +84,9 @@ func apply_damage(amount: float) -> bool:
 	return true
 
 
-func apply_body_part_damage(part_name: String, amount: float) -> bool:
+## Damage to one part. Armor worn on it stops what a bullet of this penetration can't get through;
+## the default ignores armor (a bleed).
+func apply_body_part_damage(part_name: String, amount: float, penetration: float = INF) -> bool:
 	if not can_take_damage(amount) or not body_part_health.has(part_name):
 		return false
 	if is_incapacitated:
@@ -92,7 +94,7 @@ func apply_body_part_damage(part_name: String, amount: float) -> bool:
 		return true
 	var is_lethal := false
 	if part_name in VITAL_PART_NAMES or float(body_part_health[part_name]) > 0.0:
-		is_lethal = damage_part(part_name, absorb_with_armor(part_name, amount))
+		is_lethal = damage_part(part_name, stop_with_armor(part_name, amount, penetration))
 	else:
 		is_lethal = spread_damage(amount)
 	finish_damage(is_lethal)
@@ -132,6 +134,12 @@ func can_take_damage(amount: float) -> bool:
 func absorb_with_armor(part_name: String, amount: float) -> float:
 	var armor := get_parent().get_node_or_null("Armor") as ArmorComponent
 	return armor.absorb(part_name, amount) if armor != null else amount
+
+
+## Lets the armor worn on a part stop what it can of a bullet. Returns the damage left for the body.
+func stop_with_armor(part_name: String, amount: float, penetration: float) -> float:
+	var armor := get_parent().get_node_or_null("Armor") as ArmorComponent
+	return armor.stop_bullet(part_name, amount, penetration) if armor != null else amount
 
 
 ## Takes the damage off one part. Damage beyond what the part had left is lost, unless the part
