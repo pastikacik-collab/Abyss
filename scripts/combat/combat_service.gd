@@ -6,31 +6,48 @@ extends Node
 @export_range(0.0, 1.0, 0.01) var light_bleed_chance: float = 0.25
 @export_range(0.0, 1.0, 0.01) var heavy_bleed_chance: float = 0.1
 
+## A body stops bullets from flying on like armor of this class, but takes their full damage.
+const BODY_CLASS := 2
+
 @onready var players: PlayerRegistry = get_node("../World/Players")
 @onready var match_director: MatchDirector = get_node("../MatchDirector")
 
 
-func apply_projectile_hit(collider: Object, bullet: BulletInstance, damage_scale: float, attacker_peer_id: int = 0) -> bool:
+## `penetration` is what the bullet has left; negative means all its definition gives it.
+func apply_projectile_hit(
+	collider: Object,
+	bullet: BulletInstance,
+	damage_scale: float,
+	attacker_peer_id: int = 0,
+	penetration: float = -1.0
+) -> bool:
 	if bullet == null or bullet.definition == null:
 		return false
-	return apply_hitbox_damage(collider, bullet.definition.damage * damage_scale, attacker_peer_id)
+	var penetration_left := penetration if penetration >= 0.0 else bullet.definition.penetration
+	return apply_hitbox_damage(collider, bullet.definition.damage * damage_scale, attacker_peer_id, penetration_left)
 
 
-## Share of its damage a bullet keeps after going through the actor behind this hitbox: the
-## bullet's armored retention when the hit part still has armor, else its unarmored one. 0 when the
-## hitbox belongs to nothing with health (a wall), so the bullet stops there. Call before the hit,
-## while the armor is as the bullet met it.
-func get_penetration_retention(collider: Object, bullet: BulletDefinition) -> float:
+## The penetration a bullet has left after going through the actor behind this hitbox, or 0 when
+## it ends there: armor on the hit part stopped some of it, or it can't get through the body as
+## well. Also 0 when the hitbox belongs to nothing with health (a wall). Call before the hit, while
+## the armor is as the bullet met it.
+func get_exit_penetration(collider: Object, penetration: float) -> float:
 	var hitbox := collider as Node3D
-	if bullet == null or hitbox == null or not is_damageable_hitbox(hitbox):
+	if hitbox == null or not is_damageable_hitbox(hitbox):
 		return 0.0
 	var target := resolve_hitbox_target(hitbox)
 	if not target.get_node_or_null("Health") is HealthComponent:
 		return 0.0
-	var armor := target.get_node_or_null("Armor") as ArmorComponent
-	var body_part := get_hitbox_body_part(hitbox)
-	var armored := armor != null and not body_part.is_empty() and armor.get_armor(body_part) > 0.0
-	return bullet.penetration_retention_armored if armored else bullet.penetration_retention_unarmored
+	var armor_class := get_hitbox_armor_class(hitbox)
+	if ArmorComponent.get_let_through(penetration, armor_class) < 1.0:
+		return 0.0
+	return maxf(penetration - (armor_class + BODY_CLASS) * ArmorComponent.PENETRATION_PER_CLASS, 0.0)
+
+
+## The class of the armor worn over a hitbox; 0 for none.
+func get_hitbox_armor_class(hitbox: Node3D) -> int:
+	var armor := resolve_hitbox_target(hitbox).get_node_or_null("Armor") as ArmorComponent
+	return armor.get_armor_class(get_hitbox_body_part(hitbox)) if armor != null else 0
 
 
 ## Every collision object of the actor a hitbox belongs to (its body and all its hitboxes), so a
@@ -54,7 +71,8 @@ static func is_damageable_hitbox(hitbox: Node3D) -> bool:
 
 
 ## Damages whatever a hitbox belongs to. Player body-part hitboxes use their damage multiplier.
-func apply_hitbox_damage(collider: Object, base_damage: float, attacker_peer_id: int = 0) -> bool:
+## Worn armor stops what the penetration can't get through; the default ignores armor.
+func apply_hitbox_damage(collider: Object, base_damage: float, attacker_peer_id: int = 0, penetration: float = INF) -> bool:
 	if not multiplayer.is_server() or collider == null:
 		return false
 	var hitbox := collider as Node3D
@@ -70,11 +88,13 @@ func apply_hitbox_damage(collider: Object, base_damage: float, attacker_peer_id:
 	if hitbox is Area3D and hitbox.is_in_group("player_hitboxes"):
 		multiplier = float(hitbox.get_meta("damage_multiplier", 1.0))
 	var final_damage := base_damage * multiplier
-	var health_before := health.current_health
+	# Read before the hit wears the armor down.
+	var armor := target.get_node_or_null("Armor") as ArmorComponent
+	var was_stopped := armor != null and armor.can_stop_bullet(get_hitbox_body_part(hitbox), final_damage, penetration)
 	var damage_applied := false
 	var body_part := get_hitbox_body_part(hitbox)
 	if health.body_part_health.has(body_part):
-		damage_applied = health.apply_body_part_damage(body_part, final_damage)
+		damage_applied = health.apply_body_part_damage(body_part, final_damage, penetration)
 	else:
 		damage_applied = health.apply_damage(final_damage)
 	if not damage_applied:
@@ -82,8 +102,8 @@ func apply_hitbox_damage(collider: Object, base_damage: float, attacker_peer_id:
 	if hitbox.is_in_group("player_hitboxes"):
 		print("%s hit %s for %.1f damage (x%.2f)" % [hitbox.name, target.name, final_damage, multiplier])
 	var bleeding := target.get_node_or_null("Bleeding") as BleedingComponent
-	# A hit the armor soaked up completely opens no wound.
-	if bleeding != null and health.current_health < health_before:
+	# A bullet the armor stopped bruises but opens no wound.
+	if bleeding != null and not was_stopped:
 		bleeding.roll_bleed(body_part, light_bleed_chance, heavy_bleed_chance, attacker_peer_id)
 	finish_hit(target, attacker_peer_id)
 	return true

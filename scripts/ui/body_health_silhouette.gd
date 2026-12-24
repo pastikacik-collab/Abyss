@@ -163,7 +163,7 @@ static func get_helmet_outline() -> PackedVector2Array:
 func draw_armor(part_name: String, outline: PackedVector2Array) -> void:
 	if not armor_component.is_worn(part_name):
 		return
-	draw_colored_polygon(outline, get_part_color(armor_component.get_armor(part_name), armor_component.get_maximum(part_name)))
+	draw_colored_polygon(outline, get_part_color(armor_component.get_durability(part_name), armor_component.get_maximum_durability(part_name)))
 	outline.append(outline[0])
 	draw_polyline(outline, COLOR_EDGE, 4.0, true)
 

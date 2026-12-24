@@ -8,3 +8,4 @@ damage = 200.0
 muzzle_velocity = 250.0
 maximum_range = 20.0
 gravity_scale = 0.2
+penetration = 25.0
