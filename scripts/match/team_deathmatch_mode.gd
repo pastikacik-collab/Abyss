@@ -643,9 +643,10 @@ func remove_body(peer_id: int) -> void:
 		registry.remove_player(peer_id)
 
 
-## Grenades still flying or rolling from the last round. Smoke is cleared on each peer when the
+## Refills the random loot crates and clears grenades still flying or rolling from the last round. Smoke is cleared on each peer when the
 ## freeze time starts (see GameRoot).
 func clear_round_leftovers() -> void:
+	RandomLoot.refill_crates(director.get_tree())
 	var grenades := director.get_node_or_null("../World/Grenades")
 	if grenades == null:
 		return
