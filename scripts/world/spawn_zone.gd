@@ -49,11 +49,19 @@ func place_marking_on_ground() -> void:
 	await get_tree().physics_frame
 	if not is_inside_tree() or marking == null:
 		return
-	var from := global_position + Vector3.UP * (size.y + 5.0)
-	var query := PhysicsRayQueryParameters3D.create(from, global_position + Vector3.DOWN * 10.0)
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	# From inside the area first, so a ceiling above it isn't taken for the ground.
+	var hit := find_ground_below(size.y)
+	if hit.is_empty():
+		hit = find_ground_below(size.y + 5.0)
 	if not hit.is_empty():
 		marking.global_position = (hit.position as Vector3) + Vector3.UP * 0.03
+
+
+func find_ground_below(height: float) -> Dictionary:
+	var query := PhysicsRayQueryParameters3D.create(
+		global_position + Vector3.UP * height, global_position + Vector3.DOWN * 10.0
+	)
+	return get_world_3d().direct_space_state.intersect_ray(query)
 
 
 func set_marking(shown_team: int, visible_p: bool) -> void:

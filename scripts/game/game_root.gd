@@ -835,8 +835,10 @@ func spawn_sandbox_loot() -> void:
 	fill_sandbox_crates()
 
 
-## Server, sandbox only: a few test items in every crate, lying on its bottom.
+## Server, sandbox only: random loot in the crates that take it, a few test items in every other
+## crate, lying on its bottom.
 func fill_sandbox_crates() -> void:
+	RandomLoot.refill_crates(get_tree())
 	for node in get_tree().get_nodes_in_group("loot_crates"):
 		var crate := node as LootCrate
 		if crate == null or not crate.storage.items.is_empty():

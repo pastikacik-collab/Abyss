@@ -69,7 +69,8 @@ func test_map_scenes() -> void:
 		await physics_frame
 		await physics_frame
 		expect(map.get_node_or_null("WorldEnvironment") is WorldEnvironment, "%s has its sky and light" % map_id)
-		expect(map.get_node_or_null("DirectionalLight3D") is DirectionalLight3D, "%s has a sun" % map_id)
+		if map_id != "tunnel":
+			expect(map.get_node_or_null("DirectionalLight3D") is DirectionalLight3D, "%s has a sun" % map_id)
 		expect(map.get_node_or_null("LootCrates") != null, "%s has a place for crates" % map_id)
 		var spawns := get_nodes_in_group(PlayerRegistry.SPAWN_GROUP)
 		expect(spawns.size() >= 4, "%s has player spawn points" % map_id)

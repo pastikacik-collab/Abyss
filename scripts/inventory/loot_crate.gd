@@ -8,6 +8,8 @@ const MODEL: PackedScene = preload("res://assets/Large Props/supply_crate_1_1_em
 
 @export var display_name: String = "Supply crate"
 @export var storage_size_cm: Vector2 = Vector2(60.0, 40.0)
+## Gets new random contents (RandomLoot) every round.
+@export var random_loot: bool = false
 
 var storage: SpatialContainer
 
