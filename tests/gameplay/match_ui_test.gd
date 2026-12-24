@@ -38,6 +38,8 @@ func test_match_hud() -> void:
 	var hud: MatchHud = (load("res://scenes/ui/match_hud.tscn") as PackedScene).instantiate()
 	root.add_child(hud)
 	hud.bind_director(director)
+	expect(not hud.slip.get_theme_stylebox("panel") is StyleBoxTexture, "the scores have no paper behind them")
+	expect(not hud.money_label.get_theme_stylebox("normal") is StyleBoxTexture, "nor has the money")
 	await process_frame
 
 	director.receive_match_state(tdm_state(TeamDeathmatchMode.RoundPhase.FREEZE))
