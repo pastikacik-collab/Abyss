@@ -35,8 +35,6 @@ const CHECK_FIELDS: Array[Dictionary] = [
 ]
 
 const SHEET_SIZE := Vector2(900.0, 560.0)
-## The game shows through the paper a little.
-const PAPER_OPACITY := 0.94
 const COLUMN_WIDTH := 390.0
 const TEAM_BUTTON_SIZE := Vector2(58.0, 28.0)
 
@@ -67,10 +65,7 @@ func build() -> void:
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = SHEET_SIZE
-	panel.theme = FieldKit.create_form_theme()
-	var paper := FieldKit.create_paper_style(FieldKit.PAPER_SHEET, 38.0, 24.0)
-	paper.modulate_color = Color(1.0, 1.0, 1.0, PAPER_OPACITY)
-	panel.add_theme_stylebox_override("panel", paper)
+	FieldKit.style_sheet(panel, FieldKit.PAPER_SHEET, Vector2(38.0, 24.0))
 	center.add_child(panel)
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 10)
@@ -215,7 +210,7 @@ func create_roster_row(entry: Dictionary, has_teams: bool) -> HBoxContainer:
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.clip_text = true
 	if has_teams:
-		name_label.add_theme_color_override("font_color", get_pen_color(team_id))
+		name_label.add_theme_color_override("font_color", FieldKit.get_pen_color(team_id))
 		if next_team != team_id:
 			name_label.text += "  → %s" % Team.get_display_name(next_team)
 	row.add_child(name_label)
@@ -243,7 +238,7 @@ func create_team_button(team_id: int) -> Button:
 	marker.bg_color = Color(FieldKit.COLOR_MARKER, 0.6)
 	button.add_theme_stylebox_override("hover", marker)
 	for color_name: String in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
-		button.add_theme_color_override(color_name, get_pen_color(team_id))
+		button.add_theme_color_override(color_name, FieldKit.get_pen_color(team_id))
 	button.draw.connect(func() -> void:
 		if button.button_pressed:
 			draw_pen_circle(button)
@@ -259,16 +254,6 @@ static func draw_pen_circle(control: Control) -> void:
 		var radius := control.size * 0.5 * (0.9 + 0.1 * step / 40.0)
 		points.append(control.size * 0.5 + Vector2.from_angle(turn) * radius)
 	control.draw_polyline(points, FieldKit.COLOR_BLUE_PEN, 2.0, true)
-
-
-## Team colours dark enough to read on paper.
-static func get_pen_color(team_id: int) -> Color:
-	match team_id:
-		Team.Id.RED:
-			return FieldKit.COLOR_RED_PEN
-		Team.Id.BLUE:
-			return FieldKit.COLOR_BLUE_PEN
-	return FieldKit.COLOR_INK
 
 
 func read_settings() -> Dictionary:

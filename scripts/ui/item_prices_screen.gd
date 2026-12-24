@@ -11,7 +11,6 @@ signal reset_requested
 signal close_requested
 
 const PRICE_STEP := 50
-const COLOR_HINT := Color(0.7, 0.7, 0.7)
 
 ## item id -> its price box.
 var spin_boxes: Dictionary[String, SpinBox] = {}
@@ -23,7 +22,8 @@ var money_default_labels: Dictionary[String, Label] = {}
 
 
 func _ready() -> void:
-	layer = 7
+	# Above the hotbar, which would cover the buttons.
+	layer = 45
 	visible = false
 	var dim := ColorRect.new()
 	dim.color = Color(0.0, 0.0, 0.0, 0.5)
@@ -34,34 +34,20 @@ func _ready() -> void:
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(900.0, 0.0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.09, 0.1, 0.96)
-	style.border_color = Color(0.75, 0.75, 0.75)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(4)
-	style.set_content_margin_all(18.0)
-	panel.add_theme_stylebox_override("panel", style)
+	FieldKit.style_sheet(panel, FieldKit.PAPER_SHEET, Vector2(38.0, 22.0))
 	center.add_child(panel)
 
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 10)
 	panel.add_child(content)
-	var title := Label.new()
-	title.text = "PRICES AND MONEY"
-	title.add_theme_font_size_override("font_size", 24)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	content.add_child(title)
-	var note := Label.new()
-	note.text = "Changes apply at once, for everyone."
-	note.add_theme_color_override("font_color", COLOR_HINT)
-	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	content.add_child(note)
+	content.add_child(FieldKit.create_ink_label("Prices and money", 28))
+	content.add_child(FieldKit.create_ink_label("Changes apply at once, for everyone.", 14))
 
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 30)
 	content.add_child(columns)
 
-	var items_grid := add_column(columns, "ITEMS")
+	var items_grid := add_column(columns, "Items")
 	for item in get_items_for_sale():
 		var item_name := item.display_name if not item.display_name.is_empty() else item.id
 		if item.buy_amount > 1:
@@ -71,7 +57,7 @@ func _ready() -> void:
 		spin_boxes[item.id] = spin
 		default_labels[item.id] = items_grid.get_child(items_grid.get_child_count() - 1) as Label
 
-	var money_grid := add_column(columns, "MONEY")
+	var money_grid := add_column(columns, "Money")
 	for setting in TeamDeathmatchMode.MONEY_SETTINGS:
 		var key := String(setting.key)
 		var spin := add_row(money_grid, "Money_%s" % key, str(setting.label), str(setting.hint), int(setting.default))
@@ -84,15 +70,17 @@ func _ready() -> void:
 	content.add_child(buttons)
 	var reset := Button.new()
 	reset.text = "Reset all to default"
-	reset.custom_minimum_size = Vector2(0.0, 40.0)
+	reset.custom_minimum_size = Vector2(0.0, 34.0)
 	reset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	reset.pressed.connect(func() -> void: reset_requested.emit())
+	FieldKit.style_paper_button(reset)
 	buttons.add_child(reset)
 	var close := Button.new()
 	close.text = "Close"
-	close.custom_minimum_size = Vector2(0.0, 40.0)
+	close.custom_minimum_size = Vector2(0.0, 34.0)
 	close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	close.pressed.connect(func() -> void: close_requested.emit())
+	FieldKit.style_paper_button(close)
 	buttons.add_child(close)
 
 
@@ -102,14 +90,11 @@ func add_column(parent: Control, heading: String) -> GridContainer:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 8)
 	parent.add_child(column)
-	var label := Label.new()
-	label.text = heading
-	label.add_theme_color_override("font_color", COLOR_HINT)
-	column.add_child(label)
+	column.add_child(FieldKit.create_heading(heading))
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 6)
+	grid.add_theme_constant_override("v_separation", 3)
 	column.add_child(grid)
 	return grid
 
@@ -134,9 +119,14 @@ func add_row(grid: GridContainer, box_name: String, text: String, tooltip: Strin
 	grid.add_child(spin)
 	var default_label := Label.new()
 	default_label.text = "default $%d" % default_amount
-	default_label.add_theme_color_override("font_color", COLOR_HINT)
+	mark_changed(default_label, false)
 	grid.add_child(default_label)
 	return spin
+
+
+## The default next to a changed amount is in red pen.
+static func mark_changed(default_label: Label, changed: bool) -> void:
+	default_label.add_theme_color_override("font_color", FieldKit.COLOR_RED_PEN if changed else Color(FieldKit.COLOR_INK, 0.65))
 
 
 ## Everything with a price of its own, in the buy screen's order.
@@ -159,7 +149,7 @@ func show_prices(prices: Dictionary) -> void:
 		spin.set_value_no_signal(int(prices[item_id]))
 		var item := ItemRegistry.get_item(item_id)
 		var changed := item != null and int(prices[item_id]) != item.price
-		default_labels[item_id].modulate = Color(1.0, 0.8, 0.4) if changed else Color.WHITE
+		mark_changed(default_labels[item_id], changed)
 
 
 ## Shows the server's money rules (from the match state) without sending them back.
@@ -173,4 +163,4 @@ func show_money_settings(amounts: Dictionary) -> void:
 		var amount := int(amounts[key])
 		spin.set_value_no_signal(amount)
 		var changed := amount != MatchDirector.get_money_setting_default(StringName(key))
-		money_default_labels[key].modulate = Color(1.0, 0.8, 0.4) if changed else Color.WHITE
+		mark_changed(money_default_labels[key], changed)

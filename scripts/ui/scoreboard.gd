@@ -1,8 +1,9 @@
 extends CanvasLayer
-## Scoreboard shown while Tab is held. One list in the sandbox; in Team Deathmatch a Red and a
+## Scoreboard on a sheet of paper, shown while its key is held. One list in the sandbox; in Team Deathmatch a Red and a
 ## Blue column under the round score, with dead players greyed out.
 
-const DEAD_COLOR := Color(0.55, 0.56, 0.6, 1.0)
+const DEAD_COLOR := Color(FieldKit.COLOR_INK, 0.6)
+const COLOR_LINE := Color(FieldKit.COLOR_INK, 0.35)
 const COLUMN_WIDTH := 64
 const CONNECTION_REFRESH_SECONDS := 0.5
 
@@ -17,6 +18,8 @@ var connection_refresh_left: float = 0.0
 
 
 func _ready() -> void:
+	FieldKit.style_sheet($Center/Panel, FieldKit.PAPER_SHEET, Vector2(14.0, 6.0))
+	header.draw.connect(draw_line_under.bind(header, FieldKit.COLOR_INK, 2.0))
 	connection_label = Label.new()
 	connection_label.name = "Connection"
 	connection_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -72,7 +75,7 @@ func rebuild() -> void:
 		child.queue_free()
 	header.visible = not is_team_mode()
 	if not is_team_mode():
-		title.text = "PLAYERS"
+		title.text = "Players"
 		for entry in entries:
 			rows.add_child(create_row(entry))
 		return
@@ -105,11 +108,11 @@ func create_team_column(team_id: int) -> VBoxContainer:
 	column.custom_minimum_size.x = 300
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var team_title := Label.new()
-	team_title.text = Team.get_display_name(team_id).to_upper()
-	team_title.add_theme_color_override("font_color", Team.get_color(team_id))
+	team_title.text = Team.get_display_name(team_id)
+	FieldKit.style_heading(team_title, FieldKit.get_pen_color(team_id))
 	team_title.add_theme_font_size_override("font_size", 20)
 	column.add_child(team_title)
-	column.add_child(create_row({"name": "PLAYER", "kills": "K", "deaths": "D", "alive": true}))
+	column.add_child(create_row({"name": "Player", "kills": "Kills", "deaths": "Deaths", "alive": true}))
 	var team_entries: Array = entries.filter(
 		func(entry: Dictionary) -> bool: return int(entry.get("team", Team.Id.NONE)) == team_id
 	)
@@ -142,4 +145,9 @@ func create_row(entry: Dictionary) -> HBoxContainer:
 		if not alive:
 			(label as Label).add_theme_color_override("font_color", DEAD_COLOR)
 		row.add_child(label)
+	row.draw.connect(draw_line_under.bind(row, COLOR_LINE, 1.0))
 	return row
+
+
+static func draw_line_under(control: Control, color: Color, width: float) -> void:
+	control.draw_line(Vector2(0.0, control.size.y), control.size, color, width)

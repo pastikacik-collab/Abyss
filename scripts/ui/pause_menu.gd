@@ -21,7 +21,7 @@ signal debug_projectiles_toggled(enabled: bool)
 @onready var random_spawns_button: Button = $Center/AdminPanel/Margin/Content/RandomSpawnsButton
 @onready var match_settings_button: Button = $Center/AdminPanel/Margin/Content/MatchSettingsButton
 @onready var match_controls_label: Label = $Center/AdminPanel/Margin/Content/MatchControlsLabel
-@onready var debug_trails_check: CheckButton = $Center/AdminPanel/Margin/Content/DebugTrailsCheck
+@onready var debug_trails_check: PaperCheckBox = $Center/AdminPanel/Margin/Content/DebugTrailsCheck
 
 var admin_controls_allowed: bool = false
 var self_respawn_available: bool = false
@@ -47,9 +47,10 @@ func _ready() -> void:
 	item_prices_button = Button.new()
 	item_prices_button.name = "ItemPricesButton"
 	item_prices_button.text = "Prices and money"
-	item_prices_button.custom_minimum_size = Vector2(0.0, 40.0)
+	item_prices_button.custom_minimum_size = Vector2(0.0, 36.0)
 	item_prices_button.pressed.connect(func() -> void: item_prices_requested.emit())
 	match_settings_button.add_sibling(item_prices_button)
+	put_on_paper()
 	debug_trails_check.toggled.connect(func(enabled: bool) -> void: debug_projectiles_toggled.emit(enabled))
 	# Every time the menu opens it starts on the main page.
 	visibility_changed.connect(func() -> void:
@@ -58,6 +59,17 @@ func _ready() -> void:
 			show_main_page())
 	set_match_controls_visible(false)
 	GameSettings.apply_master_volume()
+
+
+func put_on_paper() -> void:
+	FieldKit.style_sheet(main_panel, FieldKit.PAPER_SHEET, Vector2(12.0, 4.0))
+	FieldKit.style_sheet(admin_panel, FieldKit.PAPER_PAGE, Vector2(12.0, 8.0))
+	FieldKit.style_heading($Center/Panel/Margin/Content/ControlsTitle, FieldKit.COLOR_INK)
+	FieldKit.style_heading(match_controls_label, FieldKit.COLOR_INK)
+	for content: Node in [$Center/Panel/Margin/Content, $Center/AdminPanel/Margin/Content]:
+		for child in content.get_children():
+			if child is Button and not child is CheckBox:
+				FieldKit.style_paper_button(child, child.name == &"ContinueButton")
 
 
 func set_match_controls_visible(visible_p: bool) -> void:

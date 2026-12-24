@@ -14,12 +14,15 @@ const COLOR_GREEN_PEN := Color("2f5d2a")
 ## Text straight on canvas or over the game.
 const COLOR_LIGHT_TEXT := Color("eeebd8")
 
+## How solid the paper of a screen opened over the game is.
+const SHEET_OPACITY := 0.94
 ## How solid the paper is that stays on screen while playing.
 const HUD_PAPER_OPACITY := 0.9
 ## Ink on a form that can't be filled in right now.
 const DISABLED_ALPHA := 0.4
 
 const PAPER_SHEET: Texture2D = preload("res://assets/ui/field_kit/paper_sheet.png")
+const PAPER_PAGE: Texture2D = preload("res://assets/ui/main_menu/page.webp")
 const PAPER_SLIP: Texture2D = preload("res://assets/ui/field_kit/paper_slip.webp")
 const PAPER_CARD: Texture2D = preload("res://assets/ui/field_kit/paper_card.webp")
 const PAPER_STRIP: Texture2D = preload("res://assets/ui/field_kit/paper_strip.png")
@@ -35,6 +38,24 @@ static func create_paper_style(texture: Texture2D, margin_x: float, margin_y: fl
 	style.content_margin_top = margin_y
 	style.content_margin_bottom = margin_y
 	return style
+
+
+## Turns a panel into a sheet of paper lying over the game, with everything on it printed in ink.
+static func style_sheet(panel: PanelContainer, texture: Texture2D, margin: Vector2) -> void:
+	var style := create_paper_style(texture, margin.x, margin.y)
+	style.modulate_color = Color(1.0, 1.0, 1.0, SHEET_OPACITY)
+	panel.add_theme_stylebox_override("panel", style)
+	panel.theme = create_form_theme()
+
+
+## Team colours dark enough to read on paper.
+static func get_pen_color(team_id: int) -> Color:
+	match team_id:
+		Team.Id.RED:
+			return COLOR_RED_PEN
+		Team.Id.BLUE:
+			return COLOR_BLUE_PEN
+	return COLOR_INK
 
 
 ## Paper for something that stays on screen while playing: the game shows through a little.
@@ -79,8 +100,13 @@ static func create_ink_label(label_text: String, font_size: int) -> Label:
 ## A section heading with a thick printed line under it.
 static func create_heading(label_text: String) -> Label:
 	var heading := create_ink_label(label_text, 15)
-	heading.add_theme_stylebox_override("normal", create_line_style(COLOR_INK, 2, 6.0))
+	style_heading(heading, COLOR_INK)
 	return heading
+
+
+static func style_heading(label: Label, color: Color) -> void:
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_stylebox_override("normal", create_line_style(color, 2, 6.0))
 
 
 ## Nothing but a line along the bottom, like a line to write on.
