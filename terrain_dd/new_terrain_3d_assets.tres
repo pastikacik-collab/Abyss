@@ -6,6 +6,10 @@
 [ext_resource type="PackedScene" uid="uid://b3l6vjhdtdpf3" path="res://scenes/enviroment/nature/pine_2.tscn" id="4_q1nh8"]
 [ext_resource type="Texture2D" uid="uid://d1yfuolhoq42u" path="res://assets/textures/Color Maps/grass_1.png" id="5_kfakc"]
 [ext_resource type="Texture2D" uid="uid://dq71cd2dsqt2x" path="res://assets/textures/Normal Maps/grass_1_normal.png" id="6_jhwnu"]
+[ext_resource type="Texture2D" path="res://assets/textures/Color Maps/dirt_5.png" id="7_dirt5"]
+[ext_resource type="Texture2D" path="res://assets/textures/Normal Maps/dirt_5_normal.png" id="8_dirt5n"]
+[ext_resource type="Texture2D" path="res://assets/textures/Color Maps/dirt_3.png" id="9_dirt3"]
+[ext_resource type="Texture2D" path="res://assets/textures/Normal Maps/dirt_3_normal.png" id="10_dirt3n"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_onw00"]
 transparency = 4
@@ -71,6 +75,24 @@ uv_scale = 0.8
 detiling_rotation = 0.2
 detiling_shift = 0.1
 
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_dirt_5"]
+name = "dirt_5"
+id = 1
+albedo_texture = ExtResource("7_dirt5")
+normal_texture = ExtResource("8_dirt5n")
+uv_scale = 0.8
+detiling_rotation = 0.2
+detiling_shift = 0.1
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_dirt_3"]
+name = "dirt_3"
+id = 2
+albedo_texture = ExtResource("9_dirt3")
+normal_texture = ExtResource("10_dirt3n")
+uv_scale = 0.8
+detiling_rotation = 0.2
+detiling_shift = 0.1
+
 [resource]
 mesh_list = Array[Terrain3DMeshAsset]([SubResource("Terrain3DMeshAsset_mpe48"), SubResource("Terrain3DMeshAsset_gntp6"), SubResource("Terrain3DMeshAsset_jhgyd"), SubResource("Terrain3DMeshAsset_q6bgw"), SubResource("Terrain3DMeshAsset_onw00")])
-texture_list = Array[Terrain3DTextureAsset]([SubResource("Terrain3DTextureAsset_8aqn0")])
+texture_list = Array[Terrain3DTextureAsset]([SubResource("Terrain3DTextureAsset_8aqn0"), SubResource("Terrain3DTextureAsset_dirt_5"), SubResource("Terrain3DTextureAsset_dirt_3")])
