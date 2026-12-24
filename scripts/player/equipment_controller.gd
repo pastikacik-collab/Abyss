@@ -15,9 +15,9 @@ const SWITCH_SERVER_GRACE_MSEC := 100
 const BACKPACK_SEARCH_STEP_CM := 2.5
 
 ## Mount for gun models (rotated/scaled to the hand's grip).
-@export var grip_mount_path: NodePath = ^"../Torso/Armature/Skeleton3D/left_hand_bone/Weapon"
+@export var grip_mount_path: NodePath = ^"../View/Hands/GripMount"
 ## Mount for small items held directly in the hand.
-@export var hand_mount_path: NodePath = ^"../Torso/Armature/Skeleton3D/left_hand_bone"
+@export var hand_mount_path: NodePath = ^"../View/Hands/HandMount"
 
 var player: CharacterBody3D
 var inventory: ItemContainer
@@ -88,6 +88,15 @@ func is_switch_done(now_msec: int = -1, grace_msec: int = 0) -> bool:
 	if now_msec < 0:
 		now_msec = Time.get_ticks_msec()
 	return now_msec + grace_msec >= switch_done_msec
+
+
+## How much of drawing the item in hand is left, from 1 to 0. Ends when the server would accept its
+## first use, so nothing is ever fired from a lowered hand.
+func get_draw_left() -> float:
+	var total := switch_seconds * 1000.0 - SWITCH_SERVER_GRACE_MSEC
+	if total <= 0.0:
+		return 0.0
+	return clampf((switch_done_msec - SWITCH_SERVER_GRACE_MSEC - Time.get_ticks_msec()) / total, 0.0, 1.0)
 
 
 ## Skips the rest of the current switch (respawns, tests).

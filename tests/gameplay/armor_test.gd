@@ -42,11 +42,11 @@ func equip(player: CharacterBody3D, item_id: String = ITEM_ID) -> ArmorComponent
 
 
 func is_plate_visible(player: CharacterBody3D) -> bool:
-	return (player.find_child("ArmorPlate", true, false) as MeshInstance3D).visible
+	return (player.body as CharacterRig).get_mesh(&"Vest").visible
 
 
 func is_helmet_visible(player: CharacterBody3D) -> bool:
-	return (player.find_child("ArmorHelmet", true, false) as MeshInstance3D).visible
+	return (player.body as CharacterRig).get_mesh(&"Helmet").visible
 
 
 func test_classes() -> void:
@@ -144,9 +144,9 @@ func test_spread_damage_and_blast() -> void:
 	var player := await spawn()
 	var health := player.get_node("Health") as HealthComponent
 	var armor := equip(player)
-	health.apply_damage(40.0)
+	health.apply_damage(70.0)
 	expect_near(armor.get_durability("torso"), 65.0, 0.01, "the torso's share of spread damage hits the armor")
-	expect_near(health.current_health, health.maximum_health - 30.0, 0.01, "the other parts take only their own share")
+	expect_near(health.current_health, health.maximum_health - 60.0, 0.01, "the other parts take only their own share")
 	expect(health.destroy_body_part("torso") and health.is_finished(), "a blast kills through armor")
 	expect_near(armor.get_durability("torso"), 0.0, 0.01, "and destroys it")
 

@@ -81,6 +81,7 @@ func eliminate_player(peer_id: int, killer_peer_id: int = 0) -> bool:
 	var game_root := get_node_or_null("/root/GameRoot") as Node
 	if game_root != null:
 		game_root.call("record_player_elimination", killer_peer_id, peer_id)
+	player.set("death_push", CharacterRig.get_push(get_player(killer_peer_id), player))
 	player.call("disable_after_elimination")
 	if game_root != null:
 		game_root.call("notify_player_eliminated", peer_id)

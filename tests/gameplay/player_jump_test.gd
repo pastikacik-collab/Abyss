@@ -55,9 +55,19 @@ func run_tests() -> Variant:
 	# Horizontal movement scaled to MOVE_SPEED and clamped to length 1
 	player.move_input = Vector2(3.0, 0.0)
 	player.rotation.y = 0.0
+	player.velocity = Vector3.ZERO
 	player.simulate_server_movement(0.016)
+	expect(player.velocity.x > 0.0 and player.velocity.x < player.MOVE_SPEED, "a run takes a moment to get up to speed")
+	for step in range(60):
+		player.simulate_server_movement(0.016)
 	expect_near(player.velocity.x, player.MOVE_SPEED, 0.01, "over-unit move_input should clamp to MOVE_SPEED")
 	expect_near(player.velocity.z, 0.0, 0.01, "z velocity should stay 0 for +x input")
+
+	player.move_input = Vector2.ZERO
+	for step in range(12):
+		player.simulate_server_movement(0.016)
+	expect_near(player.velocity.x, 0.0, 0.01, "and stops within a fifth of a second")
+	player.move_input = Vector2(3.0, 0.0)
 
 	# Incapacitated player cannot move or jump
 	player.state.status = player_state_script.LifeStatus.INCAPACITATED

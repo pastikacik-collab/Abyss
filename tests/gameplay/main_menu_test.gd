@@ -205,5 +205,5 @@ func test_body_preview() -> void:
 	var body: Node3D = load("res://scripts/ui/menu_body_preview.gd").create_body()
 	expect_eq(body.find_children("*", "Area3D", true, false).size(), 0, "the menu body has no hitboxes")
 	expect_eq(body.find_children("*", "Camera3D", true, false).size(), 0, "nor the player's camera")
-	expect(body.get_node_or_null("Armature/Skeleton3D/left_hand_bone/Weapon/Model") != null, "it holds a gun")
+	expect(body.get_node_or_null("GripMount/Model") != null, "it holds a gun")
 	body.free()

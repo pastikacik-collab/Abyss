@@ -135,6 +135,7 @@ func throw_grenade() -> void:
 		server_throw(yaw, pitch)
 		return
 	set_hold_state(false, false)
+	show_hand_action(CharacterPose.HandAction.THROW)
 	request_throw.rpc_id(1, yaw, pitch)
 
 
@@ -207,6 +208,7 @@ func server_throw(client_yaw: float, client_pitch: float) -> bool:
 	var origin := get_hand_position() + direction * THROW_FORWARD_OFFSET
 	var velocity := direction * get_throw_speed(thrown, charge) + Vector3.UP * thrown.throw_lift
 	use_held_grenade()
+	show_hand_action(CharacterPose.HandAction.THROW)
 	last_throw_msec = Time.get_ticks_msec()
 	spawn_live_grenade(origin, velocity, thrown_fuse, thrown)
 	return true
@@ -253,11 +255,20 @@ func set_hold_state(is_winding: bool, is_lever_released: bool) -> void:
 	if is_winding and not winding:
 		wind_start_msec = Time.get_ticks_msec()
 		Sounds.play_child(self, &"PinAudio")
+	if is_winding != winding:
+		show_hand_action(CharacterPose.HandAction.WIND_UP if is_winding else CharacterPose.HandAction.LOWER)
 	winding = is_winding
 	pin_pulled = is_winding
 	lever_released = is_lever_released
 	if not lever_released:
 		fuse_remaining = 0.0
+
+
+## The wielder's arms act it out on every peer. No player (tests): nothing to show.
+func show_hand_action(action: CharacterPose.HandAction) -> void:
+	var wielder := get_wielder()
+	if wielder != null and wielder.has_method("show_hand_action"):
+		wielder.call("show_hand_action", action)
 
 
 func spawn_live_grenade(origin: Vector3, velocity: Vector3, fuse: float, grenade_definition: GrenadeDefinition) -> void:

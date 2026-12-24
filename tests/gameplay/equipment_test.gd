@@ -57,14 +57,14 @@ func test_starting_loadout_and_equip() -> void:
 	expect(rifle is Firearm, "the rifle is in hand at spawn")
 	expect(equipment.is_switch_done(), "the item you spawn with is ready at once")
 	expect_eq(rifle.name, "Slot0_rifle_ar15", "held items are named by slot and item, the same on every peer")
-	expect(rifle.get_parent().name == "Weapon", "guns hang from the weapon grip")
+	expect(rifle.get_parent().name == "GripMount", "guns hang from the weapon grip")
 	expect(equipment.get_equippable(1) == null, "items are only built once their slot is selected")
 
 	var frag_slot := ItemContainer.QUICK_SLOT_BASE
 	hotbar.select_slot(frag_slot)
 	var frag := equipment.get_current()
 	expect(frag is GrenadeThrower and frag.visible, "selecting the frag quick slot puts a frag in hand")
-	expect(frag.get_parent().name == "left_hand_bone", "grenades hang from the hand itself")
+	expect(frag.get_parent().name == "HandMount", "grenades hang from the hand itself")
 	expect(not rifle.visible and is_instance_valid(rifle), "the rifle is hidden but kept")
 	expect(player.get_equipped_weapon() == null, "no gun is equipped while holding a frag")
 

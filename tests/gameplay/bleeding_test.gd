@@ -99,11 +99,11 @@ func test_bleed_damage_and_blood() -> void:
 	expect_near(bleeding.blood_liters, 5.0, 0.001, "a player has 5 litres of blood")
 	expect_near(bleeding.get_screen_saturation(), 1.0, 0.001, "full blood, full colour")
 	bleeding.start_bleed("stomach", HEAVY)
-	bleeding.start_bleed("lower", LIGHT)
+	bleeding.start_bleed("left_leg", LIGHT)
 	for _step in range(20):
 		bleeding._physics_process(0.5)
 	expect_near(part_health(player, "stomach"), health.stomach_max_health - 20.0, 0.01, "a heavy bleed costs its part 2 HP a second")
-	expect_near(part_health(player, "lower"), health.lower_max_health - 5.0, 0.01, "a light bleed costs its part 0.5 HP a second")
+	expect_near(part_health(player, "left_leg"), health.leg_max_health - 5.0, 0.01, "a light bleed costs its part 0.5 HP a second")
 	expect_near(part_health(player, "head"), health.head_max_health, 0.01, "other parts are untouched")
 	expect_near(bleeding.blood_liters, 4.5, 0.001, "both bleeds drain blood")
 	expect_near(bleeding.get_screen_saturation(), 0.8, 0.001, "the screen fades with the blood")
@@ -116,7 +116,7 @@ func test_bleed_damage_and_blood() -> void:
 	bleeding.sync_bleeding({"head": HEAVY}, 3.0)
 	expect_eq(bleeding.get_severity("head"), HEAVY, "the owner is told about bleeds")
 	expect_near(bleeding.blood_liters, 3.0, 0.001, "and the blood left")
-	expect(not bleeding.start_bleed("lower", LIGHT), "clients can't start bleeds")
+	expect(not bleeding.start_bleed("left_leg", LIGHT), "clients can't start bleeds")
 	use_server_peer()
 
 
@@ -133,7 +133,7 @@ func test_bleeding_out() -> void:
 	expect(health.is_finished(), "the next tick kills")
 	expect_eq((fixture.game_root.get("eliminations") as Array).back(), [77, peer_id], "whoever caused the bleed gets the kill")
 	expect(bleeding.bleeds.is_empty(), "a dead body stops bleeding")
-	expect(not bleeding.start_bleed("lower", LIGHT), "and can't start again")
+	expect(not bleeding.start_bleed("left_leg", LIGHT), "and can't start again")
 
 
 func test_medical_items() -> void:
@@ -149,7 +149,7 @@ func test_medical_items() -> void:
 	var gauze := equipment.get_current() as MedicalItem
 	expect(gauze != null, "the gauze quick slot puts gauze in hand")
 	expect(not gauze.server_start_use(), "nothing to treat")
-	bleeding.start_bleed("lower", HEAVY)
+	bleeding.start_bleed("left_leg", HEAVY)
 	expect(not gauze.server_start_use(), "gauze doesn't stop a heavy bleed")
 	expect_eq(MedicalUseBar.get_label_text(gauze), "No light bleeding", "the prompt says so")
 	bleeding.start_bleed("stomach", LIGHT)
@@ -179,7 +179,7 @@ func test_medical_items() -> void:
 	expect(gauze.server_start_use(), "start again")
 	gauze._physics_process(3.1)
 	expect_eq(bleeding.get_severity("stomach"), BleedingComponent.Severity.NONE, "the light bleed stops")
-	expect_eq(bleeding.get_severity("lower"), HEAVY, "the heavy one doesn't")
+	expect_eq(bleeding.get_severity("left_leg"), HEAVY, "the heavy one doesn't")
 	expect_eq(backpack.count_item("gauze"), 1, "one gauze used")
 
 	hotbar.select_slot(TOURNIQUET_SLOT)

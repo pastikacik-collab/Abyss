@@ -7,7 +7,7 @@ extends Node
 ## `request_interaction`, which the server resolves itself.
 
 const INTERACTION_DISTANCE := 3.5
-const CAMERA_PATH := ^"Torso/Armature/Skeleton3D/head_bone/CameraHolder/Camera3D"
+const CAMERA_PATH := ^"View/Camera3D"
 
 @onready var players: PlayerRegistry = get_node("../World/Players")
 @onready var bots: BotDirector = get_node("../World/Bots")

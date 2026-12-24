@@ -127,27 +127,31 @@ func create_body() -> HealthComponent:
 	health.head_max_health = 100.0
 	health.torso_max_health = 100.0
 	health.stomach_max_health = 100.0
-	health.lower_max_health = 100.0
+	health.arm_max_health = 100.0
+	health.leg_max_health = 100.0
 	actor.add_child(state)
 	actor.add_child(health)
 	root.add_child(actor)
 	return health
 
 
-func expect_parts(health: HealthComponent, head: float, torso: float, stomach: float, lower: float, message: String) -> void:
-	var expected: Dictionary = {"head": head, "torso": torso, "stomach": stomach, "lower": lower}
-	for part_name: String in expected:
-		expect_near(float(health.body_part_health[part_name]), float(expected[part_name]), 0.01, "%s (%s)" % [message, part_name])
-	expect_near(health.current_health, head + torso + stomach + lower, 0.01, "%s (total is the sum of the parts)" % message)
+## Every part should have `usual` health, but for the ones in `others`.
+func expect_parts(health: HealthComponent, usual: float, others: Dictionary, message: String) -> void:
+	var total := 0.0
+	for part_name in HealthComponent.BODY_PART_NAMES:
+		var expected := float(others.get(part_name, usual))
+		total += expected
+		expect_near(float(health.body_part_health[part_name]), expected, 0.01, "%s (%s)" % [message, part_name])
+	expect_near(health.current_health, total, 0.01, "%s (total is the sum of the parts)" % message)
 
 
 func test_vital_parts() -> void:
 	for part_name in ["head", "torso"]:
 		var health := create_body()
-		expect_near(health.maximum_health, 400.0, 0.01, "maximum health is the sum of the parts")
+		expect_near(health.maximum_health, 700.0, 0.01, "maximum health is the sum of the parts")
 		expect(health.apply_body_part_damage(part_name, 100.0), "%s takes damage" % part_name)
 		expect(not health.is_finished(), "%s at exactly 0 is still alive" % part_name)
-		expect_near(health.current_health, 300.0, 0.01, "only the hit part lost health")
+		expect_near(health.current_health, 600.0, 0.01, "only the hit part lost health")
 		health.apply_body_part_damage(part_name, 1.0)
 		expect(health.is_finished(), "a hit on the %s at 0 kills" % part_name)
 		health.get_parent().free()
@@ -155,51 +159,52 @@ func test_vital_parts() -> void:
 		var overkill := create_body()
 		overkill.apply_body_part_damage(part_name, 101.0)
 		expect(overkill.is_finished(), "damage taking the %s below 0 kills at once" % part_name)
-		expect_near(overkill.current_health, 300.0, 0.01, "the other parts keep their health")
+		expect_near(overkill.current_health, 600.0, 0.01, "the other parts keep their health")
 		overkill.get_parent().free()
 
 
 func test_destroyed_part_spreads_damage() -> void:
-	for part_name in ["stomach", "lower"]:
+	for part_name in ["stomach", "left_arm", "right_arm", "left_leg", "right_leg"]:
 		var body := create_body()
 		body.apply_body_part_damage(part_name, 1000.0)
 		expect(not body.is_finished(), "destroying the %s does not kill" % part_name)
-		expect_near(body.current_health, 300.0, 0.01, "the destroying hit does not spill over")
+		expect_parts(body, 100.0, {part_name: 0.0}, "the destroying hit does not spill over")
 		body.get_parent().free()
 
 	var health := create_body()
 	health.apply_body_part_damage("stomach", 100.0)
 	health.apply_body_part_damage("stomach", 30.0)
-	expect_parts(health, 90.0, 90.0, 0.0, 90.0, "a hit on the destroyed stomach is split three ways")
-	health.apply_body_part_damage("lower", 85.0)
-	health.apply_body_part_damage("stomach", 45.0)
-	# 15 each, but lower only had 5: its missing 10 goes to the other two.
-	expect_parts(health, 70.0, 70.0, 0.0, 0.0, "what a nearly empty part cannot absorb goes to the rest")
-	health.apply_body_part_damage("head", 70.0)
-	health.apply_body_part_damage("lower", 20.0)
-	expect_parts(health, 0.0, 50.0, 0.0, 0.0, "a head at 0 gets no share of spread damage")
+	expect_parts(health, 95.0, {"stomach": 0.0}, "a hit on the destroyed stomach is split over the other six")
+	health.apply_body_part_damage("left_leg", 92.0)
+	health.apply_body_part_damage("stomach", 48.0)
+	# 8 each, but the leg only had 3: its missing 5 goes to the other five.
+	expect_parts(health, 86.0, {"stomach": 0.0, "left_leg": 0.0}, "what a nearly empty part cannot absorb goes to the rest")
+	for part_name in ["head", "left_arm", "right_arm", "right_leg"]:
+		health.apply_body_part_damage(part_name, 86.0)
+	health.apply_body_part_damage("left_leg", 20.0)
+	expect_parts(health, 0.0, {"torso": 66.0}, "a head at 0 gets no share of spread damage")
 	expect(not health.is_finished(), "spread damage skipping the empty head does not kill")
-	health.apply_body_part_damage("lower", 50.0)
+	health.apply_body_part_damage("left_leg", 66.0)
 	expect(not health.is_finished(), "the thorax at exactly 0 is still alive")
-	health.apply_body_part_damage("lower", 1.0)
+	health.apply_body_part_damage("left_leg", 1.0)
 	expect(health.is_finished(), "any damage kills once no part has health")
 	health.get_parent().free()
 
 	var spread_kill := create_body()
 	spread_kill.apply_body_part_damage("head", 95.0)
-	spread_kill.apply_body_part_damage("lower", 100.0)
-	spread_kill.apply_body_part_damage("lower", 30.0)
+	spread_kill.apply_body_part_damage("left_leg", 100.0)
+	spread_kill.apply_body_part_damage("left_leg", 42.0)
 	expect(spread_kill.is_finished(), "a spread share taking the head below 0 kills")
 	spread_kill.get_parent().free()
 
 
 func test_general_damage_and_blast() -> void:
 	var health := create_body()
-	health.apply_damage(40.0)
-	expect_parts(health, 90.0, 90.0, 90.0, 90.0, "damage without a hit part is split over all parts")
-	expect(health.destroy_body_part("lower"), "a blast destroys the lower body")
-	expect(not health.destroy_body_part("lower"), "a destroyed part cannot be destroyed again")
-	expect(not health.is_finished(), "losing the lower body does not kill")
+	health.apply_damage(70.0)
+	expect_parts(health, 90.0, {}, "damage without a hit part is split over all parts")
+	expect(health.destroy_body_part("left_leg"), "a blast destroys a leg")
+	expect(not health.destroy_body_part("left_leg"), "a destroyed part cannot be destroyed again")
+	expect(not health.is_finished(), "losing a leg does not kill")
 	expect(health.destroy_body_part("torso"), "a blast destroys the torso")
 	expect(health.is_finished(), "a blast destroying the torso kills")
 	health.get_parent().free()
@@ -216,9 +221,9 @@ func test_body_part_revive_and_reset() -> void:
 	health.apply_body_part_damage("head", 150.0)
 	expect(health.is_incapacitated, "with the downed state on a lethal hit downs the player")
 	expect(health.revive(), "a downed player can be revived")
-	expect_parts(health, 35.0, 100.0, 100.0, 100.0, "revive restores only the vital part that was too low")
+	expect_parts(health, 100.0, {"head": 35.0}, "revive restores only the vital part that was too low")
 	health.reset_health()
-	expect_parts(health, 100.0, 100.0, 100.0, 100.0, "reset refills every part")
+	expect_parts(health, 100.0, {}, "reset refills every part")
 	health.get_parent().free()
 
 

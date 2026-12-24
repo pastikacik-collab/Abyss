@@ -6,9 +6,9 @@ extends Resource
 enum Kind { MISC, FIREARM, THROWABLE, AMMO, MEDICAL, ARMOR }
 ## Where the held scene attaches on the player.
 enum Mount {
-	## The rifle grip node (left_hand_bone/Weapon), scaled and rotated for gun models.
+	## The gun mount in front of the eye (View/Hands/GripMount), held with both hands.
 	WEAPON_GRIP,
-	## The left hand bone itself, for small things like grenades.
+	## The small-item mount next to it (HandMount), held in the right hand.
 	HAND,
 }
 
