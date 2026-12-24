@@ -20,5 +20,6 @@ func _ready() -> void:
 	frame.content_margin_right = 16.0
 	stamp.add_theme_stylebox_override("normal", frame)
 	stamp.add_theme_color_override("font_color", FieldKit.COLOR_RED_PEN)
+	stamp.add_theme_font_override("font", FieldKit.FONT_TITLE)
 	stamp.pivot_offset = stamp.size * 0.5
 	stamp.rotation_degrees = STAMP_TILT_DEGREES

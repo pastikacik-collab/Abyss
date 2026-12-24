@@ -64,6 +64,8 @@ func _ready() -> void:
 func put_on_paper() -> void:
 	FieldKit.style_sheet(main_panel, FieldKit.PAPER_SHEET, Vector2(12.0, 4.0))
 	FieldKit.style_sheet(admin_panel, FieldKit.PAPER_PAGE, Vector2(12.0, 8.0))
+	for title: Label in [$Center/Panel/Margin/Content/Title, $Center/AdminPanel/Margin/Content/Title]:
+		title.add_theme_font_override("font", FieldKit.FONT_TITLE)
 	FieldKit.style_heading($Center/Panel/Margin/Content/ControlsTitle, FieldKit.COLOR_INK)
 	FieldKit.style_heading(match_controls_label, FieldKit.COLOR_INK)
 	for content: Node in [$Center/Panel/Margin/Content, $Center/AdminPanel/Margin/Content]:

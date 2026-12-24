@@ -70,7 +70,7 @@ func build() -> void:
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 10)
 	panel.add_child(content)
-	content.add_child(FieldKit.create_ink_label("Match settings", 28))
+	content.add_child(FieldKit.create_title("Match settings"))
 
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 40)

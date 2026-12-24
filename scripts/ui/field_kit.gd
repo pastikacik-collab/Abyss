@@ -21,6 +21,11 @@ const HUD_PAPER_OPACITY := 0.9
 ## Ink on a form that can't be filled in right now.
 const DISABLED_ALPHA := 0.4
 
+## The project's default font is the semibold of the same family.
+const FONT_TITLE: Font = preload("res://assets/fonts/ibm_plex/IBMPlexSansCondensed-Bold.ttf")
+## For figures that change, like the clock and money: every digit is equally wide, so nothing jumps.
+const FONT_FIGURES: Font = preload("res://assets/fonts/ibm_plex/IBMPlexMono-SemiBold.ttf")
+
 const PAPER_SHEET: Texture2D = preload("res://assets/ui/field_kit/paper_sheet.png")
 const PAPER_PAGE: Texture2D = preload("res://assets/ui/main_menu/page.webp")
 const PAPER_SLIP: Texture2D = preload("res://assets/ui/field_kit/paper_slip.webp")
@@ -97,6 +102,13 @@ static func create_ink_label(label_text: String, font_size: int) -> Label:
 	return label
 
 
+## The name of a screen, at the top of its sheet.
+static func create_title(label_text: String, font_size: int = 32) -> Label:
+	var title := create_ink_label(label_text, font_size)
+	title.add_theme_font_override("font", FONT_TITLE)
+	return title
+
+
 ## A section heading with a thick printed line under it.
 static func create_heading(label_text: String) -> Label:
 	var heading := create_ink_label(label_text, 15)
@@ -106,6 +118,7 @@ static func create_heading(label_text: String) -> Label:
 
 static func style_heading(label: Label, color: Color) -> void:
 	label.add_theme_color_override("font_color", color)
+	label.add_theme_font_override("font", FONT_TITLE)
 	label.add_theme_stylebox_override("normal", create_line_style(color, 2, 6.0))
 
 

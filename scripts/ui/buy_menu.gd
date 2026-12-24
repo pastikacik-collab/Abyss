@@ -61,7 +61,7 @@ func _ready() -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 10)
 	content.add_child(header)
-	var title := FieldKit.create_ink_label("Buy equipment", 28)
+	var title := FieldKit.create_title("Buy equipment")
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	time_label = add_form_box(header, "Time left")
@@ -110,6 +110,7 @@ func add_form_box(parent: Control, caption: String) -> Label:
 	caption_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(caption_label)
 	var figure := FieldKit.create_ink_label("", 20)
+	figure.add_theme_font_override("font", FieldKit.FONT_FIGURES)
 	row.add_child(figure)
 	return figure
 

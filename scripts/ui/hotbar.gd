@@ -25,6 +25,7 @@ var ammo_label: Label
 func _ready() -> void:
 	ammo_label = Label.new()
 	ammo_label.name = "Ammo"
+	ammo_label.add_theme_font_override("font", FieldKit.FONT_FIGURES)
 	ammo_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	ammo_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	ammo_label.grow_vertical = Control.GROW_DIRECTION_BEGIN

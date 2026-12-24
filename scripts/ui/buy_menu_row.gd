@@ -48,6 +48,8 @@ func _init(item: ItemDefinition = null, note: String = "") -> void:
 	count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	price_label = add_label("", PRICE_WIDTH)
 	price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	for figure: Label in [count_label, price_label]:
+		figure.add_theme_font_override("font", FieldKit.FONT_FIGURES)
 	price_label.draw.connect(_on_price_draw)
 
 

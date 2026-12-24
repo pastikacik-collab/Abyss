@@ -40,7 +40,7 @@ func _ready() -> void:
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 10)
 	panel.add_child(content)
-	content.add_child(FieldKit.create_ink_label("Prices and money", 28))
+	content.add_child(FieldKit.create_title("Prices and money"))
 	content.add_child(FieldKit.create_ink_label("Changes apply at once, for everyone.", 14))
 
 	var columns := HBoxContainer.new()

@@ -19,6 +19,7 @@ var connection_refresh_left: float = 0.0
 
 func _ready() -> void:
 	FieldKit.style_sheet($Center/Panel, FieldKit.PAPER_SHEET, Vector2(14.0, 6.0))
+	title.add_theme_font_override("font", FieldKit.FONT_TITLE)
 	header.draw.connect(draw_line_under.bind(header, FieldKit.COLOR_INK, 2.0))
 	connection_label = Label.new()
 	connection_label.name = "Connection"

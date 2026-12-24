@@ -213,4 +213,4 @@ func draw_blood_meter(liters: float, maximum: float) -> void:
 	outline.append(outline[0])
 	draw_polyline(outline, COLOR_EDGE, 2.5, true)
 	var baseline := Vector2(METER_CENTER.x + METER_RADIUS + 12.0, METER_CENTER.y + 8.0)
-	draw_string(get_theme_default_font(), baseline, "%.1f L" % liters, HORIZONTAL_ALIGNMENT_LEFT, -1.0, METER_FONT_SIZE, FieldKit.COLOR_INK)
+	draw_string(FieldKit.FONT_FIGURES, baseline, "%.1f L" % liters, HORIZONTAL_ALIGNMENT_LEFT, -1.0, METER_FONT_SIZE, FieldKit.COLOR_INK)

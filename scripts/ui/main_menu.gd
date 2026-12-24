@@ -333,7 +333,7 @@ func build_photo(stage: Control) -> void:
 
 func build_home_page(content: VBoxContainer) -> void:
 	content.add_theme_constant_override("separation", 0)
-	content.add_child(FieldKit.create_ink_label("Abyss", 104))
+	content.add_child(FieldKit.create_title("Abyss", 124))
 	var line := Panel.new()
 	line.custom_minimum_size.y = 44.0
 	line.add_theme_stylebox_override("panel", FieldKit.create_line_style(FieldKit.COLOR_INK, 4, 0.0))
@@ -344,7 +344,7 @@ func build_home_page(content: VBoxContainer) -> void:
 
 
 func build_servers_page(content: VBoxContainer) -> void:
-	content.add_child(FieldKit.create_ink_label("Servers", 36))
+	content.add_child(FieldKit.create_title("Servers", 40))
 	content.add_child(FieldKit.create_ink_label("Player name", 14))
 	name_field = LineEdit.new()
 	name_field.name = "PlayerName"
@@ -389,7 +389,7 @@ func add_probe(button: Button, address: String) -> void:
 
 
 func build_settings_page(content: VBoxContainer) -> void:
-	content.add_child(FieldKit.create_ink_label("Settings", 36))
+	content.add_child(FieldKit.create_title("Settings", 40))
 	volume_label = FieldKit.create_ink_label("", 16)
 	content.add_child(volume_label)
 	volume_slider = add_slider(content, 0.0, 100.0, 1.0)
@@ -438,7 +438,8 @@ func add_line(parent: Control, text: String, on_pressed: Callable, font_size: in
 ## A big line of the start page. Pointing at one moves the keyboard's place there too, so only one
 ## is ever marked.
 func add_menu_line(parent: Control, text: String, on_pressed: Callable) -> Button:
-	var button := add_line(parent, text, on_pressed, 28)
+	var button := add_line(parent, text, on_pressed, 30)
+	button.add_theme_font_override("font", FieldKit.FONT_TITLE)
 	button.custom_minimum_size.y = 60.0
 	button.mouse_entered.connect(button.grab_focus)
 	return button

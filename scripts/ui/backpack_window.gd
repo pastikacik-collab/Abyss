@@ -253,7 +253,8 @@ func build_window() -> void:
 	paper.add_child(header)
 	column.add_child(paper)
 	title_label = Label.new()
-	title_label.add_theme_font_size_override("font_size", 18)
+	title_label.add_theme_font_override("font", FieldKit.FONT_TITLE)
+	title_label.add_theme_font_size_override("font_size", 22)
 	title_label.add_theme_color_override("font_color", FieldKit.COLOR_INK)
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title_label)

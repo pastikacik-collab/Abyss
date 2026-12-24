@@ -19,7 +19,7 @@ var match_director: MatchDirector
 var state: Dictionary = {}
 var round_phase := -1
 var go_until_msec := 0
-## Bottom left: the local player's money and, while it lasts, "B  buy". Team Deathmatch only.
+## Bottom left: the local player's money and, while it lasts, "B buy". Team Deathmatch only.
 var money_label: Label
 
 
@@ -29,6 +29,9 @@ func _ready() -> void:
 	blue_score.add_theme_color_override("font_color", FieldKit.COLOR_BLUE_PEN)
 	clock.add_theme_color_override("font_color", FieldKit.COLOR_INK)
 	round_label.add_theme_color_override("font_color", FieldKit.COLOR_INK)
+	for score: Label in [red_score, blue_score]:
+		score.add_theme_font_override("font", FieldKit.FONT_TITLE)
+	clock.add_theme_font_override("font", FieldKit.FONT_FIGURES)
 	# Printed lines between the clock and the scores.
 	var lines := StyleBoxFlat.new()
 	lines.draw_center = false
@@ -39,6 +42,7 @@ func _ready() -> void:
 
 	money_label = Label.new()
 	money_label.name = "Money"
+	money_label.add_theme_font_override("font", FieldKit.FONT_FIGURES)
 	money_label.add_theme_font_size_override("font_size", 20)
 	money_label.add_theme_color_override("font_color", FieldKit.COLOR_INK)
 	money_label.add_theme_stylebox_override("normal", FieldKit.create_hud_paper_style(FieldKit.PAPER_TAG, 14.0, 5.0))
@@ -128,7 +132,7 @@ func get_money_text() -> String:
 	var money := match_director.get_money_from_state(multiplayer.get_unique_id())
 	if money < 0:
 		return ""
-	return "$%d    B  buy" % money if match_director.get_buy_seconds_left() >= 0.0 else "$%d" % money
+	return "$%d  B buy" % money if match_director.get_buy_seconds_left() >= 0.0 else "$%d" % money
 
 
 static func is_timed(match_state: Dictionary) -> bool:
