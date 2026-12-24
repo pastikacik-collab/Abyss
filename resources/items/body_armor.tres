@@ -2,12 +2,14 @@
 
 [ext_resource type="Script" path="res://scripts/items/item_definition.gd" id="1_item"]
 [ext_resource type="Resource" path="res://resources/armor/body_armor.tres" id="2_data"]
+[ext_resource type="Texture2D" uid="uid://b75j1cv0svoey" path="res://assets/ui/items/body_armor.png" id="icon"]
 
 [resource]
 script = ExtResource("1_item")
 id = "body_armor"
 display_name = "Body armor"
 kind = 5
+icon = ExtResource("icon")
 size_cm = Vector2(30, 30)
 equip_slot = 3
 data = ExtResource("2_data")

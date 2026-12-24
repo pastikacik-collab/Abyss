@@ -3,12 +3,14 @@
 [ext_resource type="Resource" uid="uid://cn1sf4gbhn0sg" path="res://resources/weapons/pistol_glock17.tres" id="1_uxl37"]
 [ext_resource type="PackedScene" uid="uid://ths45durhklh" path="res://scenes/weapons/pistol_glock17.tscn" id="2_o20rx"]
 [ext_resource type="Script" uid="uid://btlu0df8y78t2" path="res://scripts/items/item_definition.gd" id="3_yqek4"]
+[ext_resource type="Texture2D" uid="uid://b0hdkj63vhqkt" path="res://assets/ui/items/pistol_glock17.png" id="icon"]
 
 [resource]
 script = ExtResource("3_yqek4")
 id = "pistol_glock17"
 display_name = "Glock 17"
 kind = 1
+icon = ExtResource("icon")
 size_cm = Vector2(14, 9)
 equip_scene = ExtResource("2_o20rx")
 data = ExtResource("1_uxl37")

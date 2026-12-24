@@ -3,12 +3,14 @@
 [ext_resource type="Script" path="res://scripts/items/item_definition.gd" id="1_item"]
 [ext_resource type="PackedScene" path="res://scenes/weapons/smg_mp5sd.tscn" id="2_scene"]
 [ext_resource type="Resource" path="res://resources/weapons/smg_mp5sd.tres" id="3_data"]
+[ext_resource type="Texture2D" uid="uid://do7kjpr8mxgex" path="res://assets/ui/items/smg_mp5sd.png" id="icon"]
 
 [resource]
 script = ExtResource("1_item")
 id = "smg_mp5sd"
 display_name = "MP5SD"
 kind = 1
+icon = ExtResource("icon")
 size_cm = Vector2(50, 14)
 equip_scene = ExtResource("2_scene")
 data = ExtResource("3_data")

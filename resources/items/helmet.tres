@@ -2,12 +2,14 @@
 
 [ext_resource type="Script" path="res://scripts/items/item_definition.gd" id="1_item"]
 [ext_resource type="Resource" path="res://resources/armor/helmet.tres" id="2_data"]
+[ext_resource type="Texture2D" uid="uid://tubj8pisne56" path="res://assets/ui/items/helmet.png" id="icon"]
 
 [resource]
 script = ExtResource("1_item")
 id = "helmet"
 display_name = "Helmet"
 kind = 5
+icon = ExtResource("icon")
 size_cm = Vector2(25, 25)
 equip_slot = 4
 data = ExtResource("2_data")

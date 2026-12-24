@@ -17,6 +17,7 @@ func run_tests() -> Variant:
 	test_apply_layout()
 	test_sync_data()
 	await test_player_backpack()
+	test_item_pictures()
 	await test_backpack_window()
 	return true
 
@@ -220,6 +221,16 @@ func test_player_backpack() -> void:
 	fixture.dispose()
 
 
+func test_item_pictures() -> void:
+	for item in ItemRegistry.get_all():
+		expect(item.icon != null, "%s has a picture" % item.id)
+	expect_eq(BackpackWindow.get_icon_size(Vector2(200.0, 100.0), Vector2(100.0, 50.0)), Vector2(100.0, 50.0), "a picture of the right shape fills its space")
+	expect_eq(BackpackWindow.get_icon_size(Vector2(100.0, 100.0), Vector2(200.0, 40.0)), Vector2(50.0, 40.0), "others are stretched only a little")
+	var small := Vector2(30.0, 30.0)
+	expect_eq(BackpackWindow.get_tag_text(ItemStack.new("gauze", 3), small), "×3", "small items only show their count")
+	expect_eq(BackpackWindow.get_tag_text(ItemStack.new("ammo_9mm", 30), small), "9mm ×30", "ammo always shows the round")
+
+
 func test_backpack_window() -> void:
 	var container := make_container()
 	container.add_item(box(1, Vector2(5.0, 2.5)))
@@ -236,6 +247,7 @@ func test_backpack_window() -> void:
 	expect_eq(window.preview_hotbar, [0, 77, 0, 0, 0] as Array[int], "the slots show what's equipped")
 	expect_eq(window.slot_panels.size(), 5, "main guns, pistol, armor and helmet")
 	expect_eq(window.slot_labels[1].text, "AK-74M", "the AK is in the second main slot")
+	expect(window.slot_icons[1].texture != null and window.slot_icons[0].texture == null, "only filled slots show a picture")
 	window.slot_drag = 1
 	expect(window.can_place_dragged(0), "it can go in the other main slot")
 	for wrong_slot in [1, 2, 3, 4]:
