@@ -220,7 +220,7 @@ func test_spectator_camera() -> void:
 	registry.spawn_player(60)
 	await process_frame
 	expect(root.get_camera_3d() == local_view, "another player spawning does not take the view")
-	var scene_camera: Camera3D = (load("res://scenes/player/player.tscn") as PackedScene).instantiate().get_node("Torso/Armature/Skeleton3D/head_bone/CameraHolder/Camera3D")
+	var scene_camera: Camera3D = (load("res://scenes/player/player.tscn") as PackedScene).instantiate().get_node("View/Camera3D")
 	expect(not scene_camera.current, "player bodies start with their camera off")
 	scene_camera.get_owner().free()
 	registry.remove_player(60)

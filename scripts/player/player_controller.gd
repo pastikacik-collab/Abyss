@@ -7,12 +7,17 @@ const GRAVITY := 24.0
 const INPUT_SEND_INTERVAL := 1.0 / 30.0
 const STATE_SEND_INTERVAL := 1.0 / 20.0
 const MOUSE_SENSITIVITY := 0.001
-const MIN_AIM_PITCH := deg_to_rad(-75.0)
-const MAX_AIM_PITCH := deg_to_rad(75.0)
+const MIN_AIM_PITCH := deg_to_rad(-80.0)
+const MAX_AIM_PITCH := deg_to_rad(80.0)
 const ADS_BLEND_SPEED := 3.0
 const LEAN_BLEND_SPEED := 4.0
 const CROUCH_BLEND_SPEED := 5.0
 const CROUCH_SPEED := 3.0
+## m/s²: a run takes about 0.12 s to reach full speed and 0.1 s to stop.
+const GROUND_ACCELERATION := 50.0
+const GROUND_DECELERATION := 60.0
+## In the air a jump keeps most of its direction.
+const AIR_ACCELERATION := 14.0
 const RECOIL_RECOVERY_SPEED := 0.45
 const RECOIL_PITCH_RECOVERY_SPEED := 1.5
 const RECOIL_RECOVERY_DURATION := 0.5
@@ -25,9 +30,27 @@ const MAX_WALKABLE_SLOPE_DEGREES := 55.0
 const FLOOR_SNAP_LENGTH := 0.35
 ## Seconds from one jump until the next is allowed.
 const JUMP_COOLDOWN := 1.5
-## Camera roll at a full lean. Any other roll from the animations (the head tilting into the
-## sights when aiming) is taken out so the view stays level.
+## Camera roll at a full lean. Nothing else ever tilts the view.
 const LEAN_CAMERA_ROLL_DEGREES := 15.0
+const LEAN_EYE_OFFSET := Vector3(0.45, -0.06, 0.0)
+## Where the eye is, looking straight ahead. It doesn't follow the animations: the body bends to it.
+const STANDING_EYE := Vector3(0.0, 2.0, -0.2)
+const CROUCH_EYE_DROP := 0.5
+## The eye turns about the neck looking up, and more and more about the chest looking down, so
+## you see over your own body.
+const NECK_HEIGHT := 1.8
+const LOOK_DOWN_PIVOT_HEIGHT := 1.64
+## Where the hands hold an item, seen from the eye: from the hip and down the sights.
+const HIP_HANDS := Vector3(0.244335, -0.589236, -0.327284)
+const ADS_HANDS := Vector3(0.0, -0.408683, -0.186171)
+## From the hip, looking far up or down brings the hands in, or the gun would end up in the body.
+const LOOK_DOWN_HANDS := Vector3(0.22, -0.38, -0.42)
+const LOOK_UP_HANDS := Vector3(0.2, -0.44, -0.24)
+const RECOIL_KICK := 0.07
+const ADS_RECOIL_KICK := 0.03
+const RECOIL_KICK_RECOVERY := 0.45
+## Server: how often a client may show its reaching hand to the others.
+const REACH_INTERVAL_MSEC := 300
 
 @export var peer_id := 1
 @export var player_name := "Player"
@@ -36,17 +59,12 @@ const LEAN_CAMERA_ROLL_DEGREES := 15.0
 @export var camera_offset := 4.5
 @export_range(30.0, 100.0, 1.0) var ads_fov := 60.0
 
-@onready var visual: MeshInstance3D = $Torso/Armature/Skeleton3D/Torso
-@onready var head: Node3D = $Torso/Armature/Skeleton3D/head_bone
-@onready var head_visual: MeshInstance3D =$Torso/Armature/Skeleton3D/head_bone/HeadVisual
-@onready var arm_visual: MeshInstance3D = $Torso/Armature/Skeleton3D/left_hand_bone/left_hand
-@onready var arm_visual2: MeshInstance3D = $Torso/Armature/Skeleton3D/right_hand_bone/right_hand
-@onready var armor_plate: MeshInstance3D = $Torso/Armature/Skeleton3D/torso_bone/ArmorPlate
-@onready var armor_helmet: MeshInstance3D = $Torso/Armature/Skeleton3D/head_bone/ArmorHelmet
-@onready var skeleton: Skeleton3D = $Torso/Armature/Skeleton3D
-@onready var head_bone_index: int = skeleton.find_bone("Head")
-@onready var camera: Camera3D = $Torso/Armature/Skeleton3D/head_bone/CameraHolder/Camera3D
-@onready var animation_tree: AnimationTree = $Torso/AnimationTree
+@onready var body: CharacterRig = $Body
+## The eye: moves and turns with the aim only.
+@onready var view: Node3D = $View
+@onready var camera: Camera3D = $View/Camera3D
+@onready var hands: Node3D = $View/Hands
+@onready var hand_mount: Node3D = $View/Hands/HandMount
 @onready var state: PlayerState = $State
 ## Looked up by path: tests compile this script before the autoload names exist.
 @onready var game_settings: Node = get_node("/root/GameSettings")
@@ -98,6 +116,11 @@ var crouch_blend_value := 0.0
 var lean_target := 0.0
 var server_lean_target := 0.0
 var lean_blend_value := 0.0
+## Where the eye looks right now, up or down. Follows the aim, smoothed for other players.
+var view_pitch: float = 0.0
+## How far back the last shots pushed the item in hand, in metres.
+var hands_kick: float = 0.0
+var next_reach_msec: int = 0
 
 
 func _ready() -> void:
@@ -109,18 +132,19 @@ func _ready() -> void:
 	armor.armor_changed.connect(show_armor)
 	show_armor()
 	paint(player_color)
-	animation_tree.active = true
-	skeleton.skeleton_updated.connect(level_camera)
+	body.get_pose().eye = view
 	camera.current = peer_id == multiplayer.get_unique_id() and DisplayServer.get_name() != "headless"
 	default_camera_fov = camera.fov
 	camera.position.z = 0.0
 	if camera.current:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	refresh_own_head()
 	target_position = global_position
 	server_aim_yaw = rotation.y
+	body.snap_legs(rotation.y)
 	target_yaw = get_effective_aim_yaw()
 	target_pitch = server_aim_pitch
-	set_head_aim_pitch(server_aim_pitch)
+	set_view_pitch(server_aim_pitch)
 
 
 func _input(event: InputEvent) -> void:
@@ -141,7 +165,9 @@ func _input(event: InputEvent) -> void:
 			MIN_AIM_PITCH,
 			MAX_AIM_PITCH
 		)
-		set_head_aim_pitch(get_effective_aim_pitch())
+		# Turned right away, not at the next physics step, so the view is as smooth as the frame rate.
+		rotation.y = get_effective_aim_yaw()
+		set_view_pitch(get_effective_aim_pitch())
 
 
 func _physics_process(delta: float) -> void:
@@ -177,9 +203,9 @@ func _physics_process(delta: float) -> void:
 		if peer_id == multiplayer.get_unique_id():
 			move_input = read_local_movement()
 			rotation.y = get_effective_aim_yaw()
-			set_head_aim_pitch(get_effective_aim_pitch())
+			set_view_pitch(get_effective_aim_pitch())
 			if interact_queued:
-				interaction_service.interact_locally(self)
+				interact()
 				interact_queued = false
 		simulate_server_movement(delta)
 		state_timer += delta
@@ -202,8 +228,16 @@ func _physics_process(delta: float) -> void:
 		global_position = global_position.lerp(target_position, minf(delta * 14.0, 1.0))
 		if peer_id != multiplayer.get_unique_id():
 			rotation.y = lerp_angle(rotation.y, target_yaw, minf(delta * 14.0, 1.0))
-			set_head_aim_pitch(lerp_angle(get_head_aim_pitch(), target_pitch, minf(delta * 14.0, 1.0)))
+			set_view_pitch(lerp_angle(view_pitch, target_pitch, minf(delta * 14.0, 1.0)))
+	update_view()
+	update_body(delta)
 	update_footsteps()
+
+
+## The legs follow how the player moves on every peer.
+func update_body(delta: float) -> void:
+	var grounded: bool = is_on_floor() if multiplayer.is_server() else server_is_on_floor
+	body.move_legs(delta, velocity, global_rotation.y, grounded, crouch_blend_value, lean_blend_value)
 
 
 func update_footsteps() -> void:
@@ -264,9 +298,18 @@ func correct_hotbar_slot(index: int) -> void:
 
 
 ## Switching to something that can't aim (a grenade, an empty slot) drops out of ADS.
-func _on_equipped_changed(_equippable: Equippable) -> void:
+func _on_equipped_changed(equippable: Equippable) -> void:
+	if not is_instance_valid(body):
+		return
 	if not equipment.current_supports_ads():
 		set_ads_active(false)
+	var pose := body.get_pose()
+	if equippable == null:
+		pose.set_held(null, null, CharacterPose.Hold.NOTHING)
+	elif equippable.item != null and equippable.item.mount == ItemDefinition.Mount.HAND:
+		pose.set_held(equippable, $View/Hands/GripMount, CharacterPose.Hold.ONE_HAND)
+	else:
+		pose.set_held(equippable, $View/Hands/GripMount, CharacterPose.Hold.TWO_HANDS)
 
 
 ## The gun in hand, or null when the selected slot isn't a gun.
@@ -284,39 +327,100 @@ func disable_after_elimination() -> void:
 	input_disabled = true
 	set_process_input(false)
 	set_physics_process(false)
+	if multiplayer.is_server():
+		fall_down.rpc()
+	else:
+		fall_down()
 
 
-## After each skeleton pose: keeps where the head looks but takes the animation's roll out of the
-## view, leaving only the lean's tilt.
-func level_camera() -> void:
-	# The skeleton can still update while a dead or removed body is leaving the tree.
-	if not camera.is_inside_tree() or not camera.current:
+## The body stays behind for a few seconds; the player itself is freed right after dying.
+@rpc("authority", "call_local", "reliable")
+func fall_down() -> void:
+	if is_instance_valid(body) and not body.is_fallen:
+		hands.visible = false
+		body.fall_down(get_parent().get_parent())
+
+
+func interact() -> void:
+	if not interaction_service.get_aimed_target(self).kind.is_empty():
+		show_hand_action(CharacterPose.HandAction.REACH)
+		if not multiplayer.is_server():
+			request_reach.rpc_id(1)
+	interaction_service.interact_locally(self)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_reach() -> void:
+	var now := Time.get_ticks_msec()
+	if multiplayer.is_server() and multiplayer.get_remote_sender_id() == peer_id and now >= next_reach_msec:
+		next_reach_msec = now + REACH_INTERVAL_MSEC
+		show_hand_action(CharacterPose.HandAction.REACH)
+
+
+## Plays it here, and from the server for everyone but the owner, who already did so on input.
+func show_hand_action(action: CharacterPose.HandAction) -> void:
+	if not is_inside_tree():
 		return
-	var camera_basis := camera.global_basis
-	var forward := -camera_basis.z.normalized()
-	var right := forward.cross(Vector3.UP)
-	if right.length_squared() < 0.0001:
+	play_hand_action(action)
+	if multiplayer.is_server():
+		for peer in multiplayer.get_peers():
+			if peer != peer_id:
+				play_hand_action.rpc_id(peer, action)
+
+
+@rpc("authority", "call_remote", "reliable")
+func play_hand_action(action: CharacterPose.HandAction) -> void:
+	if not is_instance_valid(body):
 		return
-	right = right.normalized()
-	var level := Basis(right, right.cross(forward), -forward)
-	var roll := deg_to_rad(LEAN_CAMERA_ROLL_DEGREES) * lean_blend_value
-	camera.global_basis = level.rotated(forward, roll).scaled(camera_basis.get_scale())
+	body.get_pose().play_hand_action(action)
 
 
 ## Where the eye is: the first-person camera.
 func get_eye_position() -> Vector3:
-	return camera.global_position
+	return view.global_position
 
 
-func get_head_aim_pitch() -> float:
-	if head_bone_index < 0:
-		return server_aim_pitch
-	return skeleton.get_bone_pose_rotation(head_bone_index).get_euler().x
+func set_view_pitch(pitch: float) -> void:
+	view_pitch = clampf(pitch, MIN_AIM_PITCH, MAX_AIM_PITCH)
+	update_view()
 
 
-func set_head_aim_pitch(pitch: float) -> void:
-	var normalized_pitch := clampf(pitch / MAX_AIM_PITCH, -1.0, 1.0)
-	animation_tree.set("parameters/BlendAimPitch/blend_position", normalized_pitch)
+## Puts the eye, and with it the camera and the hands, where the aim, crouch and lean say. The same
+## numbers give the same eye and muzzle on every peer, whatever the animations are doing.
+func update_view() -> void:
+	view.transform = get_view_transform(view_pitch, crouch_blend_value, lean_blend_value)
+	var rest := get_hands_position(view_pitch, ads_blend_value, hands_kick)
+	if not is_instance_valid(body):
+		hands.position = rest
+		return
+	var pose := body.get_pose()
+	pose.draw_left = equipment.get_draw_left()
+	hands.transform = pose.place_hands(rest)
+	# A thrown grenade has left the hand; the next one comes up after the throw.
+	hand_mount.visible = not pose.is_throwing()
+
+
+static func get_view_transform(pitch: float, crouch: float, lean: float) -> Transform3D:
+	var looking_down := smoothstep(0.0, 1.0, clampf(pitch / MIN_AIM_PITCH, 0.0, 1.0))
+	var pivot := Vector3.UP * lerpf(NECK_HEIGHT, LOOK_DOWN_PIVOT_HEIGHT, looking_down)
+	var turn := Basis(Vector3.RIGHT, pitch)
+	var eye := pivot + turn * (STANDING_EYE - pivot)
+	eye.y -= CROUCH_EYE_DROP * smoothstep(0.0, 1.0, crouch)
+	eye += Vector3(LEAN_EYE_OFFSET.x * lean, LEAN_EYE_OFFSET.y * absf(lean), 0.0)
+	return Transform3D(turn * Basis(Vector3.FORWARD, deg_to_rad(LEAN_CAMERA_ROLL_DEGREES) * lean), eye)
+
+
+## Where the hands rest. They only shift here, so the barrel stays parallel to the view; see
+## CharacterPose.place_hands for the actions on top.
+static func get_hands_position(pitch: float, ads: float, kick: float) -> Vector3:
+	var far := LOOK_UP_HANDS if pitch > 0.0 else LOOK_DOWN_HANDS
+	var hip := HIP_HANDS.lerp(far, smoothstep(0.0, 1.0, absf(pitch) / MAX_AIM_PITCH))
+	return hip.lerp(ADS_HANDS, smoothstep(0.0, 1.0, ads)) + Vector3.BACK * kick
+
+
+## Only through their own eyes a player's head is left out of the picture.
+func refresh_own_head() -> void:
+	body.set_head_hidden(camera.current and is_zero_approx(camera.position.z))
 
 
 func apply_weapon_recoil(
@@ -340,24 +444,24 @@ func apply_weapon_recoil(
 		MAX_AIM_PITCH - server_aim_pitch
 	)
 	recoil_yaw_offset += deg_to_rad(horizontal_kick)
-	set_head_aim_pitch(get_effective_aim_pitch())
+	set_view_pitch(get_effective_aim_pitch())
 
 
 @rpc("authority", "call_local", "reliable")
 func play_recoil_animation() -> void:
-	animation_tree.set("parameters/recoil/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	hands_kick = lerpf(RECOIL_KICK, ADS_RECOIL_KICK, ads_blend_value)
 
 
-func play_reload_animation_for_all() -> void:
+func play_reload_animation_for_all(seconds: float = CharacterPose.RELOAD_SECONDS) -> void:
 	if multiplayer.is_server():
-		play_reload_animation.rpc()
+		play_reload_animation.rpc(seconds)
 	else:
-		play_reload_animation()
+		play_reload_animation(seconds)
 
 
 @rpc("authority", "call_local", "reliable")
-func play_reload_animation() -> void:
-	animation_tree.set("parameters/rifle_reload/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+func play_reload_animation(seconds: float = CharacterPose.RELOAD_SECONDS) -> void:
+	body.get_pose().start_reload(seconds)
 
 
 func get_effective_aim_pitch() -> float:
@@ -368,7 +472,7 @@ func apply_requested_aim(client_yaw: float, client_pitch: float) -> void:
 	server_aim_yaw = wrapf(client_yaw - recoil_yaw_offset, -PI, PI)
 	rotation.y = get_effective_aim_yaw()
 	server_aim_pitch = clampf(client_pitch - recoil_pitch_offset, MIN_AIM_PITCH, MAX_AIM_PITCH)
-	set_head_aim_pitch(get_effective_aim_pitch())
+	set_view_pitch(get_effective_aim_pitch())
 
 
 func get_effective_aim_yaw() -> float:
@@ -384,9 +488,10 @@ func update_weapon_recoil_recovery(delta: float) -> void:
 		recoil_recovery_remaining = maxf(recoil_recovery_remaining - delta, 0.0)
 	var yaw_recovery := minf(RECOIL_RECOVERY_SPEED * delta, 1.0)
 	recoil_yaw_offset = lerpf(recoil_yaw_offset, 0.0, yaw_recovery)
+	hands_kick = move_toward(hands_kick, 0.0, RECOIL_KICK_RECOVERY * delta)
 	if peer_id == multiplayer.get_unique_id():
 		rotation.y = get_effective_aim_yaw()
-	set_head_aim_pitch(get_effective_aim_pitch())
+	set_view_pitch(get_effective_aim_pitch())
 
 
 func set_ads_active(active: bool) -> void:
@@ -398,7 +503,6 @@ func set_ads_active(active: bool) -> void:
 func update_ads_blend(delta: float) -> void:
 	var target_blend := 1.0 if ads_active else 0.0
 	ads_blend_value = move_toward(ads_blend_value, target_blend, ADS_BLEND_SPEED * delta)
-	animation_tree.set("parameters/ads_blend/blend_amount", ads_blend_value)
 	camera.fov = lerpf(default_camera_fov, get_ads_fov(), ads_blend_value)
 
 
@@ -418,7 +522,6 @@ func set_lean_target(value: float) -> void:
 
 func update_lean_blend(delta: float) -> void:
 	lean_blend_value = move_toward(lean_blend_value, lean_target, LEAN_BLEND_SPEED * delta)
-	animation_tree.set("parameters/BlendLean/blend_position", lean_blend_value)
 
 
 func set_crouch_active(active: bool) -> void:
@@ -432,22 +535,15 @@ func set_crouch_active(active: bool) -> void:
 func update_crouch_blend(delta: float) -> void:
 	var target_blend := 1.0 if crouch_active else 0.0
 	crouch_blend_value = move_toward(crouch_blend_value, target_blend, CROUCH_BLEND_SPEED * delta)
-	animation_tree.set("parameters/crouch_add/add_amount", crouch_blend_value)
 
 
 func paint(color: Color) -> void:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	visual.material_override = material
-	head_visual.material_override = material
-	arm_visual.material_override = material
-	arm_visual2.material_override = material
+	body.paint(color)
 
 
-## The chest plate and the helmet show while they are worn, also once destroyed.
+## The vest and the helmet show while they are worn, also once destroyed.
 func show_armor() -> void:
-	armor_plate.visible = armor.is_worn("torso")
-	armor_helmet.visible = armor.is_worn("head")
+	body.show_armor(armor.is_worn("torso"), armor.is_worn("head"))
 
 
 ## Server: puts this body on a team and repaints it, on every peer (also on peers that joined
@@ -495,6 +591,7 @@ func set_peer_identity(new_peer_id: int) -> void:
 	peer_id = new_peer_id
 	state.peer_id = new_peer_id
 	camera.current = new_peer_id == multiplayer.get_unique_id() and DisplayServer.get_name() != "headless"
+	refresh_own_head()
 
 
 func teleport_for_playtest(spawn_position: Vector3) -> void:
@@ -502,6 +599,7 @@ func teleport_for_playtest(spawn_position: Vector3) -> void:
 	velocity = Vector3.ZERO
 	if not multiplayer.is_server():
 		target_position = spawn_position
+	body.snap_legs(global_rotation.y)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -536,8 +634,10 @@ func read_and_send_client_input(delta: float) -> void:
 	)
 	jump_queued = false
 	if interact_queued:
-		interaction_service.interact_locally(self)
+		interact()
 		interact_queued = false
+
+
 func simulate_server_movement(delta: float) -> void:
 	var can_move := state.status == PlayerState.LifeStatus.ALIVE and not state.actions_locked
 	if not can_move:
@@ -554,13 +654,22 @@ func simulate_server_movement(delta: float) -> void:
 	direction = direction.limit_length(1.0)
 	var sprinting := sprint_input and can_sprint_with(move_input)
 	var movement_speed := CROUCH_SPEED if server_crouch_active else (SPRINT_SPEED if sprinting else MOVE_SPEED)
-	velocity.x = direction.x * movement_speed
-	velocity.z = direction.z * movement_speed
+	var ground_velocity := accelerate(Vector2(velocity.x, velocity.z), Vector2(direction.x, direction.z) * movement_speed, is_on_floor(), delta)
+	velocity.x = ground_velocity.x
+	velocity.z = ground_velocity.y
 	if is_on_floor() and velocity.y <= 0.0:
 		velocity.y = 0.0
 	else:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
+
+
+## One step from the current horizontal velocity towards the wanted one.
+static func accelerate(current: Vector2, wanted: Vector2, is_grounded: bool, delta: float) -> Vector2:
+	var rate := AIR_ACCELERATION
+	if is_grounded:
+		rate = GROUND_DECELERATION if wanted.length() < current.length() else GROUND_ACCELERATION
+	return current.move_toward(wanted, rate * delta)
 
 
 ## Walks up slopes to MAX_WALKABLE_SLOPE_DEGREES at full speed, stays on the ground over bumps,
@@ -612,7 +721,7 @@ func submit_input(
 	server_aim_yaw = wrapf(client_yaw - recoil_yaw_offset, -PI, PI)
 	rotation.y = get_effective_aim_yaw()
 	server_aim_pitch = clampf(client_pitch - recoil_pitch_offset, MIN_AIM_PITCH, MAX_AIM_PITCH)
-	set_head_aim_pitch(get_effective_aim_pitch())
+	set_view_pitch(get_effective_aim_pitch())
 	set_ads_active(ads_pressed and equipment.current_supports_ads())
 	set_crouch_active(crouch_pressed)
 	if is_finite(client_lean_target):
@@ -656,4 +765,4 @@ func switch_perspective() -> void:
 		camera.position.z = camera_offset
 	else:
 		camera.position.z = 0.0
-	print("switched camera")
+	refresh_own_head()

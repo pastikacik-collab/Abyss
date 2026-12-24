@@ -994,6 +994,12 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.037490454, 0.39788553, -0.5
 [node name="front_sight" type="Marker3D" parent="." unique_id=90708482]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.39295202, -0.6982759)
 
+[node name="grip_hand" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.01, 0.19, -0.42)
+
+[node name="support_hand" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.03, 0.16, -0.47)
+
 [node name="ShotAudio" type="AudioStreamPlayer3D" parent="." unique_id=1909071295]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3720761, -0.712053)
 stream = ExtResource("5_g86l6")

@@ -1,19 +1,17 @@
 class_name MenuBodyPreview
 extends TextureRect
 ## The player's body holding a rifle, drawn in its own little 3D world for the start screen.
-## Takes the body straight out of the player scene, so it always looks like the one in the game.
+## Uses the game's own character scene, so it always looks like the one in the match.
 
-const PLAYER_SCENE_PATH := "res://scenes/player/player.tscn"
+const CHARACTER_SCENE_PATH := "res://scenes/characters/character.tscn"
 const RIFLE_SCENE_PATH := "res://scenes/weapons/rifle_ak74m.tscn"
-const SKELETON_PATH := ^"Armature/Skeleton3D"
-## Meshes that wear the player's colour (as in PlayerController.paint), under the skeleton.
-const PAINTED_MESHES: Array[NodePath] = [
-	^"Torso", ^"head_bone/HeadVisual", ^"left_hand_bone/left_hand", ^"right_hand_bone/right_hand",
-]
+## The rifle, carried low across the chest.
+const GRIP_POSITION := Vector3(0.17, 1.12, -0.3)
+const GRIP_ROTATION_DEGREES := Vector3(14.0, 38.0, 0.0)
 const BODY_YAW_DEGREES := 25.0
 
 var viewport: SubViewport
-var body: Node3D
+var body: CharacterRig
 
 
 func _ready() -> void:
@@ -30,7 +28,6 @@ func _ready() -> void:
 	body = create_body()
 	body.rotation_degrees.y = BODY_YAW_DEGREES
 	viewport.add_child(body)
-	(body.get_node("AnimationTree") as AnimationTree).active = true
 	var camera := Camera3D.new()
 	camera.fov = 35.0
 	viewport.add_child(camera)
@@ -48,23 +45,26 @@ func fit_viewport() -> void:
 	viewport.size = Vector2i(pixels.max(Vector2(2.0, 2.0)))
 
 
-## The player scene without its controller, hitboxes and camera. The player itself never enters the
-## tree, so none of its scripts run.
-static func create_body() -> Node3D:
-	var player := (load(PLAYER_SCENE_PATH) as PackedScene).instantiate()
-	var torso := player.get_node("Torso") as Node3D
-	player.remove_child(torso)
-	player.free()
-	for type in ["Area3D", "Camera3D"]:
-		for node in torso.find_children("*", type, true, false):
-			node.free()
-	var skeleton := torso.get_node(SKELETON_PATH) as Skeleton3D
-	var paint := StandardMaterial3D.new()
-	paint.albedo_color = PlayerRegistry.PLAYER_COLORS[0]
-	for path in PAINTED_MESHES:
-		(skeleton.get_node(path) as MeshInstance3D).material_override = paint
-	add_rifle(skeleton.get_node(^"left_hand_bone/Weapon") as Node3D)
-	return torso
+## The character without hitboxes, holding a rifle and looking straight ahead.
+static func create_body() -> CharacterRig:
+	var character := (load(CHARACTER_SCENE_PATH) as PackedScene).instantiate() as CharacterRig
+	for node in character.find_children("*", "Area3D", true, false):
+		node.free()
+	character.paint(PlayerRegistry.PLAYER_COLORS[0])
+	var eye := Node3D.new()
+	eye.name = "Eye"
+	eye.position = Vector3(0.0, 2.0, -0.2)
+	character.add_child(eye)
+	var grip := Node3D.new()
+	grip.name = "GripMount"
+	grip.position = GRIP_POSITION
+	grip.rotation_degrees = GRIP_ROTATION_DEGREES
+	character.add_child(grip)
+	add_rifle(grip)
+	var pose := character.get_pose()
+	pose.eye = eye
+	pose.set_held(null, grip, CharacterPose.Hold.TWO_HANDS)
+	return character
 
 
 ## Only the gun's model: the Firearm script needs a match around it.

@@ -306,10 +306,11 @@ func test_shotgun_fires_pellets() -> void:
 	var service: ProjectileService = fixture.projectile_service
 	service.active_projectiles.clear()
 	var rounds_before := shotgun.mechanism.get_round_count()
+	# Read first: the shot leaves before its recoil moves the barrel.
+	var forward := -shotgun.muzzle.global_transform.basis.z.normalized()
 	expect(shotgun.fire_authoritatively(), "the server fires the shotgun")
 	expect_eq(service.active_projectiles.size(), 8, "one shot launches 8 pellets")
 	expect_eq(shotgun.mechanism.get_round_count(), rounds_before - 1, "8 pellets use 1 shell")
-	var forward := -shotgun.muzzle.global_transform.basis.z.normalized()
 	var inside := true
 	for projectile: Dictionary in service.active_projectiles.values():
 		if rad_to_deg((projectile.velocity as Vector3).angle_to(forward)) > 4.01:

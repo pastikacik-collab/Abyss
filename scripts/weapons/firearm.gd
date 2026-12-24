@@ -433,7 +433,7 @@ func reload_authoritatively(owner_peer_id: int, now_msec: int = -1) -> bool:
 	burst_remaining = 0
 	broadcast_reload_sound(owner_peer_id)
 	if wielder != null and wielder.has_method("play_reload_animation_for_all"):
-		wielder.call("play_reload_animation_for_all")
+		wielder.call("play_reload_animation_for_all", definition.reload_time)
 	return true
 
 

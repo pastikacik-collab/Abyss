@@ -3,7 +3,8 @@ extends Node
 ## Server-side bot spawning and lifecycle.
 
 const BOT_SCENE := preload("res://scenes/bot/bot.tscn")
-const BOT_BODY_SCENE := preload("res://scenes/bot/bot_body.tscn")
+const CHARACTER_SCENE := preload("res://scenes/characters/character.tscn")
+const BOT_COLOR := Color(0.95, 0.95, 0.95)
 const MAX_BOTS := 5
 const NOTEBOOK_BOTS_PER_USE := 1
 const BOT_SPAWN_SPACING := 1.25
@@ -71,23 +72,10 @@ func create_bot(data: Variant) -> Node:
 	bot.set("bot_id", int(data.bot_id))
 	bot.set("practice_mode", bool(data.get("practice_mode", false)))
 	bot.position = data.position
-	var bot_body := BOT_BODY_SCENE.instantiate() as Node3D
-	var player_body := bot_body.get_node("PlayerBody") as CharacterBody3D
-	player_body.set_script(null)
-	player_body.collision_layer = 0
-	player_body.collision_mask = 0
-	for camera_node in player_body.find_children("*", "Camera3D", true, false):
-		var camera := camera_node as Camera3D
-		camera.current = false
-	for path in ["CollisionShape3D", "State", "Health", "Footsteps"]:
-		var child := player_body.get_node_or_null(path)
-		if child != null:
-			player_body.remove_child(child)
-			child.free()
-	var animation_tree := player_body.get_node("Torso/AnimationTree") as AnimationTree
-	animation_tree.active = true
-	animation_tree.set("parameters/BlendAimPitch/blend_position", 0.0)
-	bot.add_child(bot_body)
+	var body := CHARACTER_SCENE.instantiate() as CharacterRig
+	body.name = "Body"
+	body.paint(BOT_COLOR)
+	bot.add_child(body)
 	bots[int(data.bot_id)] = bot
 	return bot
 

@@ -12,7 +12,9 @@ signal incapacitated
 signal eliminated
 signal revived
 
-const BODY_PART_NAMES: Array[String] = ["head", "torso", "stomach", "lower"]
+const BODY_PART_NAMES: Array[String] = [
+	"head", "torso", "stomach", "left_arm", "right_arm", "left_leg", "right_leg",
+]
 const VITAL_PART_NAMES: Array[String] = ["head", "torso"]
 ## Health this close to 0 counts as 0, so uneven splits leave no invisible remainder.
 const HEALTH_EPSILON := 0.001
@@ -25,8 +27,10 @@ const HEALTH_EPSILON := 0.001
 @export var revive_health := 35.0
 @export var head_max_health := 40.0
 @export var torso_max_health := 80.0
-@export var stomach_max_health := 60.0
-@export var lower_max_health := 60.0
+@export var stomach_max_health := 40.0
+## Each arm and each leg.
+@export var arm_max_health := 15.0
+@export var leg_max_health := 25.0
 ## Off: lethal damage eliminates at once. On: the player goes down (incapacitated) first and
 ## can be revived, and the next hit eliminates.
 @export var incapacitation_enabled := false
@@ -44,7 +48,10 @@ func _ready() -> void:
 			"head": head_max_health,
 			"torso": torso_max_health,
 			"stomach": stomach_max_health,
-			"lower": lower_max_health,
+			"left_arm": arm_max_health,
+			"right_arm": arm_max_health,
+			"left_leg": leg_max_health,
+			"right_leg": leg_max_health,
 		}
 		body_part_health = body_part_maximums.duplicate()
 		maximum_health = sum_parts(body_part_maximums)

@@ -30,8 +30,8 @@ func run_tests() -> Variant:
 	outside_player.position = Vector3(25.0, 0.0, 0.0)
 	var inside_health := inside_player.get_node("Health") as HealthComponent
 	var outside_health := outside_player.get_node("Health") as HealthComponent
-	# Split over the four parts, one tick takes 60% of the weakest vital part: the second one kills.
-	var tick_damage := minf(outside_health.head_max_health, outside_health.torso_max_health) * 0.6 * 4.0
+	# Split over all parts, one tick takes 60% of the weakest vital part: the second one kills.
+	var tick_damage := minf(outside_health.head_max_health, outside_health.torso_max_health) * 0.6 * HealthComponent.BODY_PART_NAMES.size()
 	zone.damage_per_tick = tick_damage
 
 	# Halfway through shrink_duration (5s): radius is halfway from 20 -> 10 (= 15.0)

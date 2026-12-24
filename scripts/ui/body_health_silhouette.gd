@@ -1,5 +1,6 @@
 extends Control
-## The local player's health on a paper card in the corner: a standing figure whose body parts turn
+## The local player's health on a paper card in the corner: a standing figure seen from behind (its left is
+## your left) whose body parts turn
 ## from green through yellow to red as they lose health, and black once destroyed. A bleeding part
 ## has a blood drop on it, three for a heavy bleed. Worn body armor is a box on the thorax and a
 ## helmet a dome on the head, with the same colours (black once destroyed). The drop under the
@@ -25,27 +26,34 @@ const HELMET_CENTER := Vector2(0.0, 30.0)
 const HELMET_RADIUS := Vector2(27.0, 28.0)
 ## Where a part's blood drops sit.
 const DROP_CENTERS: Dictionary[String, Vector2] = {
-	"head": Vector2(0, 36), "torso": Vector2(0, 108), "stomach": Vector2(0, 168), "lower": Vector2(0, 212),
+	"head": Vector2(0, 36), "torso": Vector2(0, 108), "stomach": Vector2(0, 168),
+	"left_arm": Vector2(-65, 158), "right_arm": Vector2(65, 158),
+	"left_leg": Vector2(-23, 262), "right_leg": Vector2(23, 262),
 }
 const DROP_SPACING := 21.0
+## Limbs are too narrow for drops side by side; theirs go down the limb.
+const LIMB_DROP_SPACING := 28.0
 ## The space the outlines below are drawn in: x from the middle line, y down from the top.
 const DESIGN_SIZE := Vector2(176.0, 456.0)
 const HEAD_CENTER := Vector2(0.0, 34.0)
 const HEAD_RADIUS := Vector2(21.0, 27.0)
-## Right half of each part below the head, from its top edge round to its bottom edge. The arms
-## belong to the thorax, as there are no separate arm parts.
+## Right half of the thorax and stomach, from the top edge round to the bottom edge, and the whole
+## right arm and leg; the left side is their mirror image.
 ## Kept as separate constants: nested in a constant Dictionary the points come out corrupted.
 const HALF_TORSO: PackedVector2Array = [
-	Vector2(12, 67), Vector2(13, 73), Vector2(34, 82), Vector2(50, 88), Vector2(59, 101),
-	Vector2(64, 128), Vector2(70, 160), Vector2(75, 192), Vector2(79, 214), Vector2(80, 230),
-	Vector2(74, 241), Vector2(66, 236), Vector2(64, 216), Vector2(58, 190), Vector2(51, 160),
-	Vector2(45, 132), Vector2(44, 139),
+	Vector2(12, 67), Vector2(13, 73), Vector2(34, 82), Vector2(45, 87), Vector2(43, 112),
+	Vector2(44, 139),
+]
+const RIGHT_ARM: PackedVector2Array = [
+	Vector2(49, 88), Vector2(59, 101), Vector2(64, 128), Vector2(70, 160), Vector2(75, 192),
+	Vector2(79, 214), Vector2(80, 230), Vector2(74, 241), Vector2(66, 236), Vector2(64, 216),
+	Vector2(58, 190), Vector2(51, 160), Vector2(47, 132), Vector2(47, 110),
 ]
 const HALF_STOMACH: PackedVector2Array = [
 	Vector2(43, 145), Vector2(41, 160), Vector2(38, 184), Vector2(39, 190),
 ]
-const HALF_LOWER: PackedVector2Array = [
-	Vector2(40, 196), Vector2(43, 212), Vector2(44, 250), Vector2(39, 292), Vector2(37, 330),
+const RIGHT_LEG: PackedVector2Array = [
+	Vector2(3, 196), Vector2(40, 196), Vector2(43, 212), Vector2(44, 250), Vector2(39, 292), Vector2(37, 330),
 	Vector2(33, 356), Vector2(43, 368), Vector2(42, 375), Vector2(15, 375), Vector2(14, 352),
 	Vector2(13, 310), Vector2(8, 262), Vector2(3, 226),
 ]
@@ -109,11 +117,12 @@ static func get_part_outline(part_name: String) -> PackedVector2Array:
 		for step in range(32):
 			points.append(HEAD_CENTER + Vector2.from_angle(TAU * step / 32.0) * HEAD_RADIUS)
 		return points
-	var half := HALF_LOWER
-	if part_name == "torso":
-		half = HALF_TORSO
-	elif part_name == "stomach":
-		half = HALF_STOMACH
+	if part_name.ends_with("_arm") or part_name.ends_with("_leg"):
+		var side := -1.0 if part_name.begins_with("left") else 1.0
+		for point in (RIGHT_ARM if part_name.ends_with("_arm") else RIGHT_LEG):
+			points.append(Vector2(point.x * side, point.y))
+		return points
+	var half := HALF_TORSO if part_name == "torso" else HALF_STOMACH
 	points.append_array(half)
 	for index in range(half.size() - 1, -1, -1):
 		points.append(Vector2(-half[index].x, half[index].y))
@@ -173,8 +182,10 @@ func draw_armor(part_name: String, outline: PackedVector2Array) -> void:
 
 func draw_bleed(part_name: String, severity: BleedingComponent.Severity) -> void:
 	var count := 3 if severity == BleedingComponent.Severity.HEAVY else 1
+	var is_limb := part_name.ends_with("_arm") or part_name.ends_with("_leg")
+	var step := Vector2(0.0, LIMB_DROP_SPACING) if is_limb else Vector2(DROP_SPACING, 0.0)
 	for index in range(count):
-		draw_drop(DROP_CENTERS[part_name] + Vector2((index - (count - 1) * 0.5) * DROP_SPACING, 0.0))
+		draw_drop(DROP_CENTERS[part_name] + step * (index - (count - 1) * 0.5))
 
 
 ## A drop with its round part at `center` and its tip two radii above it.

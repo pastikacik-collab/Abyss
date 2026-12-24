@@ -132,6 +132,9 @@ func stop_using() -> void:
 
 
 func set_using(is_using: bool) -> void:
+	var wielder := get_wielder()
+	if is_using != using and wielder != null and wielder.has_method("show_hand_action"):
+		wielder.call("show_hand_action", CharacterPose.HandAction.START_USE if is_using else CharacterPose.HandAction.STOP_USE)
 	using = is_using
 	use_elapsed = 0.0
 

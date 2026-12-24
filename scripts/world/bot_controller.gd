@@ -21,6 +21,7 @@ var wander_center := Vector3.ZERO
 var wander_target := Vector3.ZERO
 var wander_pause := 0.0
 var wander_random := RandomNumberGenerator.new()
+var last_position := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -29,12 +30,30 @@ func _ready() -> void:
 	state.peer_id = -bot_id
 	state.team_id = -1
 	target_position = global_position
+	last_position = global_position
 	wander_center = global_position
 	wander_random.randomize()
 	_choose_wander_target()
 
 
 func _physics_process(delta: float) -> void:
+	simulate(delta)
+	move_body(delta)
+
+
+## The legs follow how far the bot really got, so clients need no velocity from the server.
+func move_body(delta: float) -> void:
+	var body := get_node_or_null(^"Body") as CharacterRig
+	if body == null or delta <= 0.0:
+		return
+	var travelled := (global_position - last_position) / delta
+	last_position = global_position
+	# A jump in position is a spawn or a correction, not running.
+	if travelled.length() < MOVE_SPEED * 4.0:
+		body.move_legs(delta, travelled, global_rotation.y, absf(travelled.y) < 3.0)
+
+
+func simulate(delta: float) -> void:
 	if not multiplayer.is_server():
 		global_position = global_position.lerp(target_position, minf(delta * 14.0, 1.0))
 		rotation.y = lerp_angle(rotation.y, target_yaw, minf(delta * 14.0, 1.0))
@@ -59,6 +78,7 @@ func _physics_process(delta: float) -> void:
 			attack_timer += delta
 			if attack_timer >= 1.0:
 				attack_timer = 0.0
+				show_punch.rpc()
 				(target.get_node("Health") as HealthComponent).apply_damage(10.0)
 				var state := target.get_node("State") as PlayerState
 				if state.status == PlayerState.LifeStatus.ELIMINATED:
@@ -78,6 +98,21 @@ func _physics_process(delta: float) -> void:
 	if state_timer >= 0.05:
 		state_timer = 0.0
 		replicate_state.rpc(global_position, rotation.y)
+
+
+@rpc("authority", "call_local", "reliable")
+func show_punch() -> void:
+	var body := get_node_or_null(^"Body") as CharacterRig
+	if body != null:
+		body.punch()
+
+
+## Every peer: the body stays behind for a few seconds, the bot itself goes.
+@rpc("authority", "call_local", "reliable")
+func fall_down() -> void:
+	var body := get_node_or_null(^"Body") as CharacterRig
+	if body != null:
+		body.fall_down(get_parent().get_parent())
 
 
 func _simulate_practice_wander(delta: float) -> void:

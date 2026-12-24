@@ -180,6 +180,8 @@ func finish_hit(target: Node3D, attacker_peer_id: int) -> void:
 	if target_state == null or target_state.status != PlayerState.LifeStatus.ELIMINATED:
 		return
 	if target.is_in_group("bots"):
+		if target.has_method("fall_down"):
+			target.rpc("fall_down")
 		get_node("../World/Bots").remove_bot(int(target.get("bot_id")))
 	else:
 		match_director.eliminate_player(target_state.peer_id)
