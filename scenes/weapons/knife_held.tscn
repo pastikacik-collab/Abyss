@@ -1,0 +1,32 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/knife.gd" id="1_knife"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_blade"]
+albedo_color = Color(0.72, 0.74, 0.76, 1)
+metallic = 0.9
+roughness = 0.3
+
+[sub_resource type="BoxMesh" id="BoxMesh_blade"]
+material = SubResource("StandardMaterial3D_blade")
+size = Vector3(0.004, 0.03, 0.17)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_handle"]
+albedo_color = Color(0.1, 0.1, 0.09, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_handle"]
+material = SubResource("StandardMaterial3D_handle")
+size = Vector3(0.022, 0.03, 0.12)
+
+[node name="knife_held" type="Node3D"]
+script = ExtResource("1_knife")
+
+[node name="Model" type="Node3D" parent="."]
+
+[node name="Blade" type="MeshInstance3D" parent="Model"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.145)
+mesh = SubResource("BoxMesh_blade")
+
+[node name="Handle" type="MeshInstance3D" parent="Model"]
+mesh = SubResource("BoxMesh_handle")

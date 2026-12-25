@@ -266,11 +266,10 @@ static func set_footsteps_playing(player: AudioStreamPlayer3D, should_play: bool
 
 
 func read_hotbar_selection() -> void:
-	for number in range(hotbar.hotbar_size + ItemContainer.QUICK_ITEMS.size()):
+	for number in range(ItemContainer.get_selection_key_count(hotbar.hotbar_size)):
 		var action := "hotbar_%d" % (number + 1)
 		if InputMap.has_action(action) and Input.is_action_just_pressed(action):
-			var quick := number - hotbar.hotbar_size
-			select_hotbar_slot(number if quick < 0 else ItemContainer.QUICK_SLOT_BASE + quick)
+			select_hotbar_slot(ItemContainer.get_selection_for_key(number, hotbar.hotbar_size))
 			return
 
 

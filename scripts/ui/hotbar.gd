@@ -1,8 +1,9 @@
 class_name HotbarUI
 extends CanvasLayer
-## Bottom-of-screen hotbar showing the guns the local player has equipped and the quick items
-## (grenades, medical) in their backpack as canvas pouches, each with its number key. Empty slots are
-## left out and the one in hand is lighter. Also shows the held gun's ammo or grenades left.
+## Bottom-of-screen hotbar showing the guns the local player has equipped, the knife (always) and
+## the quick items (grenades, medical) in their backpack as canvas pouches, each with its number
+## key. Empty slots are left out and the one in hand is lighter. Also shows the held gun's ammo or
+## grenades left.
 
 const SLOT_SIZE := Vector2(96.0, 64.0)
 const POUCH: Texture2D = preload("res://assets/ui/field_kit/pouch.png")
@@ -15,6 +16,10 @@ var backpack: SpatialContainer
 var slot_panels: Array[PanelContainer] = []
 var item_labels: Array[Label] = []
 var item_icons: Array[TextureRect] = []
+## The knife's pouch, always shown, after the guns (key 4).
+var knife_panels: Array[PanelContainer] = []
+var knife_labels: Array[Label] = []
+var knife_icons: Array[TextureRect] = []
 ## One per ItemContainer.QUICK_ITEMS entry.
 var quick_panels: Array[PanelContainer] = []
 var quick_labels: Array[Label] = []
@@ -88,6 +93,9 @@ func rebuild_slots() -> void:
 	slot_panels.clear()
 	item_labels.clear()
 	item_icons.clear()
+	knife_panels.clear()
+	knife_labels.clear()
+	knife_icons.clear()
 	quick_panels.clear()
 	quick_labels.clear()
 	quick_icons.clear()
@@ -96,8 +104,9 @@ func rebuild_slots() -> void:
 		return
 	for index in range(hotbar.hotbar_size):
 		add_panel(index + 1, slot_panels, item_labels, item_icons)
+	add_panel(hotbar.hotbar_size + 1, knife_panels, knife_labels, knife_icons)
 	for index in range(ItemContainer.QUICK_ITEMS.size()):
-		add_panel(hotbar.hotbar_size + index + 1, quick_panels, quick_labels, quick_icons)
+		add_panel(hotbar.hotbar_size + index + 2, quick_panels, quick_labels, quick_icons)
 	refresh()
 
 
@@ -135,6 +144,12 @@ func refresh() -> void:
 		item_icons[index].texture = FieldKit.get_item_icon(hotbar.get_slot_item(index))
 		slot_panels[index].add_theme_stylebox_override(
 			"panel", create_slot_style(index == hotbar.selected_slot)
+		)
+	for index in range(knife_panels.size()):
+		knife_labels[index].text = ItemRegistry.get_display_name(ItemContainer.KNIFE_ITEM)
+		knife_icons[index].texture = FieldKit.get_item_icon(ItemContainer.KNIFE_ITEM)
+		knife_panels[index].add_theme_stylebox_override(
+			"panel", create_slot_style(ItemContainer.is_knife_slot(hotbar.selected_slot))
 		)
 	for index in range(quick_panels.size()):
 		var item_id := ItemContainer.QUICK_ITEMS[index]

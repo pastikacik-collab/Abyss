@@ -121,8 +121,10 @@ func refresh() -> void:
 	set_current(equippables.get(selected) as Equippable)
 
 
-## The item a hotbar or quick slot puts in hand.
+## The item a hotbar, knife or quick slot puts in hand.
 func get_item_in(slot: int) -> String:
+	if ItemContainer.is_knife_slot(slot):
+		return ItemContainer.KNIFE_ITEM
 	if ItemContainer.is_quick_slot(slot):
 		return ItemContainer.get_quick_item(slot)
 	return inventory.get_slot_item(slot)
@@ -131,6 +133,8 @@ func get_item_in(slot: int) -> String:
 ## How many of that item are left. Only the server and the owner know a backpack; other peers trust
 ## the server not to select an empty quick slot.
 func get_count_in(slot: int) -> int:
+	if ItemContainer.is_knife_slot(slot):
+		return 1
 	if not ItemContainer.is_quick_slot(slot):
 		return inventory.get_slot_count(slot)
 	if not knows_backpack():
