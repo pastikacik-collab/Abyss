@@ -319,6 +319,26 @@ func test_game_scene_mode_switch() -> void:
 	var ten: CharacterBody3D = game_root.players.get_player(10)
 	expect(ten != null and red_zone.contains_point(ten.global_position), "and spawns in the Red zone on the real map")
 
+	# The kill feed: everyone sees who killed whom, in team colours (a headless test has no feed
+	# of its own, so it gets one).
+	var feed := KillFeed.new()
+	game_root.add_child(feed)
+	game_root.kill_feed = feed
+	game_root.add_server_player_named(12, "Twelve")
+	var twelve_team := director.get_team_for_player(12)
+	game_root.broadcast_kill(10, 12)
+	expect_eq(feed.get_entry_count(), 1, "a kill shows in the feed")
+	var row := feed.entries.get_child(0).get_child(0)
+	expect_eq((row.get_node("Killer") as Label).text, "Ten", "with the killer's name")
+	expect_eq((row.get_node("Killer") as Label).get_theme_color("font_color"), FieldKit.COLOR_RED_PEN, "in Red's colour")
+	expect_eq((row.get_node("Victim") as Label).text, "Twelve", "and who died")
+	expect_eq((row.get_node("Victim") as Label).get_theme_color("font_color"), FieldKit.get_pen_color(twelve_team), "in their team's colour")
+	game_root.broadcast_kill(12, 12)
+	expect(feed.entries.get_child(1).get_child(0).get_node_or_null("Killer") == null, "nobody gets the kill for their own death")
+	game_root.broadcast_kill(0, 10)
+	expect(feed.entries.get_child(2).get_child(0).get_node_or_null("Killer") == null, "nor for a bot's")
+	feed.clear()
+
 	await game_root.admin_end_match(1)
 	expect(director.mode is SandboxMode, "End match goes back to the sandbox")
 	expect(not game_root.match_hud.visible, "the match HUD hides")
