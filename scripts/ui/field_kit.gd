@@ -15,6 +15,8 @@ const COLOR_GREEN_PEN := Color("2f5d2a")
 const COLOR_LIGHT_TEXT := Color("eeebd8")
 const COLOR_HUD_EDGE := Color(0.05, 0.05, 0.04, 0.85)
 const HUD_EDGE_SIZE := 6
+## The team colours are made for bodies; as text over the game they need to be a little lighter.
+const TEAM_TEXT_LIGHTEN := 0.25
 
 ## How solid the paper of a screen opened over the game is.
 const SHEET_OPACITY := 0.94
@@ -59,6 +61,11 @@ static func get_pen_color(team_id: int) -> Color:
 		Team.Id.BLUE:
 			return COLOR_BLUE_PEN
 	return COLOR_INK
+
+
+## Team colours light enough to read straight over the game.
+static func get_hud_color(team_id: int) -> Color:
+	return Team.get_color(team_id).lightened(TEAM_TEXT_LIGHTEN) if Team.is_playable(team_id) else COLOR_LIGHT_TEXT
 
 
 ## Turns a label into a small paper name tag.

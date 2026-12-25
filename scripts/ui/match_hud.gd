@@ -5,8 +5,6 @@ extends CanvasLayer
 ## are watching while dead. Hidden in the sandbox.
 
 const GO_MSEC := 1000
-## The team colours are made for bodies; as text they need to be a little lighter.
-const TEAM_TEXT_LIGHTEN := 0.25
 
 @onready var slip: PanelContainer = $Slip
 @onready var red_score: Label = $Slip/Rows/TopBar/RedScore
@@ -27,8 +25,8 @@ var money_label: Label
 
 func _ready() -> void:
 	slip.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	FieldKit.style_hud_text(red_score, Team.get_color(Team.Id.RED).lightened(TEAM_TEXT_LIGHTEN))
-	FieldKit.style_hud_text(blue_score, Team.get_color(Team.Id.BLUE).lightened(TEAM_TEXT_LIGHTEN))
+	FieldKit.style_hud_text(red_score, FieldKit.get_hud_color(Team.Id.RED))
+	FieldKit.style_hud_text(blue_score, FieldKit.get_hud_color(Team.Id.BLUE))
 	FieldKit.style_hud_text(clock)
 	FieldKit.style_hud_text(round_label)
 	for score: Label in [red_score, blue_score]:
