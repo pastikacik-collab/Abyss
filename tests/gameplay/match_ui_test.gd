@@ -38,6 +38,8 @@ func test_match_hud() -> void:
 	var hud: MatchHud = (load("res://scenes/ui/match_hud.tscn") as PackedScene).instantiate()
 	root.add_child(hud)
 	hud.bind_director(director)
+	expect(not hud.slip.get_theme_stylebox("panel") is StyleBoxTexture, "the scores have no paper behind them")
+	expect(not hud.money_label.get_theme_stylebox("normal") is StyleBoxTexture, "nor has the money")
 	await process_frame
 
 	director.receive_match_state(tdm_state(TeamDeathmatchMode.RoundPhase.FREEZE))
@@ -330,9 +332,9 @@ func test_game_scene_mode_switch() -> void:
 	expect_eq(feed.get_entry_count(), 1, "a kill shows in the feed")
 	var row := feed.entries.get_child(0).get_child(0)
 	expect_eq((row.get_node("Killer") as Label).text, "Ten", "with the killer's name")
-	expect_eq((row.get_node("Killer") as Label).get_theme_color("font_color"), FieldKit.COLOR_RED_PEN, "in Red's colour")
+	expect_eq((row.get_node("Killer") as Label).get_theme_color("font_color"), FieldKit.get_hud_color(Team.Id.RED), "in Red's colour")
 	expect_eq((row.get_node("Victim") as Label).text, "Twelve", "and who died")
-	expect_eq((row.get_node("Victim") as Label).get_theme_color("font_color"), FieldKit.get_pen_color(twelve_team), "in their team's colour")
+	expect_eq((row.get_node("Victim") as Label).get_theme_color("font_color"), FieldKit.get_hud_color(twelve_team), "in their team's colour")
 	game_root.broadcast_kill(12, 12)
 	expect(feed.entries.get_child(1).get_child(0).get_node_or_null("Killer") == null, "nobody gets the kill for their own death")
 	game_root.broadcast_kill(0, 10)

@@ -42,10 +42,14 @@ const NECK_HEIGHT := 1.8
 const LOOK_DOWN_PIVOT_HEIGHT := 1.64
 ## Where the hands hold an item, seen from the eye: from the hip and down the sights.
 const HIP_HANDS := Vector3(0.244335, -0.589236, -0.327284)
-const ADS_HANDS := Vector3(0.0, -0.408683, -0.186171)
+const ADS_HANDS := Vector3(0.0, -0.408683, -0.235)
 ## From the hip, looking far up or down brings the hands in, or the gun would end up in the body.
 const LOOK_DOWN_HANDS := Vector3(0.22, -0.38, -0.42)
 const LOOK_UP_HANDS := Vector3(0.2, -0.44, -0.24)
+## A pistol has no stock to keep it away from the body: its grip is at most this far in front of
+## the eye, so the elbows stay bent.
+const PISTOL_HIP_REACH := 0.46
+const PISTOL_ADS_REACH := 0.52
 const RECOIL_KICK := 0.07
 const ADS_RECOIL_KICK := 0.03
 const RECOIL_KICK_RECOVERY := 0.45
@@ -58,6 +62,10 @@ const REACH_INTERVAL_MSEC := 300
 @export var player_color := Color.WHITE
 @export var camera_offset := 4.5
 @export_range(30.0, 100.0, 1.0) var ads_fov := 60.0
+
+## Where the hands hold the current item down the sights, and how much nearer than usual from the hip.
+var ads_hands := ADS_HANDS
+var hip_pull := 0.0
 
 @onready var body: CharacterRig = $Body
 ## The eye: moves and turns with the aim only.
@@ -305,13 +313,33 @@ func _on_equipped_changed(equippable: Equippable) -> void:
 		return
 	if not equipment.current_supports_ads():
 		set_ads_active(false)
+	fit_hands_to(equippable)
 	var pose := body.get_pose()
+	pose.is_shouldered = equippable != null and equippable.supports_ads() and not is_pistol(equippable)
 	if equippable == null:
 		pose.set_held(null, null, CharacterPose.Hold.NOTHING)
 	elif equippable.item != null and equippable.item.mount == ItemDefinition.Mount.HAND:
 		pose.set_held(equippable, $View/Hands/GripMount, CharacterPose.Hold.ONE_HAND)
 	else:
 		pose.set_held(equippable, $View/Hands/GripMount, CharacterPose.Hold.TWO_HANDS)
+
+
+static func is_pistol(equippable: Equippable) -> bool:
+	return equippable.item != null and equippable.item.equip_slot == ItemDefinition.EquipSlot.PISTOL
+
+
+## Aiming puts the item's "front_sight" marker on the centre of the view.
+func fit_hands_to(equippable: Equippable) -> void:
+	ads_hands = ADS_HANDS
+	hip_pull = 0.0
+	if equippable == null or not equippable.supports_ads():
+		return
+	var sight := CharacterPose.get_marker_point(equippable, ^"front_sight", -ADS_HANDS)
+	ads_hands = Vector3(-sight.x, -sight.y, ADS_HANDS.z)
+	if is_pistol(equippable):
+		var grip := CharacterPose.get_marker_point(equippable, ^"grip_hand", CharacterPose.GRIP_POINT)
+		ads_hands.z = maxf(ADS_HANDS.z, -PISTOL_ADS_REACH - grip.z)
+		hip_pull = maxf(0.0, -PISTOL_HIP_REACH - grip.z - HIP_HANDS.z)
 
 
 ## The gun in hand, or null when the selected slot isn't a gun.
@@ -391,12 +419,13 @@ func set_view_pitch(pitch: float) -> void:
 ## numbers give the same eye and muzzle on every peer, whatever the animations are doing.
 func update_view() -> void:
 	view.transform = get_view_transform(view_pitch, crouch_blend_value, lean_blend_value)
-	var rest := get_hands_position(view_pitch, ads_blend_value, hands_kick)
+	var rest := get_hands_position(view_pitch, ads_blend_value, hands_kick, ads_hands, hip_pull)
 	if not is_instance_valid(body):
 		hands.position = rest
 		return
 	var pose := body.get_pose()
 	pose.draw_left = equipment.get_draw_left()
+	pose.aim = ads_blend_value
 	hands.transform = pose.place_hands(rest)
 	# A thrown grenade has left the hand; the next one comes up after the throw.
 	hand_mount.visible = not pose.is_throwing()
@@ -414,10 +443,11 @@ static func get_view_transform(pitch: float, crouch: float, lean: float) -> Tran
 
 ## Where the hands rest. They only shift here, so the barrel stays parallel to the view; see
 ## CharacterPose.place_hands for the actions on top.
-static func get_hands_position(pitch: float, ads: float, kick: float) -> Vector3:
+static func get_hands_position(pitch: float, ads: float, kick: float, ads_position: Vector3 = ADS_HANDS, pull: float = 0.0) -> Vector3:
 	var far := LOOK_UP_HANDS if pitch > 0.0 else LOOK_DOWN_HANDS
 	var hip := HIP_HANDS.lerp(far, smoothstep(0.0, 1.0, absf(pitch) / MAX_AIM_PITCH))
-	return hip.lerp(ADS_HANDS, smoothstep(0.0, 1.0, ads)) + Vector3.BACK * kick
+	hip += Vector3.BACK * pull
+	return hip.lerp(ads_position, smoothstep(0.0, 1.0, ads)) + Vector3.BACK * kick
 
 
 ## Only through their own eyes a player's head is left out of the picture.

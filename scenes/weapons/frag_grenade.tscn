@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://cuc8ox24xhk0m" path="res://scripts/weapons/grenade.gd" id="1_grenade"]
 [ext_resource type="AudioStream" uid="uid://dxvqgaveox3xo" path="res://audio/granades/granade_throw_fuse.mp3" id="snd_fuse"]
 [ext_resource type="AudioStream" uid="uid://ct083ia3id48q" path="res://audio/granades/granade_impact.mp3" id="snd_impact"]
+[ext_resource type="PackedScene" path="res://scenes/weapons/frag_grenade_model.tscn" id="model"]
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_grenade"]
 friction = 0.8
@@ -10,19 +11,6 @@ bounce = 0.25
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_grenade"]
 radius = 0.07
-
-[sub_resource type="SphereMesh" id="SphereMesh_grenade"]
-radius = 0.07
-height = 0.14
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_grenade"]
-albedo_color = Color(0.25882354, 0.30980393, 0.08235294, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_ifeun"]
-size = Vector3(1.0142212, 0.8618164, 1)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1x3kl"]
-albedo_color = Color(0.39841208, 0.39841208, 0.3984122, 1)
 
 [node name="FragGrenade" type="RigidBody3D" unique_id=36167693]
 mass = 0.4
@@ -34,14 +22,7 @@ script = ExtResource("1_grenade")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1652334000]
 shape = SubResource("SphereShape3D_grenade")
 
-[node name="Body" type="MeshInstance3D" parent="." unique_id=149885708]
-mesh = SubResource("SphereMesh_grenade")
-surface_material_override/0 = SubResource("StandardMaterial3D_grenade")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=419803317]
-transform = Transform3D(0.05, 0, 0, 0, 0.05, 0, 0, 0, 0.05, 0.0003555296, 0.08340741, 0)
-mesh = SubResource("BoxMesh_ifeun")
-surface_material_override/0 = SubResource("StandardMaterial3D_1x3kl")
+[node name="Body" parent="." instance=ExtResource("model")]
 
 [node name="FuseAudio" type="AudioStreamPlayer3D" parent="." unique_id=2066459791]
 stream = ExtResource("snd_fuse")

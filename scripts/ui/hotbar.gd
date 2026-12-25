@@ -34,8 +34,7 @@ func _ready() -> void:
 	ammo_label.offset_top = -100.0
 	ammo_label.offset_right = -148.0
 	ammo_label.offset_bottom = -100.0
-	ammo_label.add_theme_stylebox_override("normal", FieldKit.create_hud_paper_style(FieldKit.PAPER_TAG, 14.0, 4.0))
-	ammo_label.add_theme_color_override("font_color", FieldKit.COLOR_INK)
+	FieldKit.style_hud_text(ammo_label)
 	ammo_label.visible = false
 	ammo_label.add_theme_font_size_override("font_size", 22)
 	ammo_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -116,7 +115,8 @@ func add_panel(number: int, panels: Array[PanelContainer], labels: Array[Label],
 	number_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	panel.add_child(number_label)
 	var item_label := Label.new()
-	FieldKit.style_tag(item_label, 11)
+	FieldKit.style_hud_text(item_label)
+	item_label.add_theme_font_size_override("font_size", 11)
 	item_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	item_label.size_flags_vertical = Control.SIZE_SHRINK_END
 	panel.add_child(item_label)

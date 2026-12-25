@@ -13,11 +13,13 @@ const COLOR_BLUE_PEN := Color("234a73")
 const COLOR_GREEN_PEN := Color("2f5d2a")
 ## Text straight on canvas or over the game.
 const COLOR_LIGHT_TEXT := Color("eeebd8")
+const COLOR_HUD_EDGE := Color(0.05, 0.05, 0.04, 0.85)
+const HUD_EDGE_SIZE := 6
+## The team colours are made for bodies; as text over the game they need to be a little lighter.
+const TEAM_TEXT_LIGHTEN := 0.25
 
 ## How solid the paper of a screen opened over the game is.
 const SHEET_OPACITY := 0.94
-## How solid the paper is that stays on screen while playing.
-const HUD_PAPER_OPACITY := 0.9
 ## Ink on a form that can't be filled in right now.
 const DISABLED_ALPHA := 0.4
 
@@ -28,8 +30,6 @@ const FONT_FIGURES: Font = preload("res://assets/fonts/ibm_plex/IBMPlexMono-Semi
 
 const PAPER_SHEET: Texture2D = preload("res://assets/ui/field_kit/paper_sheet.png")
 const PAPER_PAGE: Texture2D = preload("res://assets/ui/main_menu/page.webp")
-const PAPER_SLIP: Texture2D = preload("res://assets/ui/field_kit/paper_slip.webp")
-const PAPER_CARD: Texture2D = preload("res://assets/ui/field_kit/paper_card.webp")
 const PAPER_STRIP: Texture2D = preload("res://assets/ui/field_kit/paper_strip.png")
 const PAPER_TAG: Texture2D = preload("res://assets/ui/field_kit/paper_tag.png")
 
@@ -63,11 +63,9 @@ static func get_pen_color(team_id: int) -> Color:
 	return COLOR_INK
 
 
-## Paper for something that stays on screen while playing: the game shows through a little.
-static func create_hud_paper_style(texture: Texture2D, margin_x: float, margin_y: float) -> StyleBoxTexture:
-	var style := create_paper_style(texture, margin_x, margin_y)
-	style.modulate_color = Color(1.0, 1.0, 1.0, HUD_PAPER_OPACITY)
-	return style
+## Team colours light enough to read straight over the game.
+static func get_hud_color(team_id: int) -> Color:
+	return Team.get_color(team_id).lightened(TEAM_TEXT_LIGHTEN) if Team.is_playable(team_id) else COLOR_LIGHT_TEXT
 
 
 ## Turns a label into a small paper name tag.
@@ -83,6 +81,15 @@ static func style_tag(label: Label, font_size: int) -> void:
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_constant_override("line_spacing", -2)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+## What stays on screen while playing is written straight over the game: light, with a dark edge so
+## it reads against snow and night alike.
+static func style_hud_text(label: Label, color: Color = COLOR_LIGHT_TEXT) -> void:
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_outline_color", COLOR_HUD_EDGE)
+	label.add_theme_constant_override("outline_size", HUD_EDGE_SIZE)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
