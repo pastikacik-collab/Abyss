@@ -48,6 +48,8 @@ var interaction_prompt: InteractionPrompt
 var backpack_window: BackpackWindow
 ## Client: the Team Deathmatch buy screen (B). Null on a headless server.
 var buy_menu: BuyMenu
+## Client: who killed whom, top right. Null on a headless server.
+var kill_feed: KillFeed
 ## Client, admin only: edits the buy screen's prices. Null on a headless server.
 var item_prices_screen: ItemPricesScreen
 ## The round phase in the last match state, to open the buy screen when a freeze time starts.
@@ -116,6 +118,9 @@ func _ready() -> void:
 		backpack_window.name = "BackpackWindow"
 		backpack_window.close_requested.connect(close_backpack)
 		add_child(backpack_window)
+		kill_feed = KillFeed.new()
+		kill_feed.name = "KillFeed"
+		add_child(kill_feed)
 		buy_menu = BuyMenu.new()
 		buy_menu.name = "BuyMenu"
 		buy_menu.buy_requested.connect(match_director.send_buy)
@@ -513,7 +518,30 @@ func record_player_elimination(killer_peer_id: int, eliminated_peer_id: int) -> 
 		var kill_credit := match_director.get_kill_credit(killer_peer_id, eliminated_peer_id)
 		player_stats[killer_peer_id]["kills"] = int(player_stats[killer_peer_id]["kills"]) + kill_credit
 		match_director.record_kill(killer_peer_id, eliminated_peer_id, kill_credit)
+	broadcast_kill(killer_peer_id, eliminated_peer_id)
 	refresh_scoreboard()
+
+
+## Server: puts a kill in everyone's kill feed. Nobody gets the kill for dying by their own hand
+## or to something that isn't a player (a bot, the zone).
+func broadcast_kill(killer_peer_id: int, eliminated_peer_id: int) -> void:
+	var killer_name := ""
+	var killer_team := int(Team.Id.NONE)
+	if killer_peer_id != eliminated_peer_id and player_names.has(killer_peer_id):
+		killer_name = player_names[killer_peer_id]
+		killer_team = match_director.get_team_for_player(killer_peer_id)
+	var victim_name := get_player_name(eliminated_peer_id)
+	var victim_team := match_director.get_team_for_player(eliminated_peer_id)
+	if multiplayer.has_multiplayer_peer():
+		show_kill.rpc(killer_name, killer_team, victim_name, victim_team)
+	else:
+		show_kill(killer_name, killer_team, victim_name, victim_team)
+
+
+@rpc("authority", "call_local", "reliable")
+func show_kill(killer_name: String, killer_team: int, victim_name: String, victim_team: int) -> void:
+	if kill_feed != null:
+		kill_feed.add_kill(killer_name, killer_team, victim_name, victim_team)
 
 
 func refresh_scoreboard() -> void:
