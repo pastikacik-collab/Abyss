@@ -6,7 +6,7 @@ extends Equippable
 ## with that part's damage multiplier (a head hit counts double), then shows the swing to the
 ## other peers.
 ##
-## Scene: a child Node3D named Model is what swings.
+## Scene: a child Node3D named Model is what swings; it holds the M9 Bayonet model (CREDITS.md).
 
 @export var slash_damage: float = 35.0
 @export var stab_damage: float = 65.0
