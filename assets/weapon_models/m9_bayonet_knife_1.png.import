@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cn7ypbsbvocnj"
-path="res://.godot/imported/m9_bayonet_knife_1.png-59d7ccb6b672b54dad1eff34773cb591.ctex"
+path.s3tc="res://.godot/imported/m9_bayonet_knife_1.png-59d7ccb6b672b54dad1eff34773cb591.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "928d04ca816a815ac03a024d88e5c569"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapon_models/m9_bayonet_knife_1.png"
-dest_files=["res://.godot/imported/m9_bayonet_knife_1.png-59d7ccb6b672b54dad1eff34773cb591.ctex"]
+dest_files=["res://.godot/imported/m9_bayonet_knife_1.png-59d7ccb6b672b54dad1eff34773cb591.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -43,4 +44,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
