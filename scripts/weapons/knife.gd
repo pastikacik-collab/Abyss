@@ -7,7 +7,8 @@ extends Equippable
 ## moving (CharacterPose.HandAction.SLASH and STAB), shown to every peer.
 ##
 ## Scene: Model holds the M9 Bayonet model (CREDITS.md), its handle at the origin and its blade
-## along +X, which the hand mount turns to point forward.
+## along +X, which the hand mount turns to point forward. Model's turn in the scene tilts the blade
+## up where its owner sees it; seen by others it goes straight on from the hand.
 
 ## No single hit kills: a stab to the head (x2) takes it to exactly 0 (HealthComponent: a vital
 ## part at 0 survives until the next hit).
@@ -23,6 +24,25 @@ extends Equippable
 var next_swing_msec: int = 0
 ## Server: when this knife may swing again.
 var server_next_swing_msec: int = 0
+## The Model's turn in the scene, for the first-person view.
+var first_person_tilt := Basis.IDENTITY
+
+func _ready() -> void:
+	var model := get_node_or_null("Model") as Node3D
+	if model != null:
+		first_person_tilt = model.basis
+
+func _process(_delta: float) -> void:
+	var model := get_node_or_null("Model") as Node3D
+	if model != null:
+		model.basis = first_person_tilt if is_seen_first_person() else Basis.IDENTITY
+
+## Through its owner's own eyes (CharacterPose.is_first_person).
+func is_seen_first_person() -> bool:
+	var wielder := get_wielder()
+	var body := wielder.get("body") as CharacterRig if wielder != null else null
+	return body != null and body.get_pose().is_first_person
+
 
 func handle_owner_input(input: EquipInput) -> void:
 	if input.primary_pressed:
@@ -97,7 +117,6 @@ func cast_blade(wielder: CharacterBody3D) -> Dictionary:
 		excluded.append((node as CollisionObject3D).get_rid())
 	query.exclude = excluded
 	return wielder.get_world_3d().direct_space_state.intersect_ray(query)
-
 
 ## The arm swings here, and from the server for everyone else.
 func show_swing(heavy: bool) -> void:

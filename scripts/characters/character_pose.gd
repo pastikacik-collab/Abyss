@@ -56,14 +56,20 @@ const SMALL_ITEM_HANDS := Vector3(0.27, -0.42, -0.52)
 const REACH_POINT := Vector3(-0.06, -0.22, -0.72)
 ## Where a knife is held, seen from the eye: low on the right, the blade in view.
 const KNIFE_HANDS := Vector3(0.2, -0.32, -0.4)
-## Seen by everyone else the arm hangs straight, angled forward and down from the shoulder (an arm
-## is about 0.84 m to the wrist), the blade turned from
-## upright (where its owner sees it) to forward. Turn in degrees: pitch, yaw, roll.
-const KNIFE_WORLD_HANDS := Vector3(0.12, -0.98, -0.59)
-const KNIFE_WORLD_TURN := Vector3(-22.0, -20.0, 0.0)
+## Seen by everyone else a fighting stance: the elbow low by the side, the forearm up in front of
+## the chest and the blade pointing up and forward (the knife drops its first-person tilt then:
+## Knife.is_seen_first_person); the other hand is up in guard. Turn in degrees: pitch, yaw, roll.
+const KNIFE_WORLD_HANDS := Vector3(0.36, -0.56, -0.3)
+const KNIFE_WORLD_TURN := Vector3(40.0, -10.0, 0.0)
+## The guard hand's palm, seen from the eye, and where its fingers and thumb point.
+const KNIFE_GUARD_PALM := Vector3(0.0, -0.5, -0.45)
+const KNIFE_GUARD_FINGERS := Vector3(0.25, 0.8, -0.5)
+const KNIFE_GUARD_THUMB := Vector3(0.2, 0.3, 1.0)
 ## The right shoulder, seen from the eye. A swing seen by others keeps the hand within the
-## straight arm's reach of it, so a thrust raises the arm instead of stretching it.
+## straight arm's reach of it (about 0.84 m to the wrist), so a thrust straightens the arm
+## instead of stretching it.
 const KNIFE_WORLD_SHOULDER := Vector3(0.21, -0.465, 0.2)
+const KNIFE_WORLD_REACH := 0.95
 ## Knife swings, as keys [fraction of the swing, hands offset from KNIFE_HANDS, turn in degrees
 ## (pitch, yaw, roll)], eased between. A slash draws back to the right and cuts across down to
 ## the left; a stab pulls back and thrusts at the middle of the view, the point kept above the fist
@@ -115,6 +121,7 @@ var slash_time_left: float = 0.0
 var stab_time_left: float = 0.0
 var right_weight: float = 0.0
 var left_weight: float = 0.0
+var guard_weight: float = 0.0
 
 
 ## The item in hand. It may carry "grip_hand" and "support_hand" markers for the two hands.
@@ -235,8 +242,7 @@ func place_hands(rest: Vector3) -> Transform3D:
 	origin += swing.origin
 	turn = swing.basis * turn
 	if hold == Hold.KNIFE and not is_first_person:
-		var reach := (KNIFE_WORLD_HANDS - KNIFE_WORLD_SHOULDER).length()
-		origin = KNIFE_WORLD_SHOULDER + (origin - KNIFE_WORLD_SHOULDER).limit_length(reach)
+		origin = KNIFE_WORLD_SHOULDER + (origin - KNIFE_WORLD_SHOULDER).limit_length(KNIFE_WORLD_REACH)
 	return Transform3D(turn, origin)
 
 
@@ -268,12 +274,16 @@ func _process_modification_with_delta(delta: float) -> void:
 		return
 	right_weight = move_toward(right_weight, 0.0 if hold == Hold.NOTHING else 1.0, HOLD_BLEND_SPEED * delta)
 	left_weight = move_toward(left_weight, 1.0 if hold == Hold.TWO_HANDS else 0.0, HOLD_BLEND_SPEED * delta)
+	var guarding := hold == Hold.KNIFE and not is_first_person
+	guard_weight = move_toward(guard_weight, 1.0 if guarding else 0.0, HOLD_BLEND_SPEED * delta)
 	var to_skeleton := skeleton.global_transform.affine_inverse()
 	var view := (to_skeleton * eye.global_transform).orthonormalized()
 	bend_spine(skeleton, view)
 	if grip_mount != null and right_weight > 0.0:
 		var mount := to_skeleton * grip_mount.global_transform
 		place_arms(skeleton, Transform3D(mount.basis.orthonormalized(), mount.origin))
+	if guard_weight > 0.0:
+		reach(skeleton, "Left", view * KNIFE_GUARD_PALM, view.basis * KNIFE_GUARD_FINGERS, view.basis * KNIFE_GUARD_THUMB, guard_weight)
 	play_hand_actions(skeleton, view)
 
 

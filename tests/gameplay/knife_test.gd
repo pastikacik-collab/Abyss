@@ -86,6 +86,11 @@ func test_always_in_hand() -> void:
 	pose.is_first_person = true
 	expect(pose.place_hands(Vector3.ZERO).origin.is_equal_approx(CharacterPose.KNIFE_HANDS), "its owner holds it up in view")
 	pose.is_first_person = false
+	# The knife turns its blade in its own _process, after this signal.
+	await process_frame
+	await process_frame
+	expect((knife.get_node("Model") as Node3D).basis.is_equal_approx(Basis.IDENTITY), "seen by others the blade goes straight on from the hand")
+	expect(not knife.first_person_tilt.is_equal_approx(Basis.IDENTITY), "its owner sees it tilted up")
 	knife.swing(false)
 	expect(pose.slash_time_left > 0.0, "a slash swings the arm")
 	expect(not CharacterPose.sample_swing(CharacterPose.SLASH_KEYS, 0.55).is_equal_approx(Transform3D.IDENTITY), "across the view")
