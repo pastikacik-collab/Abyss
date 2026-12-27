@@ -2,12 +2,13 @@ class_name CharacterPose
 extends SkeletonModifier3D
 ## Runs after the animations: bends the spine so the head is where the eye is, turns the head along
 ## the view, and puts the hands on the held item. With no eye set the animations are left alone.
-## It also plays what the hands do: drawing, reloading, throwing, bandaging and reaching out. For
-## most of these the item moves (see place_hands) and the arms follow it.
+## It also plays what the hands do: drawing, reloading, throwing, bandaging, reaching out and
+## swinging a knife. For most of these the item moves (see place_hands) and the arms follow it.
 
-enum Hold { NOTHING, ONE_HAND, TWO_HANDS }
+## ONE_HAND: a small item on the open palm. KNIFE: a handle gripped in the fist, blade forward.
+enum Hold { NOTHING, ONE_HAND, TWO_HANDS, KNIFE }
 ## What the hands do, sent to every peer. Reloads have their own message.
-enum HandAction { WIND_UP, LOWER, THROW, START_USE, STOP_USE, REACH }
+enum HandAction { WIND_UP, LOWER, THROW, START_USE, STOP_USE, REACH, SLASH, STAB }
 
 const SPINE_BONES: Array[StringName] = [&"Chest", &"Spine"]
 const SPINE_PASSES := 3
@@ -53,6 +54,27 @@ const REACH_SECONDS := 0.5
 ## Where a small item is held; lower, its owner wouldn't see it.
 const SMALL_ITEM_HANDS := Vector3(0.27, -0.42, -0.52)
 const REACH_POINT := Vector3(-0.06, -0.22, -0.72)
+## Where a knife is held, seen from the eye: low on the right, the blade in view.
+const KNIFE_HANDS := Vector3(0.2, -0.32, -0.4)
+## Knife swings, as keys [fraction of the swing, hands offset from KNIFE_HANDS, turn in degrees
+## (pitch, yaw, roll)], eased between. A slash draws back to the right and cuts across down to
+## the left; a stab pulls back and thrusts at the middle of the view, the point kept above the fist
+## so the owner sees it.
+const SLASH_SECONDS := 0.4
+const SLASH_KEYS := [
+	[0.0, Vector3.ZERO, Vector3.ZERO],
+	[0.25, Vector3(0.1, 0.1, 0.06), Vector3(10.0, -35.0, -40.0)],
+	[0.55, Vector3(-0.3, -0.1, -0.12), Vector3(-15.0, 60.0, 35.0)],
+	[1.0, Vector3.ZERO, Vector3.ZERO],
+]
+const STAB_SECONDS := 0.55
+const STAB_KEYS := [
+	[0.0, Vector3.ZERO, Vector3.ZERO],
+	[0.3, Vector3(0.03, -0.03, 0.08), Vector3(12.0, 0.0, 0.0)],
+	[0.5, Vector3(-0.07, 0.07, -0.22), Vector3(8.0, 25.0, 0.0)],
+	[0.65, Vector3(-0.07, 0.07, -0.22), Vector3(8.0, 25.0, 0.0)],
+	[1.0, Vector3.ZERO, Vector3.ZERO],
+]
 
 ## The view; null leaves the animations alone (bots).
 var eye: Node3D
@@ -79,6 +101,8 @@ var is_using: bool = false
 var use_blend: float = 0.0
 var use_time: float = 0.0
 var reach_time_left: float = 0.0
+var slash_time_left: float = 0.0
+var stab_time_left: float = 0.0
 var right_weight: float = 0.0
 var left_weight: float = 0.0
 
@@ -89,6 +113,8 @@ func set_held(item: Node3D, mount: Node3D, new_hold: Hold) -> void:
 	reload_time_left = 0.0
 	is_winding = false
 	is_using = false
+	slash_time_left = 0.0
+	stab_time_left = 0.0
 	if mount != null:
 		grip_mount = mount
 	grip_point = get_marker_point(item, ^"grip_hand", GRIP_POINT)
@@ -119,6 +145,12 @@ func play_hand_action(action: HandAction) -> void:
 			is_using = false
 		HandAction.REACH:
 			reach_time_left = REACH_SECONDS
+		HandAction.SLASH:
+			slash_time_left = SLASH_SECONDS
+			stab_time_left = 0.0
+		HandAction.STAB:
+			stab_time_left = STAB_SECONDS
+			slash_time_left = 0.0
 
 
 ## Pulls the pin and lifts the grenade, or lowers it again.
@@ -157,6 +189,8 @@ func _process(delta: float) -> void:
 	pin_time_left = maxf(pin_time_left - delta, 0.0)
 	throw_time_left = maxf(throw_time_left - delta, 0.0)
 	reach_time_left = maxf(reach_time_left - delta, 0.0)
+	slash_time_left = maxf(slash_time_left - delta, 0.0)
+	stab_time_left = maxf(stab_time_left - delta, 0.0)
 	wind_up = move_toward(wind_up, 1.0 if is_winding else 0.0, delta / WIND_UP_SECONDS)
 	use_blend = move_toward(use_blend, 1.0 if is_using else 0.0, delta / USE_BLEND_SECONDS)
 	use_time = use_time + delta if is_using else 0.0
@@ -165,7 +199,12 @@ func _process(delta: float) -> void:
 ## Where the hands hold the item, seen from the eye, given where they would be at rest. Turned only
 ## while the item can't be used, so a shot always leaves along the view.
 func place_hands(rest: Vector3) -> Transform3D:
-	var origin := (SMALL_ITEM_HANDS if hold == Hold.ONE_HAND else rest).lerp(WIND_UP_HANDS, smoothstep(0.0, 1.0, wind_up))
+	var held_at := rest
+	if hold == Hold.ONE_HAND:
+		held_at = SMALL_ITEM_HANDS
+	elif hold == Hold.KNIFE:
+		held_at = KNIFE_HANDS
+	var origin := held_at.lerp(WIND_UP_HANDS, smoothstep(0.0, 1.0, wind_up))
 	if use_blend > 0.0:
 		var angle := use_time * USE_TURNS_PER_SECOND * TAU
 		var round_arm := USE_CENTER + Vector3(sin(angle * 0.23) * 0.05, cos(angle) * USE_RADIUS, sin(angle) * USE_RADIUS)
@@ -180,7 +219,32 @@ func place_hands(rest: Vector3) -> Transform3D:
 		var amount := smoothstep(0.0, 1.0, draw_left)
 		turn = turn * Basis(Vector3.RIGHT, deg_to_rad(DRAW_PITCH_DEGREES) * amount)
 		origin += DRAW_OFFSET * amount
+	var swing := get_knife_swing()
+	origin += swing.origin
+	turn = swing.basis * turn
 	return Transform3D(turn, origin)
+
+
+## How far a knife swing has moved and turned the hands, seen from the eye; none between swings.
+func get_knife_swing() -> Transform3D:
+	if slash_time_left > 0.0:
+		return sample_swing(SLASH_KEYS, 1.0 - slash_time_left / SLASH_SECONDS)
+	if stab_time_left > 0.0:
+		return sample_swing(STAB_KEYS, 1.0 - stab_time_left / STAB_SECONDS)
+	return Transform3D.IDENTITY
+
+
+static func sample_swing(keys: Array, done: float) -> Transform3D:
+	for index in range(1, keys.size()):
+		var to: Array = keys[index]
+		if done > float(to[0]) and index < keys.size() - 1:
+			continue
+		var from: Array = keys[index - 1]
+		var amount := smoothstep(float(from[0]), float(to[0]), done)
+		var degrees := (from[2] as Vector3).lerp(to[2] as Vector3, amount)
+		var turn := Basis.from_euler(Vector3(deg_to_rad(degrees.x), deg_to_rad(degrees.y), deg_to_rad(degrees.z)))
+		return Transform3D(turn, (from[1] as Vector3).lerp(to[1] as Vector3, amount))
+	return Transform3D.IDENTITY
 
 
 func _process_modification_with_delta(delta: float) -> void:

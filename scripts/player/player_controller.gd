@@ -317,6 +317,8 @@ func _on_equipped_changed(equippable: Equippable) -> void:
 	pose.is_shouldered = equippable != null and equippable.supports_ads() and not is_pistol(equippable)
 	if equippable == null:
 		pose.set_held(null, null, CharacterPose.Hold.NOTHING)
+	elif equippable is Knife:
+		pose.set_held(equippable, $View/Hands/GripMount, CharacterPose.Hold.KNIFE)
 	elif equippable.item != null and equippable.item.mount == ItemDefinition.Mount.HAND:
 		pose.set_held(equippable, $View/Hands/GripMount, CharacterPose.Hold.ONE_HAND)
 	else:

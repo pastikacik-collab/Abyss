@@ -79,6 +79,13 @@ func test_always_in_hand() -> void:
 	expect(equipment.can_select(ItemContainer.KNIFE_SLOT), "a fresh player can draw the knife")
 	var knife := draw_knife(player)
 	expect(knife != null, "key 4 puts the knife in hand")
+	var pose := player.get("body").call("get_pose") as CharacterPose
+	expect_eq(pose.hold, CharacterPose.Hold.KNIFE, "gripped in the fist")
+	knife.swing(false)
+	expect(pose.slash_time_left > 0.0, "a slash swings the arm")
+	expect(not CharacterPose.sample_swing(CharacterPose.SLASH_KEYS, 0.55).is_equal_approx(Transform3D.IDENTITY), "across the view")
+	expect(CharacterPose.sample_swing(CharacterPose.SLASH_KEYS, 1.0).is_equal_approx(Transform3D.IDENTITY), "and back to where it was")
+	knife.server_next_swing_msec = 0
 	expect_eq(equipment.count_carried(ItemContainer.KNIFE_ITEM), 0, "it isn't in the inventory or the backpack")
 	(player.get_node("Inventory") as ItemContainer).select_slot(0)
 	expect(not (equipment.get_current() is Knife), "a gun slot puts it away")
