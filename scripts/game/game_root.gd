@@ -509,6 +509,8 @@ func submit_player_name(requested_name: String) -> void:
 func record_player_elimination(killer_peer_id: int, eliminated_peer_id: int) -> void:
 	if not multiplayer.is_server():
 		return
+	# What killed them, for the kill money (the registry read it before the body went).
+	var source := players.last_kill_source
 	if not player_stats.has(eliminated_peer_id):
 		player_stats[eliminated_peer_id] = {"kills": 0, "deaths": 0}
 	player_stats[eliminated_peer_id]["deaths"] = int(player_stats[eliminated_peer_id]["deaths"]) + 1
@@ -517,7 +519,7 @@ func record_player_elimination(killer_peer_id: int, eliminated_peer_id: int) -> 
 			player_stats[killer_peer_id] = {"kills": 0, "deaths": 0}
 		var kill_credit := match_director.get_kill_credit(killer_peer_id, eliminated_peer_id)
 		player_stats[killer_peer_id]["kills"] = int(player_stats[killer_peer_id]["kills"]) + kill_credit
-		match_director.record_kill(killer_peer_id, eliminated_peer_id, kill_credit)
+		match_director.record_kill(killer_peer_id, eliminated_peer_id, kill_credit, source)
 	broadcast_kill(killer_peer_id, eliminated_peer_id)
 	refresh_scoreboard()
 

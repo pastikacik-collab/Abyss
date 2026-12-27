@@ -17,18 +17,20 @@ func _ready() -> void:
 	random.randomize()
 
 
-## Server: the whole explosion. Returns the number of body parts and bots it destroyed.
-func explode(center: Vector3, definition: GrenadeDefinition, attacker_peer_id: int) -> int:
+## Server: the whole explosion. Returns the number of body parts and bots it destroyed. source is
+## what a kill by it counts as (CombatService.LAST_HIT_META).
+func explode(center: Vector3, definition: GrenadeDefinition, attacker_peer_id: int, source: String = "grenade") -> int:
 	if not multiplayer.is_server() or definition == null or not center.is_finite():
 		return 0
-	var destroyed := apply_blast(center, definition.blast_radius, attacker_peer_id)
+	var destroyed := apply_blast(center, definition.blast_radius, attacker_peer_id, source)
 	if definition.fragment_bullet != null and definition.fragment_count > 0:
 		projectile_service.spawn_fragment_burst(
 			attacker_peer_id,
 			definition.fragment_bullet,
 			center + Vector3.UP * FRAGMENT_ORIGIN_LIFT,
 			definition.fragment_count,
-			random.randi()
+			random.randi(),
+			source
 		)
 	explosion_happened.rpc(center, definition.blast_radius, definition.resource_path)
 	if DisplayServer.get_name() != "headless":
@@ -37,7 +39,7 @@ func explode(center: Vector3, definition: GrenadeDefinition, attacker_peer_id: i
 
 
 ## Server: drops every player body part in range and line of sight to 0, and kills bots in range.
-func apply_blast(center: Vector3, radius: float, attacker_peer_id: int) -> int:
+func apply_blast(center: Vector3, radius: float, attacker_peer_id: int, source: String = "grenade") -> int:
 	var blocking_exclusions := collect_actor_rids()
 	var hitboxes_in_range: Array[Area3D] = []
 	for player in players.get_players():
@@ -66,10 +68,10 @@ func apply_blast(center: Vector3, radius: float, attacker_peer_id: int) -> int:
 	# Collected first, applied after, so a kill freeing nodes can't disturb the scan.
 	var destroyed := 0
 	for hitbox in hitboxes_in_range:
-		if is_instance_valid(hitbox) and combat_service.destroy_hitbox_body_part(hitbox, attacker_peer_id):
+		if is_instance_valid(hitbox) and combat_service.destroy_hitbox_body_part(hitbox, attacker_peer_id, source):
 			destroyed += 1
 	for bot in bots_in_range:
-		if is_instance_valid(bot) and combat_service.kill_actor(bot, attacker_peer_id):
+		if is_instance_valid(bot) and combat_service.kill_actor(bot, attacker_peer_id, source):
 			destroyed += 1
 	return destroyed
 

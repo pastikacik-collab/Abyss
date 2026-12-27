@@ -257,10 +257,11 @@ func get_kill_credit(killer_peer_id: int, victim_peer_id: int) -> int:
 	return mode.get_kill_credit(killer_peer_id, victim_peer_id)
 
 
-## Server: a named player killed another. credit is what get_kill_credit() gave the killer.
-func record_kill(killer_peer_id: int, victim_peer_id: int, credit: int) -> void:
+## Server: a named player killed another. credit is what get_kill_credit() gave the killer;
+## source is what killed them (see CombatService.LAST_HIT_META).
+func record_kill(killer_peer_id: int, victim_peer_id: int, credit: int, source: String = "") -> void:
 	if multiplayer.is_server():
-		mode.on_kill(killer_peer_id, victim_peer_id, credit)
+		mode.on_kill(killer_peer_id, victim_peer_id, credit, source)
 
 
 func allows_bots() -> bool:

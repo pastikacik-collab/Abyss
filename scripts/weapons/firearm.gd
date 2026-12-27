@@ -328,7 +328,7 @@ func fire_authoritatively(
 	var spawned := 0
 	for pellet in range(directions.size()):
 		var projectile_id := projectile_service.spawn_projectile(
-			peer, fired_round, origin, directions[pellet], excluded_rids, client_shot_id, pellet
+			peer, fired_round, origin, directions[pellet], excluded_rids, client_shot_id, pellet, get_kill_source()
 		)
 		if projectile_id >= 0:
 			spawned += 1
@@ -550,3 +550,11 @@ func spawn_brass_casing() -> void:
 func play_local_reload_sound() -> void:
 	if is_instance_valid(reload_audio) and DisplayServer.get_name() != "headless" and reload_audio.stream != null:
 		reload_audio.play()
+
+
+## What a kill by this gun counts as (CombatService.LAST_HIT_META): the item id in its slot, such
+## as "pistol_makarov", else the name of its scene.
+func get_kill_source() -> String:
+	var inventory := get_inventory()
+	var item_id := inventory.get_slot_item(slot_index) if inventory != null else ""
+	return item_id if not item_id.is_empty() else scene_file_path.get_file().get_basename()
