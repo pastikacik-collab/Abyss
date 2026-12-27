@@ -56,6 +56,10 @@ const SMALL_ITEM_HANDS := Vector3(0.27, -0.42, -0.52)
 const REACH_POINT := Vector3(-0.06, -0.22, -0.72)
 ## Where a knife is held, seen from the eye: low on the right, the blade in view.
 const KNIFE_HANDS := Vector3(0.2, -0.32, -0.4)
+## Seen by everyone else the knife is held lower, in front of the chest, the blade turned from
+## upright (where its owner sees it) to forward. Turn in degrees: pitch, yaw, roll.
+const KNIFE_WORLD_HANDS := Vector3(0.18, -0.55, -0.36)
+const KNIFE_WORLD_TURN := Vector3(-38.0, -20.0, 0.0)
 ## Knife swings, as keys [fraction of the swing, hands offset from KNIFE_HANDS, turn in degrees
 ## (pitch, yaw, roll)], eased between. A slash draws back to the right and cuts across down to
 ## the left; a stab pulls back and thrusts at the middle of the view, the point kept above the fist
@@ -101,6 +105,8 @@ var is_using: bool = false
 var use_blend: float = 0.0
 var use_time: float = 0.0
 var reach_time_left: float = 0.0
+## Seen through its own eyes (the owner's first-person camera). Set by the player.
+var is_first_person: bool = false
 var slash_time_left: float = 0.0
 var stab_time_left: float = 0.0
 var right_weight: float = 0.0
@@ -203,13 +209,15 @@ func place_hands(rest: Vector3) -> Transform3D:
 	if hold == Hold.ONE_HAND:
 		held_at = SMALL_ITEM_HANDS
 	elif hold == Hold.KNIFE:
-		held_at = KNIFE_HANDS
+		held_at = KNIFE_HANDS if is_first_person else KNIFE_WORLD_HANDS
 	var origin := held_at.lerp(WIND_UP_HANDS, smoothstep(0.0, 1.0, wind_up))
 	if use_blend > 0.0:
 		var angle := use_time * USE_TURNS_PER_SECOND * TAU
 		var round_arm := USE_CENTER + Vector3(sin(angle * 0.23) * 0.05, cos(angle) * USE_RADIUS, sin(angle) * USE_RADIUS)
 		origin = origin.lerp(round_arm, smoothstep(0.0, 1.0, use_blend))
 	var turn := Basis.IDENTITY
+	if hold == Hold.KNIFE and not is_first_person:
+		turn = Basis.from_euler(KNIFE_WORLD_TURN * (PI / 180.0))
 	if reload_time_left > 0.0:
 		var done := 1.0 - reload_time_left / reload_seconds
 		var amount := smoothstep(0.0, 0.15, done) * (1.0 - smoothstep(0.8, 0.95, done))

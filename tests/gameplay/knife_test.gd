@@ -81,6 +81,11 @@ func test_always_in_hand() -> void:
 	expect(knife != null, "key 4 puts the knife in hand")
 	var pose := player.get("body").call("get_pose") as CharacterPose
 	expect_eq(pose.hold, CharacterPose.Hold.KNIFE, "gripped in the fist")
+	expect(not pose.is_first_person, "seen by others (no camera here)")
+	expect(pose.place_hands(Vector3.ZERO).origin.is_equal_approx(CharacterPose.KNIFE_WORLD_HANDS), "it is held low in front of the chest")
+	pose.is_first_person = true
+	expect(pose.place_hands(Vector3.ZERO).origin.is_equal_approx(CharacterPose.KNIFE_HANDS), "its owner holds it up in view")
+	pose.is_first_person = false
 	knife.swing(false)
 	expect(pose.slash_time_left > 0.0, "a slash swings the arm")
 	expect(not CharacterPose.sample_swing(CharacterPose.SLASH_KEYS, 0.55).is_equal_approx(Transform3D.IDENTITY), "across the view")

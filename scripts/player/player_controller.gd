@@ -451,9 +451,11 @@ static func get_hands_position(pitch: float, ads: float, kick: float, ads_positi
 	return hip.lerp(ads_position, smoothstep(0.0, 1.0, ads)) + Vector3.BACK * kick
 
 
-## Only through their own eyes a player's head is left out of the picture.
+## Only through their own eyes a player's head is left out of the picture, and a knife held up.
 func refresh_own_head() -> void:
-	body.set_head_hidden(camera.current and is_zero_approx(camera.position.z))
+	var first_person := camera.current and is_zero_approx(camera.position.z)
+	body.set_head_hidden(first_person)
+	body.get_pose().is_first_person = first_person
 
 
 func apply_weapon_recoil(
