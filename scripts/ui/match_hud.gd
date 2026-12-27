@@ -1,7 +1,7 @@
 class_name MatchHud
 extends CanvasLayer
-## Team Deathmatch HUD: round scores (team kills in Timed Deathmatch) and the clock on a slip of
-## paper at the top, countdowns and round results in the middle, money in the corner, and who you
+## Team Deathmatch HUD: round scores (team kills in Timed Deathmatch) and the clock at
+## the top, countdowns and round results in the middle, money in the corner, and who you
 ## are watching while dead. Hidden in the sandbox.
 
 const GO_MSEC := 1000
@@ -24,18 +24,18 @@ var money_label: Label
 
 
 func _ready() -> void:
-	slip.add_theme_stylebox_override("panel", FieldKit.create_hud_paper_style(FieldKit.PAPER_SLIP, 10.0, 4.0))
-	red_score.add_theme_color_override("font_color", FieldKit.COLOR_RED_PEN)
-	blue_score.add_theme_color_override("font_color", FieldKit.COLOR_BLUE_PEN)
-	clock.add_theme_color_override("font_color", FieldKit.COLOR_INK)
-	round_label.add_theme_color_override("font_color", FieldKit.COLOR_INK)
+	slip.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	FieldKit.style_hud_text(red_score, FieldKit.get_hud_color(Team.Id.RED))
+	FieldKit.style_hud_text(blue_score, FieldKit.get_hud_color(Team.Id.BLUE))
+	FieldKit.style_hud_text(clock)
+	FieldKit.style_hud_text(round_label)
 	for score: Label in [red_score, blue_score]:
 		score.add_theme_font_override("font", FieldKit.FONT_TITLE)
 	clock.add_theme_font_override("font", FieldKit.FONT_FIGURES)
-	# Printed lines between the clock and the scores.
+	# Lines between the clock and the scores.
 	var lines := StyleBoxFlat.new()
 	lines.draw_center = false
-	lines.border_color = FieldKit.COLOR_INK
+	lines.border_color = Color(FieldKit.COLOR_LIGHT_TEXT, 0.6)
 	lines.border_width_left = 2
 	lines.border_width_right = 2
 	clock.add_theme_stylebox_override("normal", lines)
@@ -44,8 +44,7 @@ func _ready() -> void:
 	money_label.name = "Money"
 	money_label.add_theme_font_override("font", FieldKit.FONT_FIGURES)
 	money_label.add_theme_font_size_override("font_size", 20)
-	money_label.add_theme_color_override("font_color", FieldKit.COLOR_INK)
-	money_label.add_theme_stylebox_override("normal", FieldKit.create_hud_paper_style(FieldKit.PAPER_TAG, 14.0, 5.0))
+	FieldKit.style_hud_text(money_label)
 	money_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	money_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	money_label.offset_left = 20.0

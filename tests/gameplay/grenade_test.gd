@@ -39,6 +39,7 @@ func run_tests() -> Variant:
 	test_switching_away_while_cooking_drops_it()
 	await test_throw_charge_bar()
 	test_sound_wiring()
+	test_held_looks_like_thrown()
 	fixture.dispose()
 	return true
 
@@ -486,6 +487,23 @@ func nearest_part_distance(player: Node, point: Vector3) -> float:
 		if hitbox.is_in_group("player_hitboxes"):
 			nearest = minf(nearest, fixture.explosion_service.distance_to_hitbox(point, hitbox))
 	return nearest
+
+
+## The grenade in hand is the one that flies, at the same size: the hand mount scales what it holds.
+func test_held_looks_like_thrown() -> void:
+	var player_scene: Node = (load("res://scenes/player/player.tscn") as PackedScene).instantiate()
+	var mount := player_scene.get_node("View/Hands/HandMount") as Node3D
+	for kind: String in ["frag", "smoke"]:
+		var held: Node3D = (load("res://scenes/items/%s_grenade_held.tscn" % kind) as PackedScene).instantiate()
+		var thrown: Node3D = (load("res://scenes/weapons/%s_grenade.tscn" % kind) as PackedScene).instantiate()
+		var held_body := held.get_node("Body") as Node3D
+		var thrown_body := thrown.get_node("Body") as Node3D
+		expect_eq(held_body.scene_file_path, thrown_body.scene_file_path, "the held %s grenade is the thrown one's model" % kind)
+		var held_scale := (mount.transform * held.transform * held_body.transform).basis.get_scale()
+		expect_vec3_near(held_scale, thrown_body.scale, 0.01, "at the same size")
+		held.free()
+		thrown.free()
+	player_scene.free()
 
 
 ## The grenade sounds live as AudioStreamPlayer3D nodes in the scenes, each with its own file.

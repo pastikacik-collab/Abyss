@@ -1,0 +1,73 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Shell"]
+albedo_color = Color(0.25882354, 0.30980393, 0.08235294, 1)
+roughness = 0.8
+
+[sub_resource type="SphereMesh" id="ShellMesh"]
+material = SubResource("Shell")
+radius = 0.055
+height = 0.14
+
+[sub_resource type="StandardMaterial3D" id="Groove"]
+albedo_color = Color(0.13, 0.16, 0.04, 1)
+roughness = 0.9
+
+[sub_resource type="TorusMesh" id="MiddleGroove"]
+material = SubResource("Groove")
+inner_radius = 0.0515
+outer_radius = 0.0565
+ring_segments = 8
+
+[sub_resource type="TorusMesh" id="OuterGroove"]
+material = SubResource("Groove")
+inner_radius = 0.0455
+outer_radius = 0.0505
+ring_segments = 8
+
+[sub_resource type="StandardMaterial3D" id="Metal"]
+albedo_color = Color(0.4, 0.4, 0.4, 1)
+metallic = 0.3
+roughness = 0.6
+
+[sub_resource type="CylinderMesh" id="FuseMesh"]
+material = SubResource("Metal")
+top_radius = 0.016
+bottom_radius = 0.02
+height = 0.035
+
+[sub_resource type="BoxMesh" id="LeverTopMesh"]
+material = SubResource("Metal")
+size = Vector3(0.045, 0.006, 0.02)
+
+[sub_resource type="BoxMesh" id="LeverMesh"]
+material = SubResource("Metal")
+size = Vector3(0.006, 0.085, 0.02)
+
+[node name="FragGrenadeModel" type="Node3D"]
+
+[node name="Shell" type="MeshInstance3D" parent="."]
+mesh = SubResource("ShellMesh")
+
+[node name="MiddleGroove" type="MeshInstance3D" parent="."]
+mesh = SubResource("MiddleGroove")
+
+[node name="UpperGroove" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.032, 0)
+mesh = SubResource("OuterGroove")
+
+[node name="LowerGroove" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.032, 0)
+mesh = SubResource("OuterGroove")
+
+[node name="Fuse" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.08, 0)
+mesh = SubResource("FuseMesh")
+
+[node name="LeverTop" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.02, 0.099, 0)
+mesh = SubResource("LeverTopMesh")
+
+[node name="Lever" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.9659258, -0.258819, 0, 0.258819, 0.9659258, 0, 0, 0, 1, 0.054, 0.058, 0)
+mesh = SubResource("LeverMesh")

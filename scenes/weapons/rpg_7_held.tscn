@@ -13,3 +13,6 @@ transform = Transform3D(-3.4969123e-08, 0, -0.80000037, 0, 0.80000037, 0, 0.8000
 
 [node name="LoadedRocket" parent="Model" unique_id=823004445 instance=ExtResource("3_rocket")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.066, -0.49)
+
+[node name="front_sight" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1765, 0.2794, -0.0341)

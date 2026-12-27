@@ -1,5 +1,5 @@
 extends Control
-## The local player's health on a paper card in the corner: a standing figure seen from behind (its left is
+## The local player's health in the corner: a standing figure seen from behind (its left is
 ## your left) whose body parts turn
 ## from green through yellow to red as they lose health, and black once destroyed. A bleeding part
 ## has a blood drop on it, three for a heavy bleed. Worn body armor is a box on the thorax and a
@@ -11,13 +11,16 @@ const COLOR_HALF := Color(0.9, 0.66, 0.13)
 const COLOR_LOW := Color(0.74, 0.12, 0.08)
 const COLOR_DESTROYED := Color(0.06, 0.06, 0.05)
 const COLOR_EDGE := FieldKit.COLOR_INK
+## Around what is black or may be empty, which would be lost against a dark scene.
+const COLOR_LIGHT_EDGE := Color(FieldKit.COLOR_LIGHT_TEXT, 0.8)
 const COLOR_BLOOD := Color(0.6, 0.04, 0.03)
-## Room between the edge of the card and what's drawn on it.
-const CARD_MARGIN := Vector2(8.0, 10.0)
+## Room between the edge of the control and what's drawn in it.
+const MARGIN := Vector2(8.0, 10.0)
 ## The blood meter: a drop under the figure, with the litres next to it.
 const METER_CENTER := Vector2(-46.0, 432.0)
 const METER_RADIUS := 18.0
 const METER_FONT_SIZE := 34
+const METER_EDGE_SIZE := 14
 const DROP_RADIUS := 8.0
 ## Worn body armor.
 const ARMOR_RECT := Rect2(-29.0, 86.0, 58.0, 46.0)
@@ -61,7 +64,6 @@ const RIGHT_LEG: PackedVector2Array = [
 var health_component: HealthComponent
 var bleeding_component: BleedingComponent
 var armor_component: ArmorComponent
-var card: StyleBoxTexture = FieldKit.create_hud_paper_style(FieldKit.PAPER_CARD, 0.0, 0.0)
 
 
 func _init() -> void:
@@ -132,10 +134,9 @@ static func get_part_outline(part_name: String) -> PackedVector2Array:
 func _draw() -> void:
 	if not is_instance_valid(health_component):
 		return
-	draw_style_box(card, Rect2(Vector2.ZERO, size))
-	var space := size - CARD_MARGIN * 2.0
+	var space := size - MARGIN * 2.0
 	var fit := minf(space.x / DESIGN_SIZE.x, space.y / DESIGN_SIZE.y)
-	draw_set_transform(Vector2(size.x * 0.5, CARD_MARGIN.y), 0.0, Vector2(fit, fit))
+	draw_set_transform(Vector2(size.x * 0.5, MARGIN.y), 0.0, Vector2(fit, fit))
 	var outlines: Dictionary[String, PackedVector2Array] = {}
 	for part_name in HealthComponent.BODY_PART_NAMES:
 		var closed := get_part_outline(part_name)
@@ -147,7 +148,12 @@ func _draw() -> void:
 			float(health_component.body_part_maximums.get(part_name, 0.0))
 		)
 		draw_colored_polygon(get_part_outline(part_name), color)
-		draw_polyline(outlines[part_name], COLOR_EDGE, 2.5, true)
+		if color != COLOR_DESTROYED:
+			draw_polyline(outlines[part_name], COLOR_EDGE, 2.5, true)
+	# On top, so the neighbours' dark edges don't cover them.
+	for part_name in HealthComponent.BODY_PART_NAMES:
+		if float(health_component.body_part_health.get(part_name, 0.0)) <= 0.0:
+			draw_polyline(outlines[part_name], COLOR_LIGHT_EDGE, 2.5, true)
 	if is_instance_valid(armor_component):
 		draw_armor("torso", get_armor_outline())
 		draw_armor("head", get_helmet_outline())
@@ -222,6 +228,8 @@ func draw_blood_meter(liters: float, maximum: float) -> void:
 	for shape in get_meter_fill(liters / maximum if maximum > 0.0 else 0.0):
 		draw_colored_polygon(shape, COLOR_BLOOD)
 	outline.append(outline[0])
-	draw_polyline(outline, COLOR_EDGE, 2.5, true)
+	draw_polyline(outline, COLOR_LIGHT_EDGE, 2.5, true)
 	var baseline := Vector2(METER_CENTER.x + METER_RADIUS + 12.0, METER_CENTER.y + 8.0)
-	draw_string(FieldKit.FONT_FIGURES, baseline, "%.1f L" % liters, HORIZONTAL_ALIGNMENT_LEFT, -1.0, METER_FONT_SIZE, FieldKit.COLOR_INK)
+	var text := "%.1f L" % liters
+	draw_string_outline(FieldKit.FONT_FIGURES, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, METER_FONT_SIZE, METER_EDGE_SIZE, FieldKit.COLOR_HUD_EDGE)
+	draw_string(FieldKit.FONT_FIGURES, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, METER_FONT_SIZE, FieldKit.COLOR_LIGHT_TEXT)

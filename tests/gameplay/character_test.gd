@@ -1,6 +1,8 @@
 extends "res://tests/test_case.gd"
 ## The rigged body: hitboxes that follow the bones, the head and hands meeting the view, the actions.
 
+## How far the model's eyes are from the middle of the face.
+const RIGHT_EYE_OFFSET := 0.065
 const LIMBS: Array[String] = ["left_arm", "right_arm", "left_leg", "right_leg"]
 
 var fixture: RefCounted
@@ -14,6 +16,7 @@ func run_tests() -> Variant:
 	await test_hitboxes_follow_the_animation()
 	await test_limb_hits()
 	await test_body_meets_the_view()
+	await test_aiming_pose()
 	await test_view_is_steady()
 	await test_turning_on_the_spot()
 	await test_jump_and_landing()
@@ -135,6 +138,47 @@ func test_body_meets_the_view() -> void:
 						var point := mount * (CharacterPose.GRIP_POINT if side == "Right" else pose.support_point)
 						expect(elbow.distance_to(point) < 0.72, "the %s hand reaches the gun: %s" % [side.to_lower(), pose_name])
 	player.free()
+
+
+## Aiming a gun with a stock, the face is beside it with the cheek down; a pistol is held out in
+## front of the face instead, with bent arms. Either way the sights are on the centre of the view.
+func test_aiming_pose() -> void:
+	var player := await spawn()
+	var equipment := player.get_node("Equipment") as EquipmentController
+	var inventory := player.get_node("Inventory") as ItemContainer
+	var skeleton: Skeleton3D = player.body.get_skeleton()
+	for item_id: String in ["rifle_ar15", "rifle_ak74m", "smg_mp5sd", "launcher_rpg7", "pistol_makarov", "pistol_glock17"]:
+		var is_pistol := item_id.begins_with("pistol")
+		var slot := 2 if is_pistol else 0
+		inventory.set_slot(slot, item_id)
+		inventory.select_slot(slot)
+		await settle(20)
+		var item := equipment.get_current()
+		expect(item != null and item.item.id == item_id, "%s is in hand" % item_id)
+		if item == null:
+			continue
+		for aiming: bool in [false, true]:
+			player.set_ads_active(aiming)
+			await settle(60)
+			var to_view: Transform3D = player.view.global_transform.affine_inverse()
+			var head := (skeleton.get_node("HeadBone") as Node3D).global_transform
+			var facing := head.basis * skeleton.get_bone_global_rest(skeleton.find_bone("Head")).basis.inverse()
+			var face := to_view * (head.origin + facing * CharacterPose.EYE_IN_HEAD)
+			if aiming and not is_pistol:
+				expect_near(face.x + RIGHT_EYE_OFFSET, 0.0, 0.03, "aiming the %s, the right eye is behind the sights" % item_id)
+			else:
+				expect(absf(face.x) < 0.05, "the head is straight behind the view with the %s (%.2f)" % [item_id, face.x])
+			if is_pistol:
+				var grip := to_view * (item.get_node("grip_hand") as Node3D).global_position
+				expect(grip.z > -0.56 and grip.z < -0.4, "the %s is held close (%.2f m)" % [item_id, -grip.z])
+		var sight := to_local_view(player, item.get_node("front_sight") as Node3D)
+		expect(Vector2(sight.x, sight.y).length() < 0.005, "the %s's front sight is on the centre of the view" % item_id)
+		player.set_ads_active(false)
+	player.free()
+
+
+func to_local_view(player: Node3D, node: Node3D) -> Vector3:
+	return (player.get("view") as Node3D).global_transform.affine_inverse() * node.global_position
 
 
 ## The eye depends on aim, crouch and lean, never on what the body's animation is doing.

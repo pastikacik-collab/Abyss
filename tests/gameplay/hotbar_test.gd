@@ -92,6 +92,8 @@ func test_hotbar_ui() -> void:
 	hotbar.set_slot(3, "vest")
 	expect_eq(item_labels.size(), 3, "armor doesn't show in the hotbar")
 
+	expect(not ui.get("ammo_label").get_theme_stylebox("normal") is StyleBoxTexture, "the ammo is written straight over the game")
+
 	ui.call("bind_hotbar", null)
 	expect(not ui.visible, "unbinding should hide the hotbar UI")
 	hotbar.select_slot(1)

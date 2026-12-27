@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Shell"]
+albedo_color = Color(0.25882354, 0.30980393, 0.08235294, 1)
+metallic = 0.3
+
+[sub_resource type="CylinderMesh" id="ShellMesh"]
+material = SubResource("Shell")
+top_radius = 0.04
+bottom_radius = 0.04
+height = 0.16
+
+[sub_resource type="StandardMaterial3D" id="Metal"]
+albedo_color = Color(0.4, 0.4, 0.4, 1)
+
+[sub_resource type="BoxMesh" id="CapMesh"]
+material = SubResource("Metal")
+size = Vector3(0.0264, 0.0335, 0.02)
+
+[node name="SmokeGrenadeModel" type="Node3D"]
+
+[node name="Shell" type="MeshInstance3D" parent="."]
+mesh = SubResource("ShellMesh")
+
+[node name="Cap" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0032, 0.0921, 0)
+mesh = SubResource("CapMesh")

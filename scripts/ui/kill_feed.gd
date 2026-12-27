@@ -1,6 +1,6 @@
 class_name KillFeed
 extends CanvasLayer
-## Top right: who killed whom, each name in its team's pen colour, on a small paper tag. The newest
+## Top right: who killed whom, each name in its team's colour, straight over the game. The newest
 ## kill is at the bottom; a kill stays a few seconds, and only the last few are shown.
 
 const SHOW_SECONDS := 6.0
@@ -36,7 +36,7 @@ func add_kill(killer_name: String, killer_team: int, victim_name: String, victim
 	entry.name = "Kill"
 	entry.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	entry.size_flags_horizontal = Control.SIZE_SHRINK_END
-	entry.add_theme_stylebox_override("panel", FieldKit.create_hud_paper_style(FieldKit.PAPER_TAG, 12.0, 4.0))
+	entry.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	entry.add_child(row)
@@ -77,6 +77,5 @@ static func create_name(text: String, team_id: int, node_name: String) -> Label:
 	label.text = text
 	label.add_theme_font_override("font", FieldKit.FONT_TITLE)
 	label.add_theme_font_size_override("font_size", FONT_SIZE)
-	label.add_theme_color_override("font_color", FieldKit.get_pen_color(team_id))
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	FieldKit.style_hud_text(label, FieldKit.get_hud_color(team_id))
 	return label
