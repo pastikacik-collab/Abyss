@@ -59,11 +59,11 @@ const KNIFE_HANDS := Vector3(0.2, -0.32, -0.4)
 ## Seen by everyone else a fighting stance: the elbow low by the side, the forearm up in front of
 ## the chest and the blade pointing up and forward (the knife drops its first-person tilt then:
 ## Knife.is_seen_first_person); the other hand is up in guard. Turn in degrees: pitch, yaw, roll.
-const KNIFE_WORLD_HANDS := Vector3(0.36, -0.56, -0.3)
+const KNIFE_WORLD_HANDS := Vector3(0.52, -0.56, -0.24)
 const KNIFE_WORLD_TURN := Vector3(40.0, -10.0, 0.0)
 ## The guard hand's palm, seen from the eye, and where its fingers and thumb point.
-const KNIFE_GUARD_PALM := Vector3(0.0, -0.5, -0.45)
-const KNIFE_GUARD_FINGERS := Vector3(0.25, 0.8, -0.5)
+const KNIFE_GUARD_PALM := Vector3(-0.34, -0.5, -0.36)
+const KNIFE_GUARD_FINGERS := Vector3(0.0, 0.8, -0.5)
 const KNIFE_GUARD_THUMB := Vector3(0.2, 0.3, 1.0)
 ## The right shoulder, seen from the eye. A swing seen by others keeps the hand within the
 ## straight arm's reach of it (about 0.84 m to the wrist), so a thrust straightens the arm
@@ -243,7 +243,18 @@ func place_hands(rest: Vector3) -> Transform3D:
 	turn = swing.basis * turn
 	if hold == Hold.KNIFE and not is_first_person:
 		origin = KNIFE_WORLD_SHOULDER + (origin - KNIFE_WORLD_SHOULDER).limit_length(KNIFE_WORLD_REACH)
+		# The stance stays in front of the chest whether the player looks up or down.
+		var level := get_level_turn()
+		origin = level * origin
+		turn = level * turn
 	return Transform3D(turn, origin)
+
+
+## From a level view to the eye's: turns back how far the player looks up or down.
+func get_level_turn() -> Basis:
+	if eye == null:
+		return Basis.IDENTITY
+	return Basis(Vector3.RIGHT, -eye.transform.basis.get_euler().x)
 
 
 ## How far a knife swing has moved and turned the hands, seen from the eye; none between swings.
@@ -283,7 +294,8 @@ func _process_modification_with_delta(delta: float) -> void:
 		var mount := to_skeleton * grip_mount.global_transform
 		place_arms(skeleton, Transform3D(mount.basis.orthonormalized(), mount.origin))
 	if guard_weight > 0.0:
-		reach(skeleton, "Left", view * KNIFE_GUARD_PALM, view.basis * KNIFE_GUARD_FINGERS, view.basis * KNIFE_GUARD_THUMB, guard_weight)
+		var level := Transform3D(view.basis * get_level_turn(), view.origin)
+		reach(skeleton, "Left", level * KNIFE_GUARD_PALM, level.basis * KNIFE_GUARD_FINGERS, level.basis * KNIFE_GUARD_THUMB, guard_weight)
 	play_hand_actions(skeleton, view)
 
 
