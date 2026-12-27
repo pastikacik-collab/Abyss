@@ -65,6 +65,9 @@ const KNIFE_WORLD_TURN := Vector3(40.0, -10.0, 0.0)
 const KNIFE_GUARD_PALM := Vector3(-0.34, -0.5, -0.36)
 const KNIFE_GUARD_FINGERS := Vector3(0.0, 0.8, -0.5)
 const KNIFE_GUARD_THUMB := Vector3(0.2, 0.3, 1.0)
+## Where the elbows point in the knife stance, seen from a level eye (the right one; the left
+## is mirrored).
+const KNIFE_ELBOW_POLE := Vector3(0.6, -1.0, -0.4)
 ## The right shoulder, seen from the eye. A swing seen by others keeps the hand within the
 ## straight arm's reach of it (about 0.84 m to the wrist), so a thrust straightens the arm
 ## instead of stretching it.
@@ -122,6 +125,8 @@ var stab_time_left: float = 0.0
 var right_weight: float = 0.0
 var left_weight: float = 0.0
 var guard_weight: float = 0.0
+## Skeleton space: a level view's turn (see get_level_turn), set each frame.
+var level_basis := Basis.IDENTITY
 
 
 ## The item in hand. It may carry "grip_hand" and "support_hand" markers for the two hands.
@@ -289,12 +294,13 @@ func _process_modification_with_delta(delta: float) -> void:
 	guard_weight = move_toward(guard_weight, 1.0 if guarding else 0.0, HOLD_BLEND_SPEED * delta)
 	var to_skeleton := skeleton.global_transform.affine_inverse()
 	var view := (to_skeleton * eye.global_transform).orthonormalized()
+	level_basis = view.basis * get_level_turn()
 	bend_spine(skeleton, view)
 	if grip_mount != null and right_weight > 0.0:
 		var mount := to_skeleton * grip_mount.global_transform
 		place_arms(skeleton, Transform3D(mount.basis.orthonormalized(), mount.origin))
 	if guard_weight > 0.0:
-		var level := Transform3D(view.basis * get_level_turn(), view.origin)
+		var level := Transform3D(level_basis, view.origin)
 		reach(skeleton, "Left", level * KNIFE_GUARD_PALM, level.basis * KNIFE_GUARD_FINGERS, level.basis * KNIFE_GUARD_THUMB, guard_weight)
 	play_hand_actions(skeleton, view)
 
@@ -400,6 +406,8 @@ func reach(skeleton: Skeleton3D, side: String, palm: Vector3, fingers: Vector3, 
 	var chest := skeleton.get_bone_global_pose(skeleton.find_bone("Chest")).basis
 	var outward := -1.0 if side == "Left" else 1.0
 	var pole := chest * Vector3(0.55 * outward, -1.0, 0.25)
+	# In the knife stance the elbows point down and out to the sides, each its own way.
+	pole = pole.lerp(level_basis * KNIFE_ELBOW_POLE * Vector3(outward, 1.0, 1.0), guard_weight)
 	pole = (pole - along * pole.dot(along)).normalized()
 	var cosine := (upper_length * upper_length + distance * distance - lower_length * lower_length) / (2.0 * upper_length * distance)
 	var bend := acos(clampf(cosine, -1.0, 1.0))
