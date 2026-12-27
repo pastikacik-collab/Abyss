@@ -165,3 +165,6 @@ func test_hits_players() -> void:
 		if float(health.body_part_health.get(part, 0.0)) < float(before[part]):
 			hurt = true
 	expect(hurt or health.current_health <= 0.0, "and hurts it")
+	expect((victim.get_node("State") as PlayerState).is_active(), "one hit doesn't kill")
+	expect(knife.stab_damage > knife.slash_damage, "a stab hurts a little more than a slash")
+	expect(knife.stab_damage * 2.0 <= health.head_max_health, "even a stab to the head (x2) leaves it alive")

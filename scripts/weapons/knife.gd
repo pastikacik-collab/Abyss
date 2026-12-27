@@ -9,8 +9,10 @@ extends Equippable
 ## Scene: Model holds the M9 Bayonet model (CREDITS.md), its handle at the origin and its blade
 ## along +X, which the hand mount turns to point forward.
 
-@export var slash_damage: float = 35.0
-@export var stab_damage: float = 65.0
+## No single hit kills: a stab to the head (x2) takes it to exactly 0 (HealthComponent: a vital
+## part at 0 survives until the next hit).
+@export var slash_damage: float = 17.0
+@export var stab_damage: float = 20.0
 ## Seconds before the next swing.
 @export var slash_cooldown: float = 0.45
 @export var stab_cooldown: float = 1.0
