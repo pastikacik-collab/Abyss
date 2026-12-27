@@ -1,7 +1,7 @@
 class_name StaminaComponent
 extends Node
 ## Server-owned stamina of one player. Sprinting drains it; after a short rest it fills up again.
-## Run dry and the player is out of breath: no sprinting until it is back to recover_fraction.
+## Run dry and the player is out of breath: no sprinting until it is back to recover_fraction (full).
 ## Only the owner is sent it, for the HUD.
 
 signal stamina_changed(current: float, maximum: float, is_exhausted: bool)
@@ -10,13 +10,13 @@ signal stamina_changed(current: float, maximum: float, is_exhausted: bool)
 const SEND_INTERVAL := 0.1
 
 @export var maximum_stamina: float = 100.0
-## A full bar lasts maximum_stamina / sprint_drain_per_second seconds of sprinting (6 s).
-@export var sprint_drain_per_second: float = 16.0
-## An empty bar fills in maximum_stamina / regen_per_second seconds (5 s), after regen_delay.
-@export var regen_per_second: float = 20.0
+## A full bar lasts maximum_stamina / sprint_drain_per_second seconds of sprinting (4 s).
+@export var sprint_drain_per_second: float = 25.0
+## An empty bar fills in maximum_stamina / regen_per_second seconds (4 s), after regen_delay.
+@export var regen_per_second: float = 25.0
 @export var regen_delay: float = 1.0
 ## Out of breath, sprinting comes back once stamina is up to this share of the maximum.
-@export_range(0.0, 1.0, 0.05) var recover_fraction: float = 0.3
+@export_range(0.0, 1.0, 0.05) var recover_fraction: float = 1.0
 
 var current_stamina: float = 100.0
 var is_exhausted: bool = false

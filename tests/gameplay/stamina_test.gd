@@ -1,7 +1,7 @@
 extends "res://tests/test_case.gd"
-## Stamina: sprinting drains it and runs it dry, then the player is out of breath and walks until
-## it has filled back up some way; it fills only after a short rest, a respawn fills it, and the
-## HUD bar shows it.
+## Stamina: sprinting drains it (4 s) and runs it dry, then the player is out of breath and walks
+## until it is full again (4 s); used only partly it can sprint again at once; it fills only after a
+## short rest, a respawn fills it, and the HUD bar shows it.
 
 const STEP := 1.0 / 60.0
 
@@ -27,11 +27,12 @@ func test_component() -> void:
 	stamina.tick(stamina.regen_delay * 0.5, false)
 	stamina.tick(0.5, false)
 	expect(stamina.current_stamina > stamina.maximum_stamina - stamina.sprint_drain_per_second, "after a short rest it fills")
+	expect(stamina.can_sprint(), "used only partly, sprinting goes on at once")
 	var seconds := 0.0
 	while stamina.can_sprint() and seconds < 30.0:
 		stamina.tick(STEP, true)
 		seconds += STEP
-	expect_near(seconds, stamina.maximum_stamina / stamina.sprint_drain_per_second, 0.6, "a full bar lasts about 6 s of sprinting")
+	expect_near(seconds, stamina.maximum_stamina / stamina.sprint_drain_per_second, 0.6, "a full bar lasts %d s of sprinting" % roundi(stamina.maximum_stamina / stamina.sprint_drain_per_second))
 	expect(stamina.is_exhausted, "run dry, the player is out of breath")
 	for step in range(roundi((stamina.regen_delay + 0.5) / STEP)):
 		stamina.tick(STEP, false)
@@ -101,16 +102,30 @@ func test_bar() -> void:
 	var bar := StaminaBar.new()
 	root.add_child(bar)
 	bar.track(stamina)
+	bar.full_time = StaminaBar.FULL_LINGER
 	bar.refresh()
 	expect(not bar.visible, "a full bar is hidden")
 	stamina.current_stamina = stamina.maximum_stamina * 0.4
 	bar.refresh()
-	expect(bar.visible, "it shows once used")
-	expect_near(bar.bar.value, 0.4, 0.001, "how much is left")
-	expect_eq(bar.fill_style.bg_color, StaminaBar.COLOR_FILL, "in light ink")
+	expect(bar.visible and is_equal_approx(bar.modulate.a, 1.0), "it shows once used")
+	expect_near(bar.shown_fraction, 0.4, 0.001, "how much is left")
+	expect_eq(bar.figure.text, "40%", "also as a figure")
+	expect_eq(bar.title.text, StaminaBar.TEXT_STAMINA, "under its name")
+	expect_eq(bar.get_fill_color(), StaminaBar.COLOR_FILL, "in light ink")
+	stamina.current_stamina = stamina.maximum_stamina * 0.2
+	bar.refresh()
+	expect_eq(bar.get_fill_color(), StaminaBar.COLOR_LOW, "amber when low")
 	stamina.is_exhausted = true
 	bar.refresh()
-	expect_eq(bar.fill_style.bg_color, StaminaBar.COLOR_EXHAUSTED, "red while out of breath")
+	expect_eq(bar.title.text, StaminaBar.TEXT_EXHAUSTED, "out of breath it says so")
+	expect(bar.get_fill_color().r > bar.get_fill_color().g * 2.0, "in red")
+	stamina.is_exhausted = false
+	stamina.current_stamina = stamina.maximum_stamina
+	bar.refresh(0.1)
+	expect(bar.is_showing(), "back to full it stays a moment")
+	for step in range(60):
+		bar.refresh(STEP)
+	expect(not bar.visible, "then fades away")
 	bar.track(null)
 	bar.refresh()
 	expect(not bar.visible, "nothing with no player")
