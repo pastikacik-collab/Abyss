@@ -1,8 +1,9 @@
 extends CharacterBody3D
 ## Server-simulated player. Clients send bounded input and interpolate server state.
 
-const MOVE_SPEED := 6.0
-const SPRINT_SPEED := 9.0
+## Walk, sprint and crouch speeds in m/s.
+const MOVE_SPEED := 4.8
+const SPRINT_SPEED := 7.2
 const GRAVITY := 24.0
 const INPUT_SEND_INTERVAL := 1.0 / 30.0
 const STATE_SEND_INTERVAL := 1.0 / 20.0
@@ -12,7 +13,7 @@ const MAX_AIM_PITCH := deg_to_rad(80.0)
 const ADS_BLEND_SPEED := 3.0
 const LEAN_BLEND_SPEED := 4.0
 const CROUCH_BLEND_SPEED := 5.0
-const CROUCH_SPEED := 3.0
+const CROUCH_SPEED := 2.4
 ## m/s²: a run takes about 0.12 s to reach full speed and 0.1 s to stop.
 const GROUND_ACCELERATION := 50.0
 const GROUND_DECELERATION := 60.0
