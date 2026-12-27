@@ -56,10 +56,14 @@ const SMALL_ITEM_HANDS := Vector3(0.27, -0.42, -0.52)
 const REACH_POINT := Vector3(-0.06, -0.22, -0.72)
 ## Where a knife is held, seen from the eye: low on the right, the blade in view.
 const KNIFE_HANDS := Vector3(0.2, -0.32, -0.4)
-## Seen by everyone else the knife is held lower, in front of the chest, the blade turned from
+## Seen by everyone else the arm hangs straight, angled forward and down from the shoulder (an arm
+## is about 0.84 m to the wrist), the blade turned from
 ## upright (where its owner sees it) to forward. Turn in degrees: pitch, yaw, roll.
-const KNIFE_WORLD_HANDS := Vector3(0.18, -0.55, -0.36)
-const KNIFE_WORLD_TURN := Vector3(-38.0, -20.0, 0.0)
+const KNIFE_WORLD_HANDS := Vector3(0.12, -0.98, -0.59)
+const KNIFE_WORLD_TURN := Vector3(-22.0, -20.0, 0.0)
+## The right shoulder, seen from the eye. A swing seen by others keeps the hand within the
+## straight arm's reach of it, so a thrust raises the arm instead of stretching it.
+const KNIFE_WORLD_SHOULDER := Vector3(0.21, -0.465, 0.2)
 ## Knife swings, as keys [fraction of the swing, hands offset from KNIFE_HANDS, turn in degrees
 ## (pitch, yaw, roll)], eased between. A slash draws back to the right and cuts across down to
 ## the left; a stab pulls back and thrusts at the middle of the view, the point kept above the fist
@@ -230,6 +234,9 @@ func place_hands(rest: Vector3) -> Transform3D:
 	var swing := get_knife_swing()
 	origin += swing.origin
 	turn = swing.basis * turn
+	if hold == Hold.KNIFE and not is_first_person:
+		var reach := (KNIFE_WORLD_HANDS - KNIFE_WORLD_SHOULDER).length()
+		origin = KNIFE_WORLD_SHOULDER + (origin - KNIFE_WORLD_SHOULDER).limit_length(reach)
 	return Transform3D(turn, origin)
 
 
