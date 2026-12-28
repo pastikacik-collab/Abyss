@@ -33,6 +33,7 @@ var main_menu: MainMenu
 ## Client: the transport to a server was up in this scene.
 var joined_server: bool = false
 var medical_use_bar: MedicalUseBar
+var stamina_bar: StaminaBar
 var player_names: Dictionary[int, String] = {}
 var player_stats: Dictionary[int, Dictionary] = {}
 ## Command-line join target; retried a few times so clients can start before the server.
@@ -102,6 +103,9 @@ func _ready() -> void:
 	match_director.match_state_changed.connect(_on_match_state_changed)
 	match_director.match_started.connect(reset_player_stats)
 	match_hud.bind_director(match_director)
+	stamina_bar = StaminaBar.new()
+	stamina_bar.name = "StaminaBar"
+	$HUD.add_child(stamina_bar)
 	if DisplayServer.get_name() != "headless":
 		spectator = SpectatorCamera.new()
 		spectator.name = "SpectatorCamera"
@@ -509,6 +513,8 @@ func submit_player_name(requested_name: String) -> void:
 func record_player_elimination(killer_peer_id: int, eliminated_peer_id: int) -> void:
 	if not multiplayer.is_server():
 		return
+	# What killed them, for the kill money (the registry read it before the body went).
+	var source := players.last_kill_source
 	if not player_stats.has(eliminated_peer_id):
 		player_stats[eliminated_peer_id] = {"kills": 0, "deaths": 0}
 	player_stats[eliminated_peer_id]["deaths"] = int(player_stats[eliminated_peer_id]["deaths"]) + 1
@@ -517,7 +523,7 @@ func record_player_elimination(killer_peer_id: int, eliminated_peer_id: int) -> 
 			player_stats[killer_peer_id] = {"kills": 0, "deaths": 0}
 		var kill_credit := match_director.get_kill_credit(killer_peer_id, eliminated_peer_id)
 		player_stats[killer_peer_id]["kills"] = int(player_stats[killer_peer_id]["kills"]) + kill_credit
-		match_director.record_kill(killer_peer_id, eliminated_peer_id, kill_credit)
+		match_director.record_kill(killer_peer_id, eliminated_peer_id, kill_credit, source)
 	broadcast_kill(killer_peer_id, eliminated_peer_id)
 	refresh_scoreboard()
 
@@ -1187,6 +1193,8 @@ func update_body_part_health_display() -> void:
 	var bleeding := local_player.get_node_or_null("Bleeding") as BleedingComponent if local_player != null else null
 	var armor := local_player.get_node_or_null("Armor") as ArmorComponent if local_player != null else null
 	body_part_health_display.call("track", health, bleeding, armor)
+	if stamina_bar != null:
+		stamina_bar.track(local_player.get_node_or_null("Stamina") as StaminaComponent if local_player != null else null)
 
 
 ## The world loses its colour as the local player loses blood. The HUD keeps its own.

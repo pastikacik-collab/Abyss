@@ -9,6 +9,11 @@ extends Node
 ## A body stops bullets from flying on like armor of this class, but takes their full damage.
 const BODY_CLASS := 2
 
+## Meta on an actor: the source of the last hit that hurt it (a weapon's item id such as
+## "pistol_makarov", or "grenade" or "launcher" for a blast). A kill pays by it, bleeding to death
+## included.
+const LAST_HIT_META := &"last_hit_source"
+
 @onready var players: PlayerRegistry = get_node("../World/Players")
 @onready var match_director: MatchDirector = get_node("../MatchDirector")
 
@@ -19,12 +24,13 @@ func apply_projectile_hit(
 	bullet: BulletInstance,
 	damage_scale: float,
 	attacker_peer_id: int = 0,
-	penetration: float = -1.0
+	penetration: float = -1.0,
+	source: String = ""
 ) -> bool:
 	if bullet == null or bullet.definition == null:
 		return false
 	var penetration_left := penetration if penetration >= 0.0 else bullet.definition.penetration
-	return apply_hitbox_damage(collider, bullet.definition.damage * damage_scale, attacker_peer_id, penetration_left)
+	return apply_hitbox_damage(collider, bullet.definition.damage * damage_scale, attacker_peer_id, penetration_left, source)
 
 
 ## The penetration a bullet has left after going through the actor behind this hitbox, or 0 when
@@ -72,7 +78,9 @@ static func is_damageable_hitbox(hitbox: Node3D) -> bool:
 
 ## Damages whatever a hitbox belongs to. Player body-part hitboxes use their damage multiplier.
 ## Worn armor stops what the penetration can't get through; the default ignores armor.
-func apply_hitbox_damage(collider: Object, base_damage: float, attacker_peer_id: int = 0, penetration: float = INF) -> bool:
+func apply_hitbox_damage(
+	collider: Object, base_damage: float, attacker_peer_id: int = 0, penetration: float = INF, source: String = ""
+) -> bool:
 	if not multiplayer.is_server() or collider == null:
 		return false
 	var hitbox := collider as Node3D
@@ -99,6 +107,8 @@ func apply_hitbox_damage(collider: Object, base_damage: float, attacker_peer_id:
 		damage_applied = health.apply_damage(final_damage)
 	if not damage_applied:
 		return false
+	# A hit that doesn't say what made it (a knife slash) counts as what the attacker holds.
+	remember_source(target, source if not source.is_empty() else get_held_source(attacker_peer_id))
 	if hitbox.is_in_group("player_hitboxes"):
 		print("%s hit %s for %.1f damage (x%.2f)" % [hitbox.name, target.name, final_damage, multiplier])
 	var bleeding := target.get_node_or_null("Bleeding") as BleedingComponent
@@ -117,7 +127,7 @@ func apply_bleed_damage(target: Node3D, body_part: String, amount: float, attack
 
 
 ## Drops one player body part to 0 health (a blast); lethal for the head and torso. Returns false if nothing changed.
-func destroy_hitbox_body_part(hitbox: Node3D, attacker_peer_id: int = 0) -> bool:
+func destroy_hitbox_body_part(hitbox: Node3D, attacker_peer_id: int = 0, source: String = "") -> bool:
 	if not multiplayer.is_server() or hitbox == null:
 		return false
 	var target := resolve_hitbox_target(hitbox)
@@ -126,17 +136,19 @@ func destroy_hitbox_body_part(hitbox: Node3D, attacker_peer_id: int = 0) -> bool
 		return false
 	if not health.destroy_body_part(get_hitbox_body_part(hitbox)):
 		return false
+	remember_source(target, source)
 	finish_hit(target, attacker_peer_id)
 	return true
 
 
 ## Takes a bot (or any other actor) straight to elimination.
-func kill_actor(target: Node3D, attacker_peer_id: int = 0) -> bool:
+func kill_actor(target: Node3D, attacker_peer_id: int = 0, source: String = "") -> bool:
 	if not multiplayer.is_server() or target == null:
 		return false
 	var health := target.get_node_or_null("Health") as HealthComponent
 	if health == null or not can_attacker_damage(target, attacker_peer_id) or not health.kill():
 		return false
+	remember_source(target, source)
 	finish_hit(target, attacker_peer_id)
 	return true
 
@@ -186,3 +198,23 @@ func finish_hit(target: Node3D, attacker_peer_id: int) -> void:
 	else:
 		match_director.eliminate_player(target_state.peer_id)
 		players.eliminate_player(target_state.peer_id, attacker_peer_id)
+
+
+## What last hurt an actor (see LAST_HIT_META); "" when the hit didn't say.
+static func remember_source(target: Node, source: String) -> void:
+	if target != null:
+		target.set_meta(LAST_HIT_META, source)
+
+
+## The source of the last hit on an actor, or "".
+static func get_last_hit_source(target: Node) -> String:
+	return str(target.get_meta(LAST_HIT_META, "")) if target != null else ""
+
+
+## The item id in an attacking player's hand ("knife_m9"), or "".
+func get_held_source(attacker_peer_id: int) -> String:
+	var attacker := players.get_player(attacker_peer_id) if attacker_peer_id != 0 else null
+	var equipment := attacker.get_node_or_null("Equipment") as EquipmentController if attacker != null else null
+	if equipment == null or equipment.inventory == null:
+		return ""
+	return equipment.get_item_in(equipment.inventory.selected_slot)

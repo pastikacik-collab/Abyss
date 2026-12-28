@@ -83,5 +83,5 @@ func explode() -> void:
 	var center := hit_point - direction * BLAST_BACKOFF
 	var explosion_service := get_node_or_null("/root/GameRoot/ExplosionService")
 	if explosion_service != null:
-		explosion_service.call("explode", center, definition, owner_peer_id)
+		explosion_service.call("explode", center, definition, owner_peer_id, "launcher")
 	queue_free()

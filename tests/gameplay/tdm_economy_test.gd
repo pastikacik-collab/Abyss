@@ -1,6 +1,7 @@
 extends "res://tests/test_case.gd"
-## Team Deathmatch money and buying: start money, round and kill rewards, carry-over between
-## rounds, buy time, limits, keeping gear when surviving, and the reset at half time.
+## Team Deathmatch money and buying: start money, round rewards, kill rewards by weapon,
+## carry-over between rounds, buy time, limits, keeping gear when surviving, and the reset at half
+## time.
 
 const GAME_ROOT_STUB_SOURCE := """extends Node3D
 func record_player_elimination(_killer_peer_id: int, _eliminated_peer_id: int) -> void:
@@ -20,6 +21,7 @@ func run_tests() -> Variant:
 	await test_rewards_and_carry_over()
 	await test_half_time_reset()
 	test_loss_bonus()
+	await test_kill_money_by_weapon()
 	await test_admin_prices()
 	await test_admin_money()
 	test_timed_deathmatch_has_no_shop()
@@ -205,12 +207,12 @@ func test_rewards_and_carry_over() -> void:
 	tdm.handle_buy(10, "ammo_9mm")
 	tdm.handle_buy(11, "pistol_glock17")
 	tdm.tick(tdm.phase_ends_msec)
-	director.record_kill(10, 11, director.get_kill_credit(10, 11))
+	director.record_kill(10, 11, director.get_kill_credit(10, 11), "pistol_glock17")
 	kill(fixture, 11)
 	await process_frame
 	expect_eq(tdm.round_winner, Team.Id.RED, "Red wins round 1")
-	var red_money := TeamDeathmatchMode.START_MONEY - 800 + TeamDeathmatchMode.KILL_MONEY + TeamDeathmatchMode.ROUND_WIN_MONEY
-	expect_eq(tdm.get_money(10), red_money, "the winner gets the kill and the win money")
+	var red_money := TeamDeathmatchMode.START_MONEY - 800 + TeamDeathmatchMode.PISTOL_KILL_MONEY + TeamDeathmatchMode.ROUND_WIN_MONEY
+	expect_eq(tdm.get_money(10), red_money, "the winner gets the pistol kill and the win money")
 	expect_eq(tdm.get_money(11), TeamDeathmatchMode.START_MONEY - 700 + TeamDeathmatchMode.ROUND_LOSS_MONEY, "the loser gets the loss money")
 
 	await next_round(tdm)
@@ -259,7 +261,7 @@ func test_loss_bonus() -> void:
 	var tdm := start_tdm(fixture, [10, 11])
 	expect_eq(tdm.get_team_for_player(10), Team.Id.RED, "10 plays Red")
 	expect_eq(tdm.get_team_for_player(11), Team.Id.BLUE, "11 plays Blue")
-	var expected_losses: Array[int] = [1400, 1600, 1800, 2000, 2000]
+	var expected_losses: Array[int] = [1600, 1800, 2000, 2200, 2200]
 	for index in range(expected_losses.size()):
 		expect_eq(paid_for_round(tdm, 11, Team.Id.RED), expected_losses[index], "loss %d in a row pays %d" % [index + 1, expected_losses[index]])
 	expect_eq(tdm.get_money(10), TeamDeathmatchMode.ROUND_WIN_MONEY, "the winners get the win money")
@@ -267,13 +269,70 @@ func test_loss_bonus() -> void:
 
 	expect_eq(paid_for_round(tdm, 11, Team.Id.BLUE), TeamDeathmatchMode.ROUND_WIN_MONEY, "Blue wins one")
 	expect_eq(tdm.loss_streaks[Team.Id.BLUE], 0, "a win resets the streak")
-	expect_eq(tdm.get_money(10), 1400, "Red's first loss pays the base")
-	expect_eq(paid_for_round(tdm, 10, Team.Id.NONE), 1600, "a draw counts as a further loss for Red")
-	expect_eq(tdm.get_money(11), 1400, "and as a first loss for Blue")
+	expect_eq(tdm.get_money(10), 1600, "Red's first loss pays the base")
+	expect_eq(paid_for_round(tdm, 10, Team.Id.NONE), 1800, "a draw counts as a further loss for Red")
+	expect_eq(tdm.get_money(11), 1600, "and as a first loss for Blue")
 
 	tdm.reset_money()
 	expect_eq(tdm.loss_streaks[Team.Id.RED], 0, "a money reset (first round, half time) clears the streaks")
 	expect_eq(tdm.loss_streaks[Team.Id.BLUE], 0, "for both teams")
+	fixture.dispose()
+
+
+## A kill pays by what made it: pistol 500, SMG 600, a rifle (or anything else) 300, a grenade or
+## a knife 1000.
+func test_kill_money_by_weapon() -> void:
+	expect_eq(TeamDeathmatchMode.get_kill_money_key("pistol_makarov"), TeamDeathmatchMode.MONEY_KILL_PISTOL, "the Makarov is a pistol")
+	expect_eq(TeamDeathmatchMode.get_kill_money_key("pistol_glock17"), TeamDeathmatchMode.MONEY_KILL_PISTOL, "so is the Glock")
+	expect_eq(TeamDeathmatchMode.get_kill_money_key("smg_mp5sd"), TeamDeathmatchMode.MONEY_KILL_SMG, "the MP5 is an SMG")
+	expect_eq(TeamDeathmatchMode.get_kill_money_key("rifle_ak74m"), TeamDeathmatchMode.MONEY_KILL_RIFLE, "the AK is a big gun")
+	expect_eq(TeamDeathmatchMode.get_kill_money_key("rifle_ar15"), TeamDeathmatchMode.MONEY_KILL_RIFLE, "so is the AR-15")
+	expect_eq(TeamDeathmatchMode.get_kill_money_key("grenade"), TeamDeathmatchMode.MONEY_KILL_GRENADE, "a frag blast")
+	expect_eq(TeamDeathmatchMode.get_kill_money_key("launcher"), TeamDeathmatchMode.MONEY_KILL_RIFLE, "a rocket pays like a big gun")
+	expect_eq(TeamDeathmatchMode.get_kill_money_key("knife_m9"), TeamDeathmatchMode.MONEY_KILL_KNIFE, "the knife")
+	expect_eq(TeamDeathmatchMode.get_kill_money_key(""), TeamDeathmatchMode.MONEY_KILL_RIFLE, "and so does a kill of unknown cause")
+
+	var fixture := create_fixture()
+	var director: MatchDirector = fixture.match_director
+	var tdm := start_tdm(fixture, [10, 11, 12, 13])
+	tdm.tick(tdm.phase_ends_msec)
+	var enemy := 11 if tdm.get_team_for_player(11) != tdm.get_team_for_player(10) else 12
+	var paid := {
+		"pistol_makarov": TeamDeathmatchMode.PISTOL_KILL_MONEY,
+		"smg_mp5sd": TeamDeathmatchMode.SMG_KILL_MONEY,
+		"rifle_ak74m": TeamDeathmatchMode.RIFLE_KILL_MONEY,
+		"grenade": TeamDeathmatchMode.GRENADE_KILL_MONEY,
+		"knife_m9": TeamDeathmatchMode.KNIFE_KILL_MONEY,
+	}
+	for source: String in paid:
+		var before := tdm.get_money(10)
+		director.record_kill(10, enemy, director.get_kill_credit(10, enemy), source)
+		expect_eq(tdm.get_money(10) - before, int(paid[source]), "a kill with %s pays $%d" % [source, int(paid[source])])
+	var teammate := 13 if tdm.get_team_for_player(13) == tdm.get_team_for_player(10) else 12
+	var money_before := tdm.get_money(10)
+	director.record_kill(10, teammate, director.get_kill_credit(10, teammate), "grenade")
+	expect_eq(tdm.get_money(10), maxi(money_before - TeamDeathmatchMode.TEAM_KILL_MONEY, 0), "a team kill is still fined, whatever made it")
+
+	# A real hit: the source travels with it and the registry reads it when the player dies.
+	var victim: CharacterBody3D = fixture.players.get_player(enemy)
+	var head: Area3D = null
+	for node in victim.find_children("*", "Area3D", true, false):
+		if node.is_in_group("player_hitboxes") and CombatService.get_hitbox_body_part(node) == "head":
+			head = node as Area3D
+	expect(head != null, "the victim has a head hitbox")
+	# A hit that doesn't say what made it (the knife's) counts as what the attacker holds.
+	var attacker_inventory := fixture.players.get_player(10).get_node("Inventory") as ItemContainer
+	for slot in range(attacker_inventory.slots.size()):
+		if attacker_inventory.get_slot_item(slot) == TeamDeathmatchMode.ROUND_PISTOL_ID:
+			attacker_inventory.select_slot(slot)
+	var held := fixture.combat_service.get_held_source(10) as String
+	expect(not held.is_empty(), "the attacker holds something (%s)" % held)
+	if head != null:
+		fixture.combat_service.apply_hitbox_damage(head, 1.0, 10)
+		expect_eq(CombatService.get_last_hit_source(victim), held, "a hit with no source is put down to it")
+		expect(fixture.combat_service.apply_hitbox_damage(head, 1000.0, 10, INF, "smg_mp5sd"), "an SMG headshot lands")
+		expect_eq(CombatService.get_last_hit_source(victim), "", "the dead body forgets what hit it")
+		expect_eq(fixture.players.last_kill_source, "smg_mp5sd", "the kill is known to be an SMG kill")
 	fixture.dispose()
 
 
@@ -314,18 +373,18 @@ func test_admin_money() -> void:
 	var states: Array[Dictionary] = []
 	director.match_state_changed.connect(func(state: Dictionary) -> void: states.append(state))
 	var tdm := start_tdm(fixture, [10, 11])
-	expect_eq(director.get_money_setting(TeamDeathmatchMode.MONEY_KILL), TeamDeathmatchMode.KILL_MONEY, "a kill pays the default")
-	expect_eq(int((states.back().money_settings as Dictionary)["kill"]), TeamDeathmatchMode.KILL_MONEY, "the state carries the money rules")
+	expect_eq(director.get_money_setting(TeamDeathmatchMode.MONEY_KILL_RIFLE), TeamDeathmatchMode.RIFLE_KILL_MONEY, "a rifle kill pays the default")
+	expect_eq(int((states.back().money_settings as Dictionary)["kill_rifle"]), TeamDeathmatchMode.RIFLE_KILL_MONEY, "the state carries the money rules")
 	expect_eq((states.back().money_settings as Dictionary).size(), TeamDeathmatchMode.MONEY_SETTINGS.size(), "all of them")
 
-	expect(director.set_money_setting(&"kill", 1000), "the admin raises the kill money mid-round")
+	expect(director.set_money_setting(&"kill_rifle", 1000), "the admin raises the rifle kill money mid-round")
 	expect(director.set_money_setting(&"round_win", 500), "and lowers the win money")
 	expect(director.set_money_setting(&"round_loss", 50), "and the loss money")
 	expect(director.set_money_setting(&"team_kill", 0), "and drops the team kill fine")
-	expect_eq(int((states.back().money_settings as Dictionary)["kill"]), 1000, "everyone hears it")
+	expect_eq(int((states.back().money_settings as Dictionary)["kill_rifle"]), 1000, "everyone hears it")
 	expect(not director.set_money_setting(&"bogus", 5), "unknown rules are refused")
 	tdm.tick(tdm.phase_ends_msec)
-	director.record_kill(10, 11, director.get_kill_credit(10, 11))
+	director.record_kill(10, 11, director.get_kill_credit(10, 11), "rifle_ak74m")
 	kill(fixture, 11)
 	await process_frame
 	var start := TeamDeathmatchMode.START_MONEY
@@ -340,8 +399,8 @@ func test_admin_money() -> void:
 	expect_eq(tdm.get_money(11), 2000, "a reset gives the new starting money, up to the cap")
 	director.set_money_setting(&"max", 999999)
 	expect_eq(director.get_money_setting(&"max"), MatchDirector.MAX_PRICE, "amounts are capped")
-	director.set_money_setting(&"kill", TeamDeathmatchMode.KILL_MONEY)
-	expect(not director.money_overrides.has(&"kill"), "the default clears the override")
+	director.set_money_setting(&"kill_rifle", TeamDeathmatchMode.RIFLE_KILL_MONEY)
+	expect(not director.money_overrides.has(&"kill_rifle"), "the default clears the override")
 	director.reset_money_settings()
 	expect(director.money_overrides.is_empty(), "reset puts every rule back")
 	expect_eq(director.get_money_setting(&"start"), TeamDeathmatchMode.START_MONEY, "starting money is the default again")

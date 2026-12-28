@@ -1,8 +1,9 @@
 extends CharacterBody3D
 ## Server-simulated player. Clients send bounded input and interpolate server state.
 
-const MOVE_SPEED := 6.0
-const SPRINT_SPEED := 9.0
+## Walk, sprint and crouch speeds in m/s.
+const MOVE_SPEED := 4.8
+const SPRINT_SPEED := 7.2
 const GRAVITY := 24.0
 const INPUT_SEND_INTERVAL := 1.0 / 30.0
 const STATE_SEND_INTERVAL := 1.0 / 20.0
@@ -12,7 +13,7 @@ const MAX_AIM_PITCH := deg_to_rad(80.0)
 const ADS_BLEND_SPEED := 3.0
 const LEAN_BLEND_SPEED := 4.0
 const CROUCH_BLEND_SPEED := 5.0
-const CROUCH_SPEED := 3.0
+const CROUCH_SPEED := 2.4
 ## m/s²: a run takes about 0.12 s to reach full speed and 0.1 s to stop.
 const GROUND_ACCELERATION := 50.0
 const GROUND_DECELERATION := 60.0
@@ -82,6 +83,7 @@ var hip_pull := 0.0
 ## What the player has equipped; its first slots are the hotbar.
 @onready var hotbar: ItemContainer = $Inventory
 @onready var equipment: EquipmentController = $Equipment
+@onready var stamina: StaminaComponent = $Stamina
 @onready var armor: ArmorComponent = $Armor
 
 ## True while a gun is the selected hotbar item.
@@ -610,6 +612,7 @@ func reset_for_playtest(spawn_position: Vector3) -> void:
 	if health != null:
 		health.reset_health()
 	(get_node("Bleeding") as BleedingComponent).reset()
+	stamina.reset()
 	equipment.reset_loadout()
 	set_process_input(true)
 	set_physics_process(true)
@@ -687,7 +690,8 @@ func simulate_server_movement(delta: float) -> void:
 	var direction := global_transform.basis * Vector3(move_input.x, 0.0, move_input.y)
 	direction.y = 0.0
 	direction = direction.limit_length(1.0)
-	var sprinting := sprint_input and can_sprint_with(move_input)
+	var sprinting := sprint_input and can_sprint_with(move_input) and not server_crouch_active and stamina.can_sprint()
+	stamina.tick(delta, sprinting)
 	var movement_speed := CROUCH_SPEED if server_crouch_active else (SPRINT_SPEED if sprinting else MOVE_SPEED)
 	var ground_velocity := accelerate(Vector2(velocity.x, velocity.z), Vector2(direction.x, direction.z) * movement_speed, is_on_floor(), delta)
 	velocity.x = ground_velocity.x

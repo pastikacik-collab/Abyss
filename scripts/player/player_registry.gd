@@ -17,6 +17,9 @@ const PLAYER_COLORS: Array[Color] = [
 
 var players_by_peer: Dictionary[int, CharacterBody3D] = {}
 var spawn_random := RandomNumberGenerator.new()
+## Server: what killed the player being eliminated right now (CombatService.LAST_HIT_META), read
+## before the body goes, for the kill money.
+var last_kill_source := ""
 
 
 func _ready() -> void:
@@ -77,6 +80,9 @@ func eliminate_player(peer_id: int, killer_peer_id: int = 0) -> bool:
 	var player := get_player(peer_id)
 	if not is_instance_valid(player):
 		return false
+	last_kill_source = CombatService.get_last_hit_source(player)
+	if player.has_meta(CombatService.LAST_HIT_META):
+		player.remove_meta(CombatService.LAST_HIT_META)
 	mark_despawning(player)
 	var game_root := get_node_or_null("/root/GameRoot") as Node
 	if game_root != null:
