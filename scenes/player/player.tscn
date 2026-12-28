@@ -8,6 +8,7 @@
 [ext_resource type="AudioStream" uid="uid://b48m4p1gfktrp" path="res://audio/player/sprint.mp3" id="7_0owmy"]
 [ext_resource type="Script" uid="uid://d0w8uctw8xctv" path="res://scripts/inventory/spatial_container.gd" id="7_backpack"]
 [ext_resource type="Script" uid="uid://bsvtwgnvjkeuh" path="res://scripts/player/bleeding_component.gd" id="8_bleeding"]
+[ext_resource type="Script" path="res://scripts/player/stamina_component.gd" id="12_stamina"]
 [ext_resource type="Script" uid="uid://3abbqxfjisqv" path="res://scripts/player/armor_component.gd" id="9_armor"]
 [ext_resource type="AudioStream" uid="uid://qyjgals7eabh" path="res://audio/player/walk.mp3" id="10_h17s1"]
 [ext_resource type="PackedScene" path="res://scenes/characters/character.tscn" id="11_character"]
@@ -32,6 +33,9 @@ script = ExtResource("3_health")
 
 [node name="Bleeding" type="Node" parent="."]
 script = ExtResource("8_bleeding")
+
+[node name="Stamina" type="Node" parent="."]
+script = ExtResource("12_stamina")
 
 [node name="Inventory" type="Node" parent="."]
 script = ExtResource("4_inventory")
