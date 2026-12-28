@@ -17,6 +17,9 @@ var attack_timer := 0.0
 var state_timer := 0.0
 var target_position := Vector3.ZERO
 var target_yaw := 0.0
+## Client: the server's tick of the newest state, and the tick this bot is shown at (HitboxHistory).
+var target_tick: float = 0.0
+var shown_tick: float = 0.0
 var wander_center := Vector3.ZERO
 var wander_target := Vector3.ZERO
 var wander_pause := 0.0
@@ -56,6 +59,7 @@ func move_body(delta: float) -> void:
 func simulate(delta: float) -> void:
 	if not multiplayer.is_server():
 		global_position = global_position.lerp(target_position, minf(delta * 14.0, 1.0))
+		shown_tick = HitboxHistory.follow_tick(shown_tick, target_tick, minf(delta * 14.0, 1.0))
 		rotation.y = lerp_angle(rotation.y, target_yaw, minf(delta * 14.0, 1.0))
 		return
 	state_timer += delta
@@ -63,7 +67,7 @@ func simulate(delta: float) -> void:
 		_simulate_practice_wander(delta)
 		if state_timer >= 0.05:
 			state_timer = 0.0
-			replicate_state.rpc(global_position, rotation.y)
+			replicate_state.rpc(global_position, rotation.y, Engine.get_physics_frames())
 		return
 	var target := nearest_player()
 	if target == null:
@@ -97,7 +101,7 @@ func simulate(delta: float) -> void:
 			move_and_slide()
 	if state_timer >= 0.05:
 		state_timer = 0.0
-		replicate_state.rpc(global_position, rotation.y)
+		replicate_state.rpc(global_position, rotation.y, Engine.get_physics_frames())
 
 
 @rpc("authority", "call_local", "reliable")
@@ -146,11 +150,12 @@ func _choose_wander_target() -> void:
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
-func replicate_state(server_position: Vector3, server_yaw: float) -> void:
+func replicate_state(server_position: Vector3, server_yaw: float, server_tick: int = 0) -> void:
 	if multiplayer.is_server():
 		return
 	target_position = server_position
 	target_yaw = server_yaw
+	target_tick = float(server_tick)
 
 
 func nearest_player() -> CharacterBody3D:

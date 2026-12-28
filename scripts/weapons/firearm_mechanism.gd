@@ -75,21 +75,42 @@ func can_fire(now_msec: int, early_tolerance_msec: int = 0) -> bool:
 ## Fires the chambered round. Returns its ammo id, or "" if the gun can't fire now.
 ## With an early tolerance, a shot that comes early is booked at the time it was due, not when it
 ## arrived, so jitter is forgiven but the gun never fires faster than its rate over time.
-func fire(now_msec: int, early_tolerance_msec: int = 0) -> String:
+## late_credit_msec: shots held up on the way (a lost packet sent again) arrive in a bunch. A shot is
+## booked up to this much before it arrived, though never before it was due, so the ones behind it
+## still count and the rate over time stays the same.
+func fire(now_msec: int, early_tolerance_msec: int = 0, late_credit_msec: int = 0) -> String:
 	if not can_fire(now_msec, early_tolerance_msec):
 		return ""
 	if phase == Phase.RELOADING:
 		phase = Phase.IDLE
 	var fired := chamber
 	chamber = ""
-	var due_msec := last_shot_msec + roundi(definition.get_shot_interval_msec()) if last_shot_msec >= 0 else now_msec
-	last_shot_msec = maxi(now_msec, due_msec) if early_tolerance_msec > 0 else now_msec
+	var booked_msec := now_msec - late_credit_msec
+	if last_shot_msec >= 0:
+		booked_msec = maxi(booked_msec, last_shot_msec + get_shot_spacing_msec())
+	last_shot_msec = maxi(booked_msec, 0) if early_tolerance_msec > 0 else now_msec
 	if definition.action == WeaponDefinition.Action.MANUAL:
 		phase = Phase.CYCLING
 		phase_end_msec = now_msec + seconds_to_msec(definition.cycle_time)
 	else:
 		chamber_next_round()
 	return fired
+
+
+## Time between two shots at best: the fire rate, or working the action when that takes longer.
+func get_shot_spacing_msec() -> int:
+	var spacing := roundi(definition.get_shot_interval_msec())
+	if definition.action == WeaponDefinition.Action.MANUAL:
+		spacing = maxi(spacing, seconds_to_msec(definition.cycle_time))
+	return spacing
+
+
+## Server, before a client's shot: finishes working the action if it is done counting from when the
+## last shot was booked (see fire), rather than from when it arrived.
+func finish_booked_cycle(now_msec: int, early_tolerance_msec: int) -> void:
+	if phase == Phase.CYCLING and now_msec + early_tolerance_msec >= last_shot_msec + get_shot_spacing_msec():
+		phase = Phase.IDLE
+		chamber_next_round()
 
 
 func chamber_next_round() -> void:

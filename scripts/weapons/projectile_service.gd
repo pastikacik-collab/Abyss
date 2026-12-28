@@ -4,6 +4,8 @@ extends Node3D
 
 signal bullet_whizzed(projectile_id: int, pass_position: Vector3, speed: float)
 signal projectile_impact(projectile_id: int, impact_position: Vector3)
+## The server says a bullet of the local player hurt somebody.
+signal hit_confirmed(is_kill: bool)
 
 const STANDARD_GRAVITY := 9.81
 const MAX_ACTIVE_PROJECTILES := 512
@@ -39,23 +41,53 @@ var predicted_visuals_by_shot: Dictionary[int, int] = {}
 var next_projectile_id := 1
 var next_predicted_visual_id := -1
 var random := RandomNumberGenerator.new()
+## Server: where everyone has been, for checking shots against what the shooter saw.
+var history := HitboxHistory.new()
+var shot_log := ShotLog.new()
 
 
 func _ready() -> void:
 	random.randomize()
+	multiplayer.peer_disconnected.connect(shot_log.forget_peer)
 
 
 func _physics_process(delta: float) -> void:
 	update_projectile_visuals(delta)
 	if multiplayer.is_server():
+		history.record(Engine.get_physics_frames(), get_actors())
 		simulate_projectiles(delta)
+
+
+## Everybody a bullet can hurt: living players and bots.
+func get_actors() -> Array[CharacterBody3D]:
+	var actors := players.get_players()
+	for node in get_tree().get_nodes_in_group("bots"):
+		if node is CharacterBody3D and not node.is_queued_for_deletion():
+			actors.append(node as CharacterBody3D)
+	return actors
+
+
+## Client: the server tick the local player sees whoever they aim at as of (HitboxHistory).
+func get_view_tick(shooter: Node3D, origin: Vector3, direction: Vector3) -> float:
+	var others := get_actors()
+	others.erase(shooter)
+	return HitboxHistory.get_view_tick(others, origin, direction)
+
+
+## Server: whether a wall is between two points.
+func is_blocked_by_world(from: Vector3, to: Vector3) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(from, to)
+	query.collision_mask = 0xFFFFFFFF & ~GroundLoot.COLLISION_LAYER
+	query.exclude = history.get_rids()
+	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
 func can_spawn_projectile() -> bool:
 	return multiplayer.is_server() and active_projectiles.size() < MAX_ACTIVE_PROJECTILES
 
 
-## Server: one bullet. source is what fired it (see CombatService.LAST_HIT_META).
+## Server: one bullet. source is what fired it (see CombatService.LAST_HIT_META). rewind_ticks is how
+## far in the past its shooter saw everybody (see HitboxHistory.get_rewind).
 func spawn_projectile(
 	owner_peer_id: int,
 	bullet: BulletInstance,
@@ -64,7 +96,8 @@ func spawn_projectile(
 	excluded_rids: Array[RID],
 	client_shot_id: int = 0,
 	pellet_index: int = 0,
-	source: String = ""
+	source: String = "",
+	rewind_ticks: float = 0.0
 ) -> int:
 	if not can_spawn_projectile() or bullet == null or bullet.definition == null:
 		return -1
@@ -85,7 +118,8 @@ func spawn_projectile(
 		"ricochets": 0,
 		"damage_scale": 1.0,
 		"penetration": bullet.definition.penetration,
-		"excluded_rids": excluded_rids.duplicate()
+		"excluded_rids": excluded_rids.duplicate(),
+		"rewind_ticks": rewind_ticks
 	}
 	projectile_fired.rpc(
 		projectile_id,
@@ -215,6 +249,25 @@ func fragment_burst_fired(
 	)
 
 
+## What a projectile meets on one step: walls as they are now, players and bots as its shooter saw
+## them.
+func find_projectile_hit(projectile: Dictionary, from: Vector3, to: Vector3) -> Dictionary:
+	var query := PhysicsRayQueryParameters3D.create(from, to)
+	query.collide_with_areas = true
+	# Bullets fly through ground loot.
+	query.collision_mask = 0xFFFFFFFF & ~GroundLoot.COLLISION_LAYER
+	var excluded: Array[RID] = projectile.excluded_rids
+	var rewind := float(projectile.get("rewind_ticks", 0.0))
+	if rewind <= 0.0:
+		query.exclude = excluded
+		return get_world_3d().direct_space_state.intersect_ray(query)
+	query.exclude = excluded + history.get_rids()
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var reach: Vector3 = hit.position if not hit.is_empty() else to
+	var actor_hit := history.intersect(from, reach, float(history.latest_tick) - rewind, excluded)
+	return actor_hit if not actor_hit.is_empty() else hit
+
+
 func simulate_projectiles(delta: float) -> void:
 	for projectile_id in active_projectiles.keys():
 		if not active_projectiles.has(projectile_id):
@@ -231,13 +284,7 @@ func simulate_projectiles(delta: float) -> void:
 		if displacement.length() > remaining_range:
 			displacement = displacement.normalized() * remaining_range
 		var end_position := start_position + displacement
-		var query := PhysicsRayQueryParameters3D.create(start_position, end_position)
-		query.collide_with_areas = true
-		# Bullets fly through ground loot.
-		query.collision_mask = 0xFFFFFFFF & ~GroundLoot.COLLISION_LAYER
-		var excluded_rids: Array[RID] = projectile.excluded_rids
-		query.exclude = excluded_rids
-		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		var hit := find_projectile_hit(projectile, start_position, end_position)
 		if hit.is_empty():
 			projectile.position = end_position
 			projectile.velocity = velocity
@@ -260,6 +307,9 @@ func simulate_projectiles(delta: float) -> void:
 		# Read before the hit: the hit wears down the armor that decides it.
 		var penetration := float(projectile.penetration)
 		var exit_penetration := combat_service.get_exit_penetration(hit.collider, penetration)
+		# Also before the hit: a killed body leaves its owner.
+		var hitbox := hit.collider as Node3D
+		var target := combat_service.resolve_hitbox_target(hitbox) if hitbox != null else null
 		if combat_service.apply_projectile_hit(
 			hit.collider,
 			projectile.bullet,
@@ -268,6 +318,7 @@ func simulate_projectiles(delta: float) -> void:
 			penetration,
 			str(projectile.get("source", ""))
 		):
+			confirm_hit(int(projectile.owner_peer_id), target)
 			if exit_penetration > 0.0 and not is_range_spent(float(projectile.distance_travelled), float(projectile.maximum_range)):
 				# Through the body, slower and weaker by the penetration it cost, and never into
 				# the same actor again.
@@ -666,6 +717,28 @@ func projectile_fired(
 			gravity_scale,
 			maximum_range
 		)
+
+
+## Server: tells the shooter that their bullet hurt this player or bot.
+func confirm_hit(owner_peer_id: int, target: Node3D) -> void:
+	var target_state := target.get_node_or_null("State") as PlayerState if target != null else null
+	var is_kill := target_state != null and target_state.status == PlayerState.LifeStatus.ELIMINATED
+	if owner_peer_id == multiplayer.get_unique_id():
+		show_hit_confirmed(is_kill)
+	elif owner_peer_id in multiplayer.get_peers():
+		show_hit_confirmed.rpc_id(owner_peer_id, is_kill)
+
+
+@rpc("authority", "call_remote", "reliable")
+func show_hit_confirmed(is_kill: bool) -> void:
+	hit_confirmed.emit(is_kill)
+
+
+## Server: a client's shot that didn't count, and why.
+func log_refused_shot(peer_id: int, weapon_name: String, reason: ShotLog.Refusal) -> void:
+	var session := get_node_or_null("/root/NetworkSession")
+	var network := str(session.call("describe_peer_connection", peer_id)) if session != null else "ping unknown"
+	shot_log.count_refusal(peer_id, weapon_name, reason, network, Time.get_ticks_msec())
 
 
 @rpc("authority", "call_remote", "reliable")

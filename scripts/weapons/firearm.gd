@@ -5,9 +5,17 @@ extends Equippable
 ## FirearmMechanism, run by the server and, for prediction, by the owning client. Its tuning is a
 ## WeaponDefinition. Its loaded rounds are saved into its inventory slot, so they stay with the item.
 
+## A client's shot is refused when its muzzle is further than this from anywhere the server had it
+## in the last moments.
 const MAX_CLIENT_MUZZLE_OFFSET := 1.5
+## Up to this far the bullet starts right where the client says; further, at the nearest place the
+## server had the muzzle.
+const TRUSTED_MUZZLE_OFFSET := 0.5
 ## Most a client's shot may arrive ahead of the fire-rate interval (network jitter).
 const CLIENT_SHOT_EARLY_TOLERANCE_MSEC := 40
+## How long a client's shots may be held up by packet loss and still all count when they arrive
+## together (see FirearmMechanism.fire).
+const CLIENT_SHOT_LATE_CREDIT_MSEC := 250
 const BRASS_CASING_SCENE: PackedScene = preload("res://scenes/weapons/brass_casing.tscn")
 
 @export var definition: WeaponDefinition
@@ -23,7 +31,12 @@ var mechanism: FirearmMechanism
 var standalone_reserve: int = 0
 ## Shots still to fire in the current burst.
 var burst_remaining: int = 0
+## Also numbers the owner's reload requests, so the server can say which action it has got to.
 var next_client_shot_id := 1
+## Server: the last shot or reload request of the owner it has dealt with.
+var last_client_action_id: int = 0
+## Server: why the last shot was refused.
+var last_refusal: ShotLog.Refusal = ShotLog.Refusal.NONE
 var next_round_serial := 1
 var shot_audio_random := RandomNumberGenerator.new()
 ## ShotAudio's volume and pitch as set in the weapon scene. Each shot varies slightly around them.
@@ -237,7 +250,8 @@ func press_trigger(now_msec: int = -1) -> bool:
 		shot_id,
 		muzzle.global_position,
 		float(wielder.call("get_effective_aim_yaw")),
-		float(wielder.call("get_effective_aim_pitch"))
+		float(wielder.call("get_effective_aim_pitch")),
+		projectile_service.get_view_tick(wielder, muzzle.global_position, get_fire_direction(wielder))
 	)
 	_request_wielder_recoil(wielder, shot_id)
 	return true
@@ -248,12 +262,14 @@ func request_fire(
 	client_shot_id: int,
 	client_muzzle_position: Vector3,
 	client_yaw: float,
-	client_pitch: float
+	client_pitch: float,
+	view_tick: float = 0.0
 ) -> void:
 	if not multiplayer.is_server():
 		return
 	var sender_id := multiplayer.get_remote_sender_id()
 	var wielder := get_wielder()
+	projectile_service.shot_log.count_shot(sender_id)
 	if (
 		wielder == null
 		or int(wielder.get("peer_id")) != sender_id
@@ -261,55 +277,72 @@ func request_fire(
 		or not is_finite(client_yaw)
 		or not is_finite(client_pitch)
 	):
+		projectile_service.log_refused_shot(sender_id, get_kill_source(), ShotLog.Refusal.BAD_REQUEST)
 		projectile_service.reject_client_shot.rpc_id(sender_id, client_shot_id)
 		return
 	var accepted := fire_authoritatively(
 		client_shot_id,
 		client_muzzle_position,
 		client_yaw,
-		client_pitch
+		client_pitch,
+		-1,
+		view_tick
 	)
+	last_client_action_id = client_shot_id
 	if not accepted:
+		projectile_service.log_refused_shot(sender_id, get_kill_source(), last_refusal)
 		projectile_service.reject_client_shot.rpc_id(sender_id, client_shot_id)
 	send_snapshot(sender_id)
 
 
+## view_tick: the server tick a client saw its target as of (HitboxHistory); 0 for the present.
+## On false, last_refusal says why.
 func fire_authoritatively(
 	client_shot_id: int = 0,
 	client_muzzle_position: Vector3 = Vector3.ZERO,
 	client_yaw: float = 0.0,
 	client_pitch: float = 0.0,
-	now_msec: int = -1
+	now_msec: int = -1,
+	view_tick: float = 0.0
 ) -> bool:
 	if not multiplayer.is_server() or muzzle == null or definition == null or mechanism == null:
-		return false
+		return refuse_shot(ShotLog.Refusal.BAD_REQUEST)
 	if now_msec < 0:
 		now_msec = Time.get_ticks_msec()
 	var wielder := get_wielder()
 	if wielder == null or not (wielder.get_node("State") as PlayerState).is_active():
-		return false
+		return refuse_shot(ShotLog.Refusal.NOT_ALIVE)
 	if not is_equipped_by(wielder):
-		return false
+		return refuse_shot(ShotLog.Refusal.NOT_EQUIPPED)
 	if equipment != null and not equipment.is_switch_done(-1, EquipmentController.SWITCH_SERVER_GRACE_MSEC):
-		return false
+		return refuse_shot(ShotLog.Refusal.SWITCHING)
 	if not projectile_service.can_spawn_projectile():
-		return false
+		return refuse_shot(ShotLog.Refusal.TOO_MANY_PROJECTILES)
+	var origin := muzzle.global_position
 	if client_shot_id > 0:
 		if not client_muzzle_position.is_finite():
-			return false
+			return refuse_shot(ShotLog.Refusal.BAD_REQUEST)
 		wielder.call("apply_requested_aim", client_yaw, client_pitch)
-		if client_muzzle_position.distance_to(muzzle.global_position) > MAX_CLIENT_MUZZLE_OFFSET:
-			return false
-	var origin := muzzle.global_position
-	var bullet_definition := definition.get_bullet_for(mechanism.chamber)
-	var forward := get_fire_direction(wielder, bullet_definition)
-	if not origin.is_finite() or not forward.is_finite() or forward.length_squared() < 0.0001:
-		return false
+		origin = get_client_shot_origin(wielder, client_muzzle_position)
+		if not origin.is_finite():
+			return refuse_shot(ShotLog.Refusal.MUZZLE_TOO_FAR)
 	# A client's shots reach the server with network jitter: one arriving a little early is still
 	# a shot the client fired on time, so it is allowed (the cadence still holds over time).
 	var early_tolerance := get_client_shot_tolerance_msec(definition) if client_shot_id > 0 else 0
-	if bullet_definition == null or mechanism.fire(now_msec, early_tolerance).is_empty():
-		return false
+	if client_shot_id > 0:
+		mechanism.finish_booked_cycle(now_msec, early_tolerance)
+		if mechanism.is_reloading() and mechanism.update(now_msec + early_tolerance, take_reserve):
+			save_to_item()
+			flush_inventory()
+	var bullet_definition := definition.get_bullet_for(mechanism.chamber)
+	var forward := get_fire_direction(wielder, bullet_definition)
+	if not origin.is_finite() or not forward.is_finite() or forward.length_squared() < 0.0001:
+		return refuse_shot(ShotLog.Refusal.BAD_REQUEST)
+	if bullet_definition == null:
+		return refuse_shot(ShotLog.Refusal.EMPTY)
+	var late_credit := CLIENT_SHOT_LATE_CREDIT_MSEC if client_shot_id > 0 else 0
+	if mechanism.fire(now_msec, early_tolerance, late_credit).is_empty():
+		return refuse_shot(get_mechanism_refusal())
 	var fired_round := BulletInstance.new(bullet_definition, next_round_serial)
 	next_round_serial += 1
 	var shot_id := client_shot_id
@@ -325,19 +358,50 @@ func fire_authoritatively(
 	var directions := get_shot_directions(
 		forward, get_spread_degrees(is_wielder_aiming(wielder)), definition.projectiles_per_shot, peer, shot_id
 	)
+	var rewind_ticks := projectile_service.history.get_rewind(view_tick)
 	var spawned := 0
 	for pellet in range(directions.size()):
 		var projectile_id := projectile_service.spawn_projectile(
-			peer, fired_round, origin, directions[pellet], excluded_rids, client_shot_id, pellet, get_kill_source()
+			peer, fired_round, origin, directions[pellet], excluded_rids, client_shot_id, pellet, get_kill_source(), rewind_ticks
 		)
 		if projectile_id >= 0:
 			spawned += 1
 	save_to_item()
 	if spawned == 0:
-		return false
+		return refuse_shot(ShotLog.Refusal.TOO_MANY_PROJECTILES)
+	last_refusal = ShotLog.Refusal.NONE
 	broadcast_shot_sound(peer)
 	_request_wielder_recoil(wielder, shot_id)
 	return true
+
+
+func refuse_shot(reason: ShotLog.Refusal) -> bool:
+	last_refusal = reason
+	return false
+
+
+func get_mechanism_refusal() -> ShotLog.Refusal:
+	if mechanism.is_reloading():
+		return ShotLog.Refusal.RELOADING
+	if mechanism.chamber.is_empty() and mechanism.phase != FirearmMechanism.Phase.CYCLING:
+		return ShotLog.Refusal.EMPTY
+	return ShotLog.Refusal.TOO_FAST
+
+
+## Server: where a client's bullet starts. The owner sees their own body a little in the past too, so
+## their muzzle is compared with where it has been in the last moments, not only with where it is now.
+## Vector3.INF when it has been nowhere near.
+func get_client_shot_origin(wielder: CharacterBody3D, client_muzzle: Vector3) -> Vector3:
+	var server_muzzle := muzzle.global_position
+	var nearest := projectile_service.history.get_nearest_past_point(wielder, server_muzzle, client_muzzle)
+	var offset := nearest.distance_to(client_muzzle)
+	if offset > MAX_CLIENT_MUZZLE_OFFSET:
+		return Vector3.INF
+	# Never from the far side of a wall: the eye of that moment must see the muzzle.
+	var eye: Vector3 = wielder.call("get_eye_position") + nearest - server_muzzle
+	if offset > TRUSTED_MUZZLE_OFFSET or projectile_service.is_blocked_by_world(eye, client_muzzle):
+		return nearest
+	return client_muzzle
 
 
 ## How early (ms) a client's shot may reach the server: up to 40 ms, never more than half the
@@ -401,18 +465,21 @@ func request_reload(now_msec: int = -1) -> bool:
 		return false
 	burst_remaining = 0
 	play_local_reload_sound()
-	request_reload_from_client.rpc_id(1)
+	var action_id := next_client_shot_id
+	next_client_shot_id += 1
+	request_reload_from_client.rpc_id(1, action_id)
 	return true
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func request_reload_from_client() -> void:
+func request_reload_from_client(action_id: int = 0) -> void:
 	if not multiplayer.is_server():
 		return
 	var wielder := get_wielder()
 	var sender_id := multiplayer.get_remote_sender_id()
 	if wielder == null or int(wielder.get("peer_id")) != sender_id:
 		return
+	last_client_action_id = action_id
 	reload_authoritatively(sender_id)
 	send_snapshot(sender_id)
 
@@ -446,6 +513,7 @@ func get_ammo_snapshot(now_msec: int = -1) -> Dictionary:
 		now_msec = Time.get_ticks_msec()
 	var snapshot := mechanism.to_snapshot(now_msec)
 	snapshot["reserve"] = get_reserve()
+	snapshot["action_id"] = last_client_action_id
 	return snapshot
 
 
@@ -470,7 +538,17 @@ func send_snapshot(peer_id: int, now_msec: int = -1) -> void:
 func sync_client_ammo(snapshot: Dictionary) -> void:
 	if multiplayer.is_server() or mechanism == null:
 		return
+	# Sent before the server knew of our latest shot or reload: loading it would undo them. The
+	# answer to the latest one is still on its way.
+	var latest_action_id := next_client_shot_id - 1
+	if int(snapshot.get("action_id", latest_action_id)) < latest_action_id:
+		return
+	var predicted_phase := mechanism.phase
+	var predicted_end_msec := mechanism.phase_end_msec
 	mechanism.load_snapshot(snapshot, Time.get_ticks_msec())
+	# Our own timer started when we did, the server's only when it heard of it.
+	if mechanism.phase == predicted_phase:
+		mechanism.phase_end_msec = mini(mechanism.phase_end_msec, predicted_end_msec)
 	save_to_item()
 
 

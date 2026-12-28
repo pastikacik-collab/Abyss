@@ -111,6 +111,19 @@ func get_ping_msec() -> int:
 	return int(server_peer.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
 
 
+## Server: ping and packet loss of one client, for logs.
+func describe_peer_connection(peer_id: int) -> String:
+	if peer == null or not is_server() or not peer_id in multiplayer.get_peers():
+		return "ping unknown"
+	var client: ENetPacketPeer = peer.get_peer(peer_id)
+	if client == null:
+		return "ping unknown"
+	return "ping %d ms, loss %.1f%%" % [
+		int(client.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)),
+		client.get_statistic(ENetPacketPeer.PEER_PACKET_LOSS) * 100.0 / ENetPacketPeer.PACKET_LOSS_SCALE,
+	]
+
+
 func close_peer() -> void:
 	if multiplayer.has_multiplayer_peer():
 		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()

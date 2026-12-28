@@ -111,6 +111,9 @@ var server_is_on_floor: bool = true
 var target_position := Vector3.ZERO
 var target_yaw := 0.0
 var target_pitch := 0.0
+## Client: the server's tick of the newest state, and the tick this body is shown at (HitboxHistory).
+var target_tick: float = 0.0
+var shown_tick: float = 0.0
 var server_aim_pitch := 0.0
 var server_aim_yaw := 0.0
 var recoil_pitch_offset := 0.0
@@ -232,12 +235,14 @@ func _physics_process(delta: float) -> void:
 				server_ads_active,
 				server_lean_target,
 				server_crouch_active,
-				hotbar.selected_slot
+				hotbar.selected_slot,
+				Engine.get_physics_frames()
 			)
 	else:
 		if peer_id == multiplayer.get_unique_id():
 			read_and_send_client_input(delta)
 		global_position = global_position.lerp(target_position, minf(delta * 14.0, 1.0))
+		shown_tick = HitboxHistory.follow_tick(shown_tick, target_tick, minf(delta * 14.0, 1.0))
 		if peer_id != multiplayer.get_unique_id():
 			rotation.y = lerp_angle(rotation.y, target_yaw, minf(delta * 14.0, 1.0))
 			set_view_pitch(lerp_angle(view_pitch, target_pitch, minf(delta * 14.0, 1.0)))
@@ -783,12 +788,14 @@ func replicate_state(
 	server_ads: bool = false,
 	server_lean: float = 0.0,
 	server_crouch: bool = false,
-	server_hotbar_slot: int = 0
+	server_hotbar_slot: int = 0,
+	server_tick: int = 0
 ) -> void:
 	if multiplayer.is_server():
 		return
 	target_position = server_position
 	target_yaw = server_yaw
+	target_tick = float(server_tick)
 	target_pitch = server_pitch
 	velocity = server_velocity
 	server_is_on_floor = server_grounded

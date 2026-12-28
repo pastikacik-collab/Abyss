@@ -106,6 +106,10 @@ func _ready() -> void:
 	stamina_bar = StaminaBar.new()
 	stamina_bar.name = "StaminaBar"
 	$HUD.add_child(stamina_bar)
+	var hit_marker := HitMarker.new()
+	hit_marker.name = "HitMarker"
+	$HUD.add_child(hit_marker)
+	($World/ProjectileService as ProjectileService).hit_confirmed.connect(hit_marker.show_hit)
 	if DisplayServer.get_name() != "headless":
 		spectator = SpectatorCamera.new()
 		spectator.name = "SpectatorCamera"
