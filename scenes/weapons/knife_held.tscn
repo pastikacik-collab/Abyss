@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/knife.gd" id="1_knife"]
+[ext_resource type="PackedScene" uid="uid://buo5h1uo8mhxn" path="res://assets/weapon_models/m9_bayonet_knife.glb" id="2_model"]
+
+[node name="knife_held" type="Node3D"]
+script = ExtResource("1_knife")
+
+[node name="Model" type="Node3D" parent="."]
+transform = Transform3D(0.73165494, -0.5449115, 0.40957603, 0.6710101, 0.46984634, -0.57357645, 0.12011063, 0.69448966, 0.7094065, 0, 0, 0)
+
+[node name="M9Bayonet" parent="Model" instance=ExtResource("2_model")]
+transform = Transform3D(0.35399196, 0, 0, 0, 0.35399196, 0, 0, 0, 0.35399196, 0.23717462, -0.017699597, 0.0024779437)

@@ -8,7 +8,8 @@ extends Node
 ## `set_slot` itself doesn't.
 ##
 ## Besides the hotbar slots, a quick slot can be selected: it holds nothing itself, but stands for
-## one kind of item (QUICK_ITEMS) drawn from the backpack.
+## one kind of item (QUICK_ITEMS) drawn from the backpack. So can the knife slot (KNIFE_SLOT), which
+## always holds the knife.
 ##
 ## The server changes it and calls `flush_sync()` to send the changed slots out: equipment slots to
 ## every peer, any slots past them to the owner only. The starting loadout is built the same way on
@@ -29,7 +30,12 @@ const SLOT_KINDS: Array[ItemDefinition.EquipSlot] = [
 	ItemDefinition.EquipSlot.HELMET,
 ]
 const SLOT_NAMES: Array[String] = ["Main gun 1", "Main gun 2", "Pistol", "Body armor", "Helmet"]
-## Items drawn straight from the backpack, on the number keys after the hotbar's (4, 5, ...).
+## The knife every player always has, on the number key right after the hotbar's (4). It is not
+## stored in any slot, so it can't be dropped or lost.
+const KNIFE_ITEM := "knife_m9"
+## Selection index of the knife; past any real slot, before the quick slots.
+const KNIFE_SLOT := 99
+## Items drawn straight from the backpack, on the number keys after the knife's (5, 6, ...).
 const QUICK_ITEMS: Array[String] = ["grenade_frag", "grenade_smoke", "gauze", "tourniquet"]
 ## Selection index of the first quick slot; far past any real slot.
 const QUICK_SLOT_BASE := 100
@@ -88,6 +94,24 @@ static func is_equipment_slot(index: int) -> bool:
 static func accepts_item(index: int, item_id: String) -> bool:
 	var item := ItemRegistry.get_item(item_id)
 	return item != null and is_equipment_slot(index) and item.equip_slot == SLOT_KINDS[index]
+
+
+## How many number keys select something: the hotbar, the knife, then the quick slots.
+static func get_selection_key_count(hotbar_slots: int) -> int:
+	return hotbar_slots + 1 + QUICK_ITEMS.size()
+
+
+## What number key `number` (0 = key 1) selects: a hotbar slot, the knife, or a quick slot.
+static func get_selection_for_key(number: int, hotbar_slots: int) -> int:
+	if number < hotbar_slots:
+		return number
+	if number == hotbar_slots:
+		return KNIFE_SLOT
+	return QUICK_SLOT_BASE + number - hotbar_slots - 1
+
+
+static func is_knife_slot(index: int) -> bool:
+	return index == KNIFE_SLOT
 
 
 static func is_quick_slot(index: int) -> bool:
@@ -315,7 +339,7 @@ func remove_item(item_id: String, amount: int = 1) -> bool:
 # --- Selection ---------------------------------------------------------------------------------
 
 func select_slot(index: int) -> bool:
-	if not (is_hotbar_slot(index) or is_quick_slot(index)) or index == selected_slot:
+	if not (is_hotbar_slot(index) or is_knife_slot(index) or is_quick_slot(index)) or index == selected_slot:
 		return false
 	selected_slot = index
 	selected_slot_changed.emit(selected_slot)

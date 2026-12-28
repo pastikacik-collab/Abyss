@@ -276,11 +276,10 @@ static func set_footsteps_playing(player: AudioStreamPlayer3D, should_play: bool
 
 
 func read_hotbar_selection() -> void:
-	for number in range(hotbar.hotbar_size + ItemContainer.QUICK_ITEMS.size()):
+	for number in range(ItemContainer.get_selection_key_count(hotbar.hotbar_size)):
 		var action := "hotbar_%d" % (number + 1)
 		if InputMap.has_action(action) and Input.is_action_just_pressed(action):
-			var quick := number - hotbar.hotbar_size
-			select_hotbar_slot(number if quick < 0 else ItemContainer.QUICK_SLOT_BASE + quick)
+			select_hotbar_slot(ItemContainer.get_selection_for_key(number, hotbar.hotbar_size))
 			return
 
 
@@ -320,6 +319,8 @@ func _on_equipped_changed(equippable: Equippable) -> void:
 	pose.is_shouldered = equippable != null and equippable.supports_ads() and not is_pistol(equippable)
 	if equippable == null:
 		pose.set_held(null, null, CharacterPose.Hold.NOTHING)
+	elif equippable is Knife:
+		pose.set_held(equippable, $View/Hands/GripMount, CharacterPose.Hold.KNIFE)
 	elif equippable.item != null and equippable.item.mount == ItemDefinition.Mount.HAND:
 		pose.set_held(equippable, $View/Hands/GripMount, CharacterPose.Hold.ONE_HAND)
 	else:
@@ -452,9 +453,11 @@ static func get_hands_position(pitch: float, ads: float, kick: float, ads_positi
 	return hip.lerp(ads_position, smoothstep(0.0, 1.0, ads)) + Vector3.BACK * kick
 
 
-## Only through their own eyes a player's head is left out of the picture.
+## Only through their own eyes a player's head is left out of the picture, and a knife held up.
 func refresh_own_head() -> void:
-	body.set_head_hidden(camera.current and is_zero_approx(camera.position.z))
+	var first_person := camera.current and is_zero_approx(camera.position.z)
+	body.set_head_hidden(first_person)
+	body.get_pose().is_first_person = first_person
 
 
 func apply_weapon_recoil(
