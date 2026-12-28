@@ -18,14 +18,25 @@ const TEAMS: Array[int] = [Team.Id.RED, Team.Id.BLUE]
 
 const START_MONEY := 800
 const MAX_MONEY := 8000
-const ROUND_WIN_MONEY := 2300
+const ROUND_WIN_MONEY := 2600
 ## Loss bonus: each player on a team that lost (or drew) gets ROUND_LOSS_MONEY for its first
 ## round lost in a row, LOSS_BONUS_STEP more for every further one, up to MAX_LOSS_MONEY. A round
 ## win resets the team's streak.
-const ROUND_LOSS_MONEY := 1400
+const ROUND_LOSS_MONEY := 1600
 const LOSS_BONUS_STEP := 200
-const MAX_LOSS_MONEY := 2000
-const KILL_MONEY := 400
+const MAX_LOSS_MONEY := 2200
+## What killing an enemy pays, by what killed them (see get_kill_money_key). A big gun pays
+## least; so does anything else (a rocket, or a death whose cause isn't known).
+const PISTOL_KILL_MONEY := 500
+const SMG_KILL_MONEY := 600
+const RIFLE_KILL_MONEY := 300
+const GRENADE_KILL_MONEY := 1000
+const KNIFE_KILL_MONEY := 1000
+## Source ids (see CombatService.LAST_HIT_META) by their first word: "pistol_makarov" is a pistol.
+const SOURCE_PISTOL := "pistol"
+const SOURCE_SMG := "smg"
+const SOURCE_GRENADE := "grenade"
+const SOURCE_KNIFE := "knife"
 ## Taken for killing a teammate.
 const TEAM_KILL_MONEY := 1000
 ## Handed out free at the start of every round to each player who doesn't carry one.
@@ -41,7 +52,11 @@ const MONEY_ROUND_WIN := &"round_win"
 const MONEY_ROUND_LOSS := &"round_loss"
 const MONEY_LOSS_STEP := &"loss_step"
 const MONEY_LOSS_MAX := &"loss_max"
-const MONEY_KILL := &"kill"
+const MONEY_KILL_PISTOL := &"kill_pistol"
+const MONEY_KILL_SMG := &"kill_smg"
+const MONEY_KILL_RIFLE := &"kill_rifle"
+const MONEY_KILL_GRENADE := &"kill_grenade"
+const MONEY_KILL_KNIFE := &"kill_knife"
 const MONEY_TEAM_KILL := &"team_kill"
 const MONEY_SETTINGS: Array[Dictionary] = [
 	{"key": MONEY_START, "label": "Starting money", "hint": "at the first round and half time", "default": START_MONEY},
@@ -50,7 +65,11 @@ const MONEY_SETTINGS: Array[Dictionary] = [
 	{"key": MONEY_ROUND_LOSS, "label": "Round loss or draw", "hint": "first one in a row, each player", "default": ROUND_LOSS_MONEY},
 	{"key": MONEY_LOSS_STEP, "label": "Loss bonus step", "hint": "added per further loss in a row", "default": LOSS_BONUS_STEP},
 	{"key": MONEY_LOSS_MAX, "label": "Loss bonus cap", "hint": "most a lost round pays", "default": MAX_LOSS_MONEY},
-	{"key": MONEY_KILL, "label": "Kill", "hint": "for killing an enemy", "default": KILL_MONEY},
+	{"key": MONEY_KILL_PISTOL, "label": "Pistol kill", "hint": "for killing an enemy with a pistol", "default": PISTOL_KILL_MONEY},
+	{"key": MONEY_KILL_SMG, "label": "SMG kill", "hint": "for killing an enemy with an SMG", "default": SMG_KILL_MONEY},
+	{"key": MONEY_KILL_RIFLE, "label": "Rifle kill", "hint": "with a rifle or anything else", "default": RIFLE_KILL_MONEY},
+	{"key": MONEY_KILL_GRENADE, "label": "Grenade kill", "hint": "for killing an enemy with a grenade", "default": GRENADE_KILL_MONEY},
+	{"key": MONEY_KILL_KNIFE, "label": "Knife kill", "hint": "for killing an enemy with a knife", "default": KNIFE_KILL_MONEY},
 	{"key": MONEY_TEAM_KILL, "label": "Team kill fine", "hint": "taken for killing a teammate", "default": TEAM_KILL_MONEY},
 ]
 
@@ -464,14 +483,29 @@ func get_kill_credit(killer_peer_id: int, victim_peer_id: int) -> int:
 	return -1 if get_settings().team_kill_penalty else 0
 
 
-func on_kill(killer_peer_id: int, victim_peer_id: int, credit: int) -> void:
+func on_kill(killer_peer_id: int, victim_peer_id: int, credit: int, source: String = "") -> void:
 	if not uses_economy() or not is_round_running():
 		return
 	if credit > 0:
-		add_money(killer_peer_id, get_money_rule(MONEY_KILL))
+		add_money(killer_peer_id, get_money_rule(get_kill_money_key(source)))
 	elif are_teammates(killer_peer_id, victim_peer_id):
 		add_money(killer_peer_id, -get_money_rule(MONEY_TEAM_KILL))
 	broadcast()
+
+
+## The money rule a kill pays by, from what made it: a pistol, an SMG, a knife or a grenade by
+## name, and the rifle rule for a rifle and anything else.
+static func get_kill_money_key(source: String) -> StringName:
+	match source.get_slice("_", 0):
+		SOURCE_PISTOL:
+			return MONEY_KILL_PISTOL
+		SOURCE_SMG:
+			return MONEY_KILL_SMG
+		SOURCE_KNIFE:
+			return MONEY_KILL_KNIFE
+		SOURCE_GRENADE:
+			return MONEY_KILL_GRENADE
+	return MONEY_KILL_RIFLE
 
 
 # --- Money and buying ---------------------------------------------------------------------------

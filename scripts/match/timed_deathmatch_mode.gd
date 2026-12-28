@@ -162,7 +162,7 @@ func on_player_left(peer_id: int, team_id: int, was_in_play: bool) -> void:
 	super.on_player_left(peer_id, team_id, was_in_play)
 
 
-func on_kill(killer_peer_id: int, _victim_peer_id: int, credit: int) -> void:
+func on_kill(killer_peer_id: int, _victim_peer_id: int, credit: int, _source: String = "") -> void:
 	if round_phase != RoundPhase.LIVE:
 		return
 	var team_id := get_team_for_player(killer_peer_id)

@@ -55,6 +55,7 @@ func can_spawn_projectile() -> bool:
 	return multiplayer.is_server() and active_projectiles.size() < MAX_ACTIVE_PROJECTILES
 
 
+## Server: one bullet. source is what fired it (see CombatService.LAST_HIT_META).
 func spawn_projectile(
 	owner_peer_id: int,
 	bullet: BulletInstance,
@@ -62,7 +63,8 @@ func spawn_projectile(
 	direction: Vector3,
 	excluded_rids: Array[RID],
 	client_shot_id: int = 0,
-	pellet_index: int = 0
+	pellet_index: int = 0,
+	source: String = ""
 ) -> int:
 	if not can_spawn_projectile() or bullet == null or bullet.definition == null:
 		return -1
@@ -73,6 +75,7 @@ func spawn_projectile(
 	var initial_velocity := direction.normalized() * bullet.definition.muzzle_velocity
 	active_projectiles[projectile_id] = {
 		"owner_peer_id": owner_peer_id,
+		"source": source,
 		"bullet": bullet,
 		"position": origin,
 		"velocity": initial_velocity,
@@ -114,7 +117,8 @@ func spawn_fragment_burst(
 	bullet_definition: BulletDefinition,
 	origin: Vector3,
 	count: int,
-	burst_seed: int
+	burst_seed: int,
+	source: String = ""
 ) -> Array[int]:
 	var ids: Array[int] = []
 	if not multiplayer.is_server() or bullet_definition == null or count <= 0 or not origin.is_finite():
@@ -131,6 +135,7 @@ func spawn_fragment_burst(
 		next_projectile_id += 1
 		active_projectiles[projectile_id] = {
 			"owner_peer_id": owner_peer_id,
+			"source": source,
 			"bullet": bullet,
 			"position": origin,
 			"velocity": direction * bullet_definition.muzzle_velocity,
@@ -260,7 +265,8 @@ func simulate_projectiles(delta: float) -> void:
 			projectile.bullet,
 			float(projectile.damage_scale),
 			int(projectile.owner_peer_id),
-			penetration
+			penetration,
+			str(projectile.get("source", ""))
 		):
 			if exit_penetration > 0.0 and not is_range_spent(float(projectile.distance_travelled), float(projectile.maximum_range)):
 				# Through the body, slower and weaker by the penetration it cost, and never into
