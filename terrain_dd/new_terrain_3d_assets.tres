@@ -6,10 +6,10 @@
 [ext_resource type="PackedScene" uid="uid://b3l6vjhdtdpf3" path="res://scenes/enviroment/nature/pine_2.tscn" id="4_q1nh8"]
 [ext_resource type="Texture2D" uid="uid://d1yfuolhoq42u" path="res://assets/textures/Color Maps/grass_1.png" id="5_kfakc"]
 [ext_resource type="Texture2D" uid="uid://dq71cd2dsqt2x" path="res://assets/textures/Normal Maps/grass_1_normal.png" id="6_jhwnu"]
-[ext_resource type="Texture2D" path="res://assets/textures/Color Maps/dirt_5.png" id="7_dirt5"]
-[ext_resource type="Texture2D" path="res://assets/textures/Normal Maps/dirt_5_normal.png" id="8_dirt5n"]
-[ext_resource type="Texture2D" path="res://assets/textures/Color Maps/dirt_3.png" id="9_dirt3"]
-[ext_resource type="Texture2D" path="res://assets/textures/Normal Maps/dirt_3_normal.png" id="10_dirt3n"]
+[ext_resource type="Texture2D" uid="uid://cvpk31q7vdidp" path="res://assets/textures/Color Maps/dirt_5.png" id="7_dirt5"]
+[ext_resource type="Texture2D" uid="uid://c8yergtjmkkyv" path="res://assets/textures/Normal Maps/dirt_5_normal.png" id="8_dirt5n"]
+[ext_resource type="Texture2D" uid="uid://dla5xlyi0x3w5" path="res://assets/textures/Color Maps/dirt_3.png" id="9_dirt3"]
+[ext_resource type="Texture2D" uid="uid://bqr0ulahwtv5f" path="res://assets/textures/Normal Maps/dirt_3_normal.png" id="10_dirt3n"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_onw00"]
 transparency = 4
